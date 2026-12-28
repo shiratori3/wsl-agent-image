@@ -1,0 +1,192 @@
+#!/usr/bin/python3 -I
+"""交互终端的首次初始化入口；只让 passwd 接收密码。"""
+
+import grp
+import os
+from pathlib import Path
+import pwd
+import subprocess
+import sys
+import termios
+
+
+READY = Path("/etc/debian13-agent-initialized")
+CONFIGURED = Path("/home/agent/.local/state/debian13-agent/configured")
+MARKER = Path("/etc/debian13-agent-image")
+INIT = "/usr/local/sbin/debian13-agent-init"
+HELP = "/usr/local/bin/debian13-agent-help"
+WSL = "/usr/local/bin/wsl.exe"
+ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"}
+VIEW_CREDENTIALS = "查看凭据：just -g passwd paseo show  或  just -g passwd magpie show"
+
+
+def foreground():
+    # 没有控制终端的 PTY 也可能通过 isatty；自动钩子应正常返回 Shell。
+    try:
+        group = os.getpgrp()
+        return all(os.isatty(fd) and os.tcgetpgrp(fd) == group for fd in range(3))
+    except OSError:
+        return False
+
+
+def skip_terminal(manual):
+    if manual:
+        print("请在本实例的 agent 前台交互终端运行 just -g init，不要重定向。", file=sys.stderr)
+        return 1
+
+
+def start(uid):
+    # 实例名只用作独立参数；不信任它能标识当前副本，目标还须核对根设备。
+    device = f"--root-device={os.stat('/').st_dev}"
+    if uid == 0:
+        subprocess.run([INIT, device], cwd="/", env=ENV, check=True)
+        return True
+    name = os.environ.get("WSL_DISTRO_NAME", "")
+    if (not name or name != name.strip() or name.startswith("-") or not name.isprintable()
+            or any(c in name for c in '/\\"‘’‚‛')):
+        raise RuntimeError("无法安全确认当前 WSL 实例名称")
+    interop = os.environ.get("WSL_INTEROP")
+    if not os.access(WSL, os.X_OK):
+        raise RuntimeError("请回 Windows 向导选 3 绑定，或按排障指南手动绑定")
+    if not interop:
+        raise RuntimeError("Windows 互操作不可用")
+    # Windows 互操作会把标准流转换成管道。让 passwd 独占原终端，避免 wsl.exe 抢读。
+    if not foreground():
+        return False
+    subprocess.run([WSL, "--distribution", name, "--user", "root", "--cd", "/",
+                    "--exec", INIT, device, f"--terminal-pid={os.getpid()}"], cwd="/",
+                   env={**ENV, "WSL_INTEROP": interop}, stdin=subprocess.DEVNULL, check=True)
+    return True
+
+
+def resumed_login():
+    # 登录 Zsh 恢复向导时会跳过模板摘要，沿用模板的登录与密码状态检查。
+    try:
+        parent = Path(f"/proc/{os.getppid()}")
+        name, *args = (parent / "cmdline").read_bytes().split(b"\0")
+        # 配方用 exec 替换 sh。只跨过登录钩子的固定 just 调用，不向上搜索任意登录 Shell。
+        if name == b"/usr/bin/just" and args == [
+                b"--no-dotenv", b"--justfile", b"/usr/local/share/debian13-agent/instance.just", b"init", b""]:
+            pid = next(line.split()[1] for line in (parent / "status").read_text().splitlines()
+                       if line.startswith("PPid:"))
+            name, *args = Path(f"/proc/{int(pid)}/cmdline").read_bytes().split(b"\0")
+        if os.path.basename(name).lstrip(b"-") != b"zsh":
+            return False
+        if not (name.startswith(b"-") or b"--login" in args or any(
+                arg.startswith(b"-") and not arg.startswith(b"--") and b"l" in arg for arg in args)):
+            return False
+        state = subprocess.run(["/usr/bin/passwd", "-S", "agent"], env={**ENV, "LC_ALL": "C"},
+                               capture_output=True, check=True, timeout=3).stdout.split()
+        return len(state) >= 3 and state[:2] == [b"agent", b"P"] and state[2] not in (b"1970-01-01", b"01/01/1970")
+    except (OSError, subprocess.SubprocessError, StopIteration, IndexError, ValueError):
+        return False
+
+
+def show_services(show_accounts, panel):
+    print("\n开始开发：输入 opencode，按提示登录自己的账号。", flush=True)
+    print("START 检查本机服务和端口…", flush=True)
+    env = {**ENV, "HOME": "/home/agent"}
+    try:
+        subprocess.run([HELP, "--services", "--wait"], cwd="/", env=env, check=True, timeout=60)
+    except (OSError, subprocess.SubprocessError, KeyboardInterrupt):
+        print("服务尚未确认就绪。稍后运行 just -g services 复查。", flush=True)
+    print("\n请勿转发密码、密钥或带密钥的链接。", flush=True)
+    # 仅在本次改密或恢复向导的前台登录终端调用原有凭据助手，继续尊重 --hide。
+    if show_accounts:
+        for helper, command in (("paseo-password", "passwd paseo show"), ("magpie-password", "passwd magpie show")):
+            if not foreground():
+                break
+            try:
+                subprocess.run([f"/home/agent/.local/bin/{helper}", "--first"], cwd="/", env=env, check=True)
+            except (OSError, subprocess.CalledProcessError, KeyboardInterrupt):
+                print(f"暂时无法显示初始凭据，请稍后运行 just -g {command}。", file=sys.stderr)
+    print(VIEW_CREDENTIALS, flush=True)
+    try:
+        mode = "--panel-footer" if panel and foreground() else "--footer"
+        subprocess.run([HELP, mode], cwd="/", env=env, check=True)
+    except (OSError, subprocess.SubprocessError, KeyboardInterrupt):
+        print("请运行 just -g help 查看凭据和代理管理命令。", file=sys.stderr)
+
+
+def setup(*, just_initialized=False):
+    old_groups = grp.getgrnam("sudo").gr_gid not in os.getgroups()
+    needs_setup = not CONFIGURED.exists()
+    if just_initialized or needs_setup:
+        code = 0
+        panel = False
+        completed = False
+        if needs_setup:
+            try:
+                code = subprocess.run(["/usr/local/bin/debian13-agent-setup", "--first", "--report-panel"],
+                                      cwd="/home/agent", check=False).returncode
+                # 只有在锁内首次写入 configured 的进程才报告完成；重试、争锁失败不回显。
+                completed = code in (10, 11, 20, 21)
+                if completed:
+                    panel = code in (10, 11)
+                    code %= 10
+            except (OSError, subprocess.CalledProcessError, KeyboardInterrupt):
+                code = 1
+        show_services(completed and (just_initialized or (not old_groups and resumed_login())), panel)
+        print()
+        if old_groups:
+            print("手动使用 sudo 前，请从 Windows 新开 Debian 终端。")
+        result = "部分可选配置未完成" if code else "可选配置已完成"
+        print(f"RESULT 账号已设置，{result}。调整配置：just -g setup。")
+        return code
+    elif old_groups:
+        print("手动使用 sudo 前，请从 Windows 新开 Debian 终端。")
+    return 0
+
+
+def main(*, manual=False):
+    uid = os.getuid()
+    # WSL 为 systemd 用户会话启动的 login -- root 也有伪终端，但没有用户在场。
+    # 不让这个后台登录抢占初始化锁或等待密码。
+    if (not os.environ.get("WSL_DISTRO_NAME") or uid != os.geteuid() or uid not in (0, 1000)
+            or (uid == 1000 and pwd.getpwuid(uid).pw_name != "agent")
+            or not foreground()):
+        return skip_terminal(manual)
+    if READY.is_file():
+        if uid == 1000:
+            if manual and CONFIGURED.exists():
+                print("初始化已完成。调整配置：just -g setup；查看服务：just -g services。")
+                print(VIEW_CREDENTIALS)
+            code = setup()
+            return code if manual else 0
+        return
+    if MARKER.is_symlink() or MARKER.read_bytes() != b"debian13-agent-v1\n":
+        raise RuntimeError("镜像标记不匹配")
+    print("欢迎进入 Debian 13 Agent。正在运行 just -g init…", flush=True)
+    skipped = False
+    try:
+        skipped = not start(uid)
+        if skipped:
+            return skip_terminal(manual)
+        if not READY.is_file():
+            raise RuntimeError("当前实例未完成初始化")
+        # 仅在发起设置的 agent 终端显示初始凭据，root 不执行用户目录里的程序。
+        if uid == 1000:
+            termios.tcflush(0, termios.TCIFLUSH)
+            code = setup(just_initialized=True)
+            return code if manual else 0
+    finally:
+        # 不让预先输入的内容落入随后启动的命令行。
+        if not skipped:
+            termios.tcflush(0, termios.TCIFLUSH)
+
+
+def entry():
+    try:
+        return main(manual=sys.argv[1:] == ["--manual"])
+    except (KeyboardInterrupt, KeyError, OSError, RuntimeError, subprocess.CalledProcessError, termios.error) as exc:
+        if isinstance(exc, subprocess.CalledProcessError):
+            print(f"账号设置程序退出，代码 {exc.returncode}。", file=sys.stderr)
+        else:
+            print(f"无法继续设置账号：{str(exc) or '操作已取消'}。", file=sys.stderr)
+        print("请停止输入密码。重新打开 Debian 终端，已生效的密码会保留。\n"
+              "也可用 agent 运行 just -g init 继续。排障：just -g help。", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(entry())

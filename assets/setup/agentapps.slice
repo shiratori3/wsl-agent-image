@@ -1,0 +1,8 @@
+[Unit]
+Description=Debian 13 Agent applications
+
+[Slice]
+# 用户生成器不可用时保留较小档；不设置内存硬上限或自动终止策略。
+MemoryAccounting=yes
+MemoryHigh=60%
+MemorySwapMax=512M

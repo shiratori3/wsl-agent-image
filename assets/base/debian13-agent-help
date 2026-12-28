@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+show_footer() {
+  local mode=$1 reveal=$2 ready=$3
+  if [[ $reveal == yes && $ready == yes ]]; then
+    # 首次完成页由终端在展示各项凭据前统一提醒。
+    if [[ $summary == --panel-summary ]]; then printf '%s\n' '面板密钥请勿转发。'; fi
+    /usr/bin/python3 -I -B /usr/local/lib/debian13-agent/proxy.py secret || :
+  fi
+  printf '\n%s\n' '管理凭据：just -g passwd    本地 chezmoi：just -g config'
+  if [[ $ready == yes ]]; then
+    printf '%s\n' '重置面板密钥：just -g passwd zashboard reset（重启 Mihomo）'
+  fi
+  if [[ $mode == panel || $mode == mihomo || $mode == standby || $mode == pending ]]; then
+    printf '%s\n' 'Clash 订阅：just -g proxy sub（添加会立即启用，同名替换）'
+  fi
+  printf '%s\n' '常用命令：just -g    完整清单：just -g list'
+}
+
+check_service() {
+  local unit=$1 label=$2 url=$3 state port missing=''
+  shift 3
+  state=$(timeout 3 systemctl --user is-active "$unit" 2>/dev/null) || :
+  case "$state" in
+    active)
+      for port in "$@"; do
+        if ! timeout 1 bash -c 'exec 3<>/dev/tcp/127.0.0.1/"$1"' check "$port" 2>/dev/null; then
+          missing+="${missing:+、}$port"
+        fi
+      done
+      if [[ -n $missing ]]; then
+        state="端口未就绪：$missing"
+      elif [[ $unit == mihomo.service ]] && ! python3 -I -B /usr/local/lib/debian13-agent/proxy.py ui-check 2>/dev/null; then
+        state=面板未就绪
+      else
+        state=运行中
+      fi ;;
+    activating) state=启动中 ;;
+    inactive) state=未启动 ;;
+    failed) state=启动失败 ;;
+    deactivating) state=停止中 ;;
+    reloading) state=重新加载中 ;;
+    *) state=无法查询状态; query_failed=1 ;;
+  esac
+  if [[ $state != 运行中 ]]; then
+    url=''
+    if [[ $unit != mihomo.service || $mode != panel || $state == 启动中 ]]; then pending+=("$unit"); fi
+  fi
+  local line="  $label [$state]${url:+ $url}"
+  if [[ $state == 运行中 && $summary == --wait && $unit == paseo.service ]]; then
+    lines+=("$line  管理编程会话")
+  elif [[ $state == 运行中 && $summary == --wait && $unit == magpie-windows-web.service ]]; then
+    lines+=("$line  管理技能和 MCP 工具" '    带密钥打开：just -g service magpie open')
+  else
+    lines+=("$line")
+  fi
+  if [[ $unit == mihomo.service ]]; then
+    if [[ $state == 运行中 ]]; then
+      panel_ready=yes
+      if [[ $mode == panel ]]; then lines[-1]+='  未启用 Mihomo 代理。'; fi
+      if [[ $summary == --wait ]]; then
+        lines+=('    Zashboard：http://127.0.0.1:9090/ui/（详情：just -g services）')
+      elif [[ $summary == --login ]]; then
+        lines+=('    查看面板密钥：just -g passwd zashboard show')
+      else
+        lines+=('    Zashboard：http://127.0.0.1:9090/ui/' '    后端：http://127.0.0.1:9090' '    查看密钥：just -g passwd zashboard show')
+      fi
+    elif [[ $mode == panel ]]; then
+      lines+=('    启动面板：just -g proxy setup → 3')
+    fi
+  fi
+}
+
+if [[ ${1:-} == --secret && $# == 1 ]]; then
+  exec /usr/bin/python3 -I -B /usr/local/lib/debian13-agent/proxy.py secret
+fi
+
+if [[ ( ${1:-} == --footer || ${1:-} == --panel-footer ) && $# == 1 ]]; then
+  summary=$1
+  mode=$(/usr/bin/python3 -I -B /usr/local/lib/debian13-agent/proxy.py summary 2>/dev/null) || mode=unknown
+  panel_ready=no
+  if [[ $mode == panel || $mode == mihomo ]] &&
+      /usr/bin/python3 -I -B /usr/local/lib/debian13-agent/proxy.py ui-check 2>/dev/null; then
+    panel_ready=yes
+  fi
+  reveal=no
+  if [[ $1 == --panel-footer ]]; then reveal=yes; fi
+  show_footer "$mode" "$reveal" "$panel_ready"
+  exit 0
+fi
+
+if [[ ( ${1:-} == --services && ( $# == 1 || ( $# == 2 && $2 == --wait ) ) ) ||
+      ( ( ${1:-} == --panel-summary || ${1:-} == --login ) && $# == 1 ) ]]; then
+  summary=${2:-$1}
+  # 改密前启动的终端可能尚未取得用户总线环境。只在当前进程内选择 agent 的总线。
+  if (( EUID == 1000 )); then
+    export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+  fi
+  mode=$(python3 -I -B /usr/local/lib/debian13-agent/proxy.py summary 2>/dev/null) || mode=unknown
+  deadline=$((SECONDS + 45))
+  while :; do
+    query_failed=0 pending=() lines=() panel_ready=no
+    check_service paseo.service Paseo http://localhost:6768/ 6768
+    check_service magpie-windows-web.service 'Magpie Web' http://localhost:3431/ 3431 3426
+    if [[ $mode == mihomo ]]; then
+      check_service mihomo.service Mihomo 127.0.0.1:7890 7890 9090
+    elif [[ $mode == panel ]]; then
+      check_service mihomo.service 'Mihomo（仅面板）' '' 9090
+    elif [[ $mode == pending || $mode == standby ]]; then
+      # 旧版仅安装或保留了未选用的配置，不显示未经验证的地址。
+      if [[ $mode == pending ]]; then
+        lines+=('  Mihomo [已安装，待配置节点] just -g proxy setup → 3')
+      else
+        lines+=('  Mihomo [已安装，未选用] just -g proxy setup → 3')
+      fi
+    elif [[ $mode == unknown ]]; then
+      lines+=('  代理状态未确认，请运行 just -g config status 查看配置。')
+    fi
+    if [[ $# == 1 ]] || (( ! ${#pending[@]} || SECONDS >= deadline )); then break; fi
+    sleep 0.5
+  done
+  printf '%s\n' "${lines[@]}"
+  if (( query_failed )); then
+    printf '%s\n' '请检查用户管理器：just -g service manager status'
+  elif (( ${#pending[@]} )); then
+    printf '请检查：just -g service status %s\n' "${pending[@]}"
+  fi
+  if [[ $# == 2 ]]; then
+    timeout 2 /usr/local/bin/debian13-agent-memory check ||
+      printf '%s\n' '  内存限制尚未确认，不影响初始化。稍后运行 just -g memory status。'
+    (( ${#pending[@]} == 0 )) || exit 1
+  elif [[ $1 == --login ]]; then
+    printf '%s\n' '开发：opencode  命令：just -g  服务详情：just -g services  凭据请勿转发。'
+  else
+    reveal=no
+    if [[ $1 == --panel-summary ]]; then reveal=yes; fi
+    show_footer "$mode" "$reveal" "$panel_ready"
+    printf '%s\n' '排障：just -g help'
+  fi
+  exit 0
+fi
+if (( $# != 0 )); then
+  printf '%s\n' '请运行 just -g help 查看用法，或运行 just -g services 查看服务。' >&2
+  exit 2
+fi
+
+instance=${WSL_DISTRO_NAME:-}
+# 不把控制字符、Unicode 换行符或 PowerShell 智能引号写进可复制的命令。
+unsafe=$'\u0085\u2028\u2029\u2018\u2019\u201a\u201b'
+if [[ -z "$instance" || "$instance" == -* || "$instance" == *[[:cntrl:]]* || "$instance" == *["$unsafe"]* ]]; then
+  instance='<实例名>'
+  printf '%s\n' '先在 PowerShell 用 wsl.exe --list --quiet 核实并替换下方实例名。'
+fi
+# PowerShell 单引号字面量内的单引号须重复。
+instance=${instance//\'/\'\'}
+cat <<EOF
+日常使用（以 agent 运行，不要用 sudo just）
+  opencode 开始开发；just -g 查看分组；just -g list 查看完整清单。
+  just -g init 继续首次设置；just -g setup 选代理、编程工具和输入法。
+  just -g services 查看服务；just -g memory 查看应用组内存和交换额度。
+  Paseo 网页会话：http://localhost:6768/  密码：just -g passwd paseo
+  Magpie 技能与工具：http://localhost:3431/  或 just -g service magpie open
+  凭据和带密钥的链接请勿转发。密码、密钥、订阅链接不要写在命令里。
+  私密终端查看：just -g passwd paseo show 或 just -g passwd magpie show
+
+配置与备份
+  just -g proxy setup 切换代理；just -g proxy sub 管理订阅。
+  升级命令和模板用 Windows 向导选项 5。本地 chezmoi 不自动备份后续修改。
+  just -g config history 查 Git 记录；just -g config diff 对照本地来源。
+  just -g config restore 20.mise.sh 只恢复此文件；无参数为全量，先备份。
+  个人扩展放 ~/.config/zsh/99.local.sh。XDG 路径和代理绕过见 just -g config。
+  不备份密码、密钥、订阅或登录态。勿直接 apply，详见《常见问题与排障》。
+
+排障
+  网页打不开：just -g service manager status 检查用户服务是否可用。
+  just -g service opencode status 只查共享服务，不代表 Paseo 已接入。
+  just -g service opencode ready 按需启动；just -g service mcp list 查工具。
+  Magpie 提供 Context7 文档、Exa 搜索；GitHub 需在网页配置个人授权。
+  Windows 命令不可用：先回向导选 3 绑定。改密后看 just -g recover windows。
+  图形异常：just -g recover wslg check。通过后先保存所有发行版的工作。
+  just -g recover wslg restart 会断开所有 WSLg 窗口。
+  无法进入终端：核对实例名，在 Windows PowerShell 运行以下两行：
+    wsl.exe --distribution '$instance' --user root --cd / \`
+      --exec /usr/local/sbin/debian13-agent-init
+  sudo 用 agent 密码。若新开终端仍无权限，先保存工作，确认可停止实例。
+  在 Windows PowerShell 重启本实例：
+    wsl.exe --terminate '$instance'
+    wsl.exe --distribution '$instance'
+EOF

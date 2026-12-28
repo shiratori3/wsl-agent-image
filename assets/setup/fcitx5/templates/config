@@ -1,0 +1,9 @@
+[Hotkey/TriggerKeys]
+0=Control+space
+1=Control+Alt+space
+
+[Behavior]
+ActiveByDefault=False
+
+[Behavior/DisabledAddons]
+0=clipboard

@@ -1,0 +1,26 @@
+[Unit]
+Description=Paseo daemon
+ConditionPathExists=/etc/debian13-agent-initialized
+Wants=debian13-agent-proxy.service
+After=debian13-agent-proxy.service
+
+[Service]
+Slice=agentapps.slice
+Type=exec
+EnvironmentFile=-%t/debian13-agent-proxy.env
+WorkingDirectory=%h
+Environment=PATH=%h/.local/bin:%h/.local/share/mise/installs/node/22.23.1/bin:%h/.local/share/mise/shims:%h/.local/share/pnpm/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PASEO_LISTEN=127.0.0.1:6768
+Environment=PASEO_RELAY_ENABLED=false
+UnsetEnvironment=PASEO_DAEMON_PASSWORD PASEO_SERVER_ID PASEO_PASSWORD
+UMask=0077
+ExecStartPre=%h/.local/bin/paseo-password --init
+# 先让官方服务可发现；故障时仍允许 Paseo 使用自身的提供商选择逻辑。
+ExecStartPre=-/usr/local/bin/debian13-agent-opencode ready
+ExecStart=%h/.local/share/pnpm/bin/paseo daemon run --home %h/.paseo
+Restart=on-failure
+KillMode=mixed
+TimeoutStopSec=45s
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,79 @@
+# 测试与交付验收
+
+[首页](../../README.md) · [贡献指南](../../CONTRIBUTING.md) · [实例手册](../INSTANCE.md)
+
+离线模拟、制品核验和实机验收应分开记录。只做文档调整时可从[定向回归](#只检查文档与预览)开始；[实机验收](#验收最终交付包)不是默认测试步骤。
+
+本文说明测试会读写哪些数据，不授予操作权限。自动化维护仍须遵守 [AGENTS.md](../../AGENTS.md#母版与交付边界) 的范围和分项授权要求，尤其不能把导入许可视为注销许可。
+
+## 开发验证
+
+在源码根目录运行，Shell 语法检查按实际改动选择。完整测试会写入临时目录，部分用例会创建临时 Git 仓库和合成提交。不能创建仓库时不要运行全量发现；只检查目标可用[首页的两条静态检查命令](../../README.md#本地检查与预览)。验证实例命令解析时请将 `just`（Debian 13 为 1.40）放入 `PATH`，否则跳过该项测试：
+
+```bash
+python3 -B -m unittest discover -s tests -v
+bash -n build.sh
+bash -n lib/base.sh
+bash -n lib/reproduce.sh
+bash -n lib/system-cache.sh
+bash -n lib/provision-apps.sh
+bash -n assets/setup/clash-bridge.sh
+# 使用校验过的附件测试上游脚本与 yq，网络、转换器和用户服务使用替身
+CLASH_TEST_ASSETS=/path/to/components python3 -B -m unittest discover -s tests -p test_clash_bridge.py
+# 只检查恢复脚本的 Bash 语法，不发送任何信号
+bash -n assets/base/wslg-restart
+```
+
+`bash -n` 不验证 WSLg 进程识别、信号处理或窗口恢复。封包测试检查的是脚本内容与安装位置，也不是行为测试。实际恢复会断开所有发行版的 WSLg 图形窗口；先保存工作，不要把恢复命令当作语法检查。
+
+### 只检查文档与预览
+
+以下用例只用模拟输入、内存渲染或合成文件，不要求导入 WSL 或构建真实镜像：
+
+```bash
+python3 -B -m unittest discover -s tests -p 'test_preview*.py'
+(
+  cd tests || exit 1
+  python3 -B -m unittest test_image.ImageTests.test_document_templates_and_optional_zed \
+    test_image.ImageTests.test_pack_and_verify_excludes_transient_data \
+    test_image.ImageTests.test_ubuntu_pack_verify_and_cross_product \
+    test_upgrade_payload.PayloadTests.test_shipped_guide_covers_direct_overwrites
+)
+```
+
+### Windows 向导模拟
+
+PowerShell 7 使用 `pwsh`，Linux 也用此入口。下列命令不执行真实 Windows 安装：
+
+```bash
+pwsh -NoProfile -NonInteractive -File tests/test_prepare_wsl.ps1
+pwsh -NoProfile -NonInteractive -File tests/test_preview_wsl.ps1
+```
+
+Windows PowerShell 5.1 请在 Windows 上使用系统解释器，不要把 `pwsh` 当作 5.1：
+
+```powershell
+powershell.exe -NoProfile -NonInteractive -File .\tests\test_prepare_wsl.ps1
+powershell.exe -NoProfile -NonInteractive -File .\tests\test_preview_wsl.ps1
+```
+
+改 Windows 向导时，按[Windows 测试约定](../../BUILD.md#windows-测试隔离)准备隔离目录，保留 `Prepare-WSL.ps1`、`files/packages.json` 和 `tests/test_prepare_wsl.ps1` 的相对位置。分别用 Windows PowerShell 5.1 和 PowerShell 7 运行模拟测试。已有 WSL 或 `.wslconfig` 的机器用 `-Preview` 复查首次安装交互，不移走真实配置。
+
+`tests/test_prepare_wsl_bat.py` 只检查启动命令、参数传递和退出码处理。双击 BAT 会启动真实 Windows 向导，检查系统组件时可能触发 UAC。实机测试使用含空格的隔离目录，确认进入同一菜单、退出不重复暂停。另用 `call` 配合隔离的同名测试脚本检查参数、返回码 `3010` 和调用方能否继续执行。测试前后核对 `Get-ExecutionPolicy -List`，不要为测试修改策略。
+
+换包时先预检，核对默认项、预览版标记和实际文件名。更新后核对源码与交付副本一致、`SHA256SUMS.txt` 五项通过、RootFS 摘要不变。用真实 ZIP 测试首次解压及复用时，可替换启动函数；这只能证明校验、解压和调用路径，不代表已打开 GUI 或导入实例。
+
+## 验收最终交付包
+
+以下以 Debian 为例，保留 Chromium 沙箱验收。Ubuntu 使用本产品归档、向导和 `ubuntu2404-agent`，验收时改查 WSLg 及 Windows Chrome 经 localhost 和 F12 手动调试，不要求 Linux Chromium 或沙箱包。第 1 步是离线复核；后续步骤会在真实主机上注册实例、写入用户数据或启动服务，不能用离线结果代替。
+
+1. 按目标用 `image.py verify` 检查 SHA-256、归档结构、模板身份、内置附件和关键配置。17 件完整包还要运行 `lib/windows_assets.py verify`，命令见 [Debian](../../BUILD.md#核对构建结果) 和 [Ubuntu](../../BUILD.md#ubuntu-完整试装包与复用)。两者都不启动 WSL，也不证明应用实际可运行。
+2. 导入会注册新的 WSL 实例并创建虚拟磁盘。用**最终 `.tar.gz`** 在清单指定的 WSL Dashboard 中选择本地 RootFS，换名导入到独立空目录。记录测试实例名和 Dashboard 版本，核对默认用户 `agent`。**在 Dashboard 或 Zed 手动选择测试实例名，不要用向导选 `3` 或双击 `Start-Zed.cmd`**，这两个入口固定指向产品默认实例，可能打开正式实例。
+   对换名副本，先按交付包内 `files/常见问题与排障.md` 的“绑定 Windows 命令”[手动绑定](WINDOWS-WIZARD.md#启动与便携工具)。只改 `$distro`，不改程序路径，不执行源码占位符。确认编辑器后台命令不会触发初始化，再打开测试副本的交互终端，确认直接出现本实例改密提示。检查 `command -v wsl.exe powershell.exe cmd.exe clip.exe explorer.exe` 均指向 `/usr/local/bin/`，终端 `PATH` 未自动追加 Windows 目录。
+3. 在测试副本完成初始化，核对两个账号均已设置密码、重复开终端不再要求改密。**先不要重启**：首次启动时 linger 可能因强制改密而遇到 `224/PAM`。确认改密后 `systemctl is-active user@1000.service` 和 `systemctl --user is-active paseo.service magpie-windows-web.service` 均返回 `active`，并检查本机服务端口。再仅重启**该副本**，复查服务。以 `agent` 执行 `sudo -k` 后 `sudo -n true` 应拒绝，`sudo whoami` 使用 `agent` 密码应输出 `root`；最后执行 `sudo -k`。确认 `id -nG` 包含 `sudo`、不含 `docker`。
+   确认 Paseo 和 Magpie 用户服务启动，Windows `localhost:6768` 和 `localhost:3431` 认证访问正常。在 Paseo 插件设置确认 `better-paseo` 已运行，检查 Tasks 看板、时间线与代码高亮；在 Magpie 中确认四款社区插件加载成功且供应商账号均未登录。检查首次完成与再次登录的凭据展示边界，不留存凭据输出。确认容器服务没有自动启动，并用最小测试核对 runtime、Chromium 沙箱和默认 DNS。
+   在首次改密后及冷启动后验证 `just -g service opencode status`，分别从终端和 Paseo 打开 OpenCode，确认共享服务 PID 一致、工具桥可用；另验先有终端服务时再启动 Paseo 不会另建服务。保存工作、确认无并发后再验证 Paseo 重启不停止共享服务。发现和实际接入分别记录。
+   在改密后及冷启动后对照 `just -g memory limits`、`status`、`top` 和 `/proc/<PID>/cgroup`，核对三项服务与外部端点的归属、祖先委派、`memory.high`、`memory.swap.max` 和 `memory.max`。两档切换、单项覆盖和双项重置会写入限额配置，只在测试副本中验证。保存时已有会话应保持；检查无 Swap 或接口缺失时的提示。只读快照及离线测试不能证明高负载下的响应性。
+4. 检查初次设置仅出现一次，`git -C ~/.local/share/chezmoi remote` 初始为空；验证默认无代理、跳过选装、再次进入配置中心和取消恢复。真实代理、订阅和 CLI 登录会联网，可能留下订阅内容与登录凭据。单独使用测试账号验证，不记录密钥；确认切回无代理后新终端及新启动的用户服务不再使用旧地址。
+5. **注销会永久删除该实例的数据，不是默认清理步骤。** 先保存必要数据并复核注册名和磁盘位置；只有明确允许注销该测试副本时才执行。不要重新封包已初始化的实例。按[交付目录](../../BUILD.md#核对构建结果)核对原归档、两个启动脚本、升级附件、两份清单和四份用户文档。提供离线安装和自动打开 Dashboard 时，一并核对清单列出的 MSI 与 ZIP。提供 Zed 时还要核对配套的 Linux 服务端压缩包。
+6. 向导选项 `5` 的探测可能启动目标实例，确认升级会写入系统文件和配置历史。单独使用已备份的旧版测试副本，核对选中目标和计划、取消后文件不变、升级前后服务的实际运行状态、导航与再次检查。确认未升级其他同机实例、未改个人配置或重启服务。用户管理器下次加载后的实际限额和共享行为单独验收。

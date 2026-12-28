@@ -1,0 +1,24 @@
+{
+  "revision": "1644dca817f19d67ce46b1325bdd1bdb0e81f93d",
+  "sha256": "cee0d8f3041651857048e9aabcec35b13c2214787afc69abccd6469a47f81c65",
+  "directory": ".local/share/magpie/community-plugins",
+  "packages": {
+    "qoder": {
+      "name": "@magpie-community/opencode-qoder-auth",
+      "version": "0.2.94",
+      "notices": ["LICENSE-CLIProxyAPI"]
+    },
+    "trae": {
+      "name": "@magpie-community/opencode-trae-auth",
+      "version": "0.2.68"
+    },
+    "workbuddy": {
+      "name": "@magpie-community/opencode-workbuddy-auth",
+      "version": "0.2.65"
+    },
+    "raccoon": {
+      "name": "@magpie-community/opencode-raccoon-auth",
+      "version": "0.1.25"
+    }
+  }
+}

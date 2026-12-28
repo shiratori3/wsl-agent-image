@@ -1,0 +1,16 @@
+[Unit]
+Description=OpenCode shared service for Debian 13 Agent
+ConditionPathExists=/etc/debian13-agent-initialized
+Wants=debian13-agent-proxy.service
+After=debian13-agent-proxy.service
+
+[Service]
+Slice=agentapps.slice
+Type=exec
+WorkingDirectory=%h
+EnvironmentFile=-%t/debian13-agent-proxy.env
+Environment=PATH=%h/.local/bin:%h/.local/share/mise/installs/node/22.23.1/bin:%h/.local/share/mise/shims:%h/.local/share/pnpm/bin:/usr/local/bin:/usr/bin:/bin
+UMask=0077
+# 仅在未发现共享服务时按需启动。注册、并发竞争与认证均由官方服务处理。
+ExecStart=%h/.local/bin/opencode serve --service
+Restart=no

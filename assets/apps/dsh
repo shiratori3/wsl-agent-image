@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+node_bin="$HOME/.local/lib/dsh/node/bin"
+export PATH="$node_bin:$PATH"
+exec "$node_bin/node" "$HOME/.local/share/pnpm/debian13-agent-apps/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js" "$@"

@@ -1,0 +1,130 @@
+#!/usr/bin/python3 -I
+"""将本副本的 Windows 互操作入口绑定到向导传入的系统目录。"""
+
+import fcntl
+import os
+from pathlib import Path, PureWindowsPath
+import secrets
+import stat
+import subprocess
+import sys
+
+
+MARKER = Path("/etc/debian13-agent-image")
+ROOT = Path("/etc/debian13-agent-windows-root")
+BIN = Path("/usr/local/bin")
+TARGETS = ("System32/wsl.exe", "System32/WindowsPowerShell/v1.0/powershell.exe",
+           "System32/cmd.exe", "System32/clip.exe", "explorer.exe")
+
+
+def check_entries():
+    # 首次绑定前入口是断链，重绑时旧挂载也可能已失效；只检查链接本身。
+    for relative in TARGETS:
+        entry = BIN / Path(relative).name
+        expected = ROOT / relative
+        try:
+            info = entry.lstat()
+            if not stat.S_ISLNK(info.st_mode):
+                raise ValueError(f"Windows 入口不是软链接：{entry}")
+            if info.st_uid != 0 or info.st_gid != 0:
+                raise ValueError(f"Windows 入口属主和属组必须为 root:root：{entry}")
+            if os.readlink(entry) != str(expected):
+                raise ValueError(f"Windows 入口目标不符：{entry} 应指向 {expected}")
+        except OSError as exc:
+            raise ValueError(f"Windows 入口缺失或无法读取：{entry}（{exc.strerror}）") from exc
+
+
+def windows_directory(raw):
+    path = PureWindowsPath(raw)
+    if not path.is_absolute() or ".." in path.parts or not raw.isprintable():
+        raise ValueError("需要绝对 Windows 系统目录")
+    try:
+        result = subprocess.run(["/usr/bin/wslpath", "-u", raw], cwd="/", stdin=subprocess.DEVNULL,
+                                env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"},
+                                capture_output=True, check=True, timeout=10)
+        converted = result.stdout.decode("utf-8").removesuffix("\n")
+    except (OSError, UnicodeError, subprocess.SubprocessError) as exc:
+        raise ValueError("wslpath 转换失败，请确认 Windows 系统盘已挂载") from exc
+    root = Path(converted)
+    if not converted.isprintable() or not root.is_absolute() or ".." in root.parts or not root.is_dir():
+        raise ValueError("转换后的系统目录无效或未挂载")
+    for relative in TARGETS:
+        entry = root / relative
+        if not entry.is_file() or not os.access(entry, os.X_OK):
+            raise ValueError(f"Windows 系统文件缺失或不可执行：{relative}")
+    return root
+
+
+def receipt(info):
+    # 在同一个受保护目录为软链接本身保留硬链接，旧挂载失效时仍能确认归属。
+    return ROOT.with_name(f".{ROOT.name}.{info.st_ino}")
+
+
+def publish(target, rebind):
+    try:
+        current = ROOT.lstat()
+    except FileNotFoundError:
+        current = None
+    if current is not None:
+        proof = receipt(current)
+        if not (stat.S_ISLNK(current.st_mode) and current.st_uid == current.st_gid == 0
+                and proof.is_symlink() and os.path.samestat(current, proof.lstat())):
+            raise ValueError("绑定位置已有非本工具创建的对象，拒绝覆盖")
+        if ROOT.readlink() == target:
+            return "绑定已核对，无需更改"
+        if not rebind:
+            raise ValueError("Windows 目录已变化，核实后请按排障文档使用 --rebind 显式重绑；已改密的 agent 可运行 just -g recover windows rebind 系统目录")
+    staged = ROOT.with_name(f".{ROOT.name}.tmp-{secrets.token_hex(16)}")
+    staged.symlink_to(target)
+    try:
+        new_proof = receipt(staged.lstat())
+        os.link(staged, new_proof, follow_symlinks=False)
+        try:
+            if current is None:
+                os.link(staged, ROOT, follow_symlinks=False)
+            else:
+                if not os.path.samestat(current, ROOT.lstat()):
+                    raise ValueError("原绑定已变化，拒绝覆盖")
+                staged.replace(ROOT)
+        except BaseException:
+            new_proof.unlink()
+            raise
+    except BaseException:
+        staged.unlink()
+        raise
+    # 发布点之后不能把已生效的绑定误报为失败；只清理仍属于本次操作的链接。
+    leftover = proof if current is not None else staged
+    try:
+        if os.path.samestat(current or ROOT.lstat(), leftover.lstat()):
+            leftover.unlink()
+    except OSError:
+        return f"绑定已生效，请检查残留链接 {leftover}"
+    return "已绑定 Windows 系统目录"
+
+
+def bind(args):
+    if os.getuid() != 0 or os.geteuid() != 0:
+        raise ValueError("请使用本实例的 root 身份执行")
+    rebind = len(args) == 2 and args[0] == "--rebind"
+    if not rebind and len(args) != 1:
+        raise ValueError("用法：debian13-agent-bind-windows [--rebind] <Windows 系统目录>")
+    with open(MARKER, "rb", opener=lambda p, f: os.open(p, f | os.O_NOFOLLOW | os.O_NONBLOCK)) as marker:
+        info = os.fstat(marker.fileno())
+        if not (stat.S_ISREG(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022
+                and marker.read(32) == b"debian13-agent-v1\n"):
+            raise ValueError("镜像标记不匹配")
+        try:
+            fcntl.flock(marker, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise ValueError("本实例正在初始化或绑定，请稍后重试") from exc
+        check_entries()
+        target = windows_directory(args[-1])
+        return publish(target, rebind)
+
+
+if __name__ == "__main__":
+    try:
+        print(bind(sys.argv[1:]))
+    except (OSError, ValueError) as exc:
+        print(f"绑定失败：{exc}", file=sys.stderr)
+        sys.exit(1)

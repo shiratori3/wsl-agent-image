@@ -1,0 +1,48 @@
+{
+  "instructions": {
+    "agents": ["opencode"],
+    "sets": [
+      {
+        "id": "default",
+        "name": "",
+        "on": true
+      }
+    ],
+    "each": true
+  },
+  "mcp": [
+    {
+      "name": "context7",
+      "transport": "http",
+      "url": "https://mcp.context7.com/mcp",
+      "agents": [
+        "opencode"
+      ]
+    },
+    {
+      "name": "exa",
+      "transport": "http",
+      "url": "https://mcp.exa.ai/mcp",
+      "agents": [
+        "opencode"
+      ]
+    },
+    {
+      "name": "github",
+      "transport": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "agents": [
+        "opencode"
+      ]
+    }
+  ],
+  "applied": {
+    "opencode": {
+      "instructions": true,
+      "mcp": [
+        "magpie"
+      ]
+    }
+  },
+  "mcpHub": true
+}

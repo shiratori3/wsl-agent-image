@@ -1,0 +1,254 @@
+#!/usr/bin/python3 -I
+"""在副本的 root 交互终端中初始化账号。"""
+
+from datetime import datetime
+import fcntl
+import os
+from pathlib import Path
+import re
+import signal
+import stat
+import subprocess
+import sys
+import time
+
+
+MARKER = Path("/etc/debian13-agent-image")
+READY = Path("/etc/debian13-agent-initialized")
+SUDOERS = Path("/etc/sudoers")
+UNSAFE = re.compile(r"NOPASSWD|!\s*authenticate|exempt_group|rootpw|targetpw|runaspw", re.I)
+ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/root", "LC_ALL": "C"}
+BUS = Path("/run/user/1000/bus")
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def attach_terminal(argument):
+    # 只接受同一实例内 agent 进程持有的同一个伪终端，不能指定任意设备路径。
+    require(re.fullmatch(r"--terminal-pid=[1-9][0-9]{0,8}", argument), "终端进程参数无效")
+    process = Path("/proc") / argument.split("=")[1]
+    require(process.stat().st_uid == 1000, "终端进程不属于 agent")
+    path = os.readlink(process / "fd/0")
+    require(re.fullmatch(r"/dev/pts/[0-9]+", path), "发起端不是伪终端")
+    fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        require(info.st_uid == 1000 and stat.S_ISCHR(info.st_mode) and os.isatty(fd)
+                and all(os.path.samestat(info, (process / f"fd/{n}").stat()) for n in range(3)),
+                "终端属主或输入输出不匹配")
+        for n in range(3):
+            os.dup2(fd, n)
+    finally:
+        os.close(fd)
+
+
+def run(*args, capture=False):
+    return subprocess.run(args, env=ENV, cwd="/", check=True, text=True,
+                          stdout=subprocess.PIPE if capture else None).stdout
+
+
+def change_password(user):
+    # PAM 的退出码 10 也可能表示系统故障。只在 C 语言环境明确报告两次输入不符时重试。
+    # 密码仍由 passwd 直接从终端读取；逐块转发没有换行的提示，兼容 WSL 中转会话。
+    args = ("/usr/bin/passwd", user)
+    mismatch = b"Sorry, passwords do not match."
+    with subprocess.Popen(args, env=ENV, cwd="/", stderr=subprocess.PIPE,
+                          start_new_session=len(sys.argv) == 3) as child:
+        tail = b""
+        retry = False
+        try:
+            while chunk := child.stderr.read1(4096):
+                sys.stderr.buffer.write(chunk)
+                sys.stderr.buffer.flush()
+                tail += chunk
+                retry |= mismatch in tail
+                tail = tail[-len(mismatch):]
+            code = child.wait()
+        except BaseException:
+            child.terminate()
+            raise
+    if code == 10 and retry:
+        return False
+    if code:
+        raise subprocess.CalledProcessError(code, args)
+    return True
+
+
+def valid_password(user):
+    fields = run("/usr/bin/passwd", "-S", user, capture=True).split()
+    require(len(fields) >= 5 and fields[0] == user and fields[1] in ("P", "L", "NP"),
+            f"无法确认 {user} 密码状态")
+    if fields[1] != "P":
+        return False
+    changed = datetime.strptime(fields[2], "%m/%d/%Y" if "/" in fields[2] else "%Y-%m-%d")
+    day = (changed - datetime(1970, 1, 1)).days
+    maximum = int(fields[4])
+    return day > 0 and (maximum < 0 or time.time() // 86400 <= day + maximum)
+
+
+def ensure_password(user, step, role):
+    print(f"\nSTART [账号 {step}/2] 设置{role}密码（用户名：{user}）", flush=True)
+    if valid_password(user):
+        print(f"OK  {user} 已有有效密码，无需重新设置。", flush=True)
+        return
+    print("root 用于系统维护。" if user == "root" else
+          "agent 用于日常开发和 sudo。请设置与 root 不同的密码。")
+    print("New password：输入新密码。Retype new password：再输一遍。\n"
+          "输入时不显示字符或星号，每次输完按回车。", flush=True)
+    while not change_password(user):
+        print(f"\n两次输入的密码不一致。请为 {user} 重新输入两遍。", flush=True)
+    require(valid_password(user), f"用户 {user} 的密码尚未生效")
+    print(f"OK  已设置用户 {user} 的密码。", flush=True)
+
+
+def groups():
+    return run("/usr/bin/id", "-nG", "agent", capture=True).split()
+
+
+def verify_sudo():
+    current = groups()
+    require("sudo" in current and "docker" not in current, "agent 组成员身份不符合预期")
+    policy = run("/usr/bin/sudo", "-n", "-l", "-U", "agent", capture=True)
+    require(re.search(r"(?m)^\s*\(ALL\s*:\s*ALL\)\s+ALL\s*$", policy)
+            and not UNSAFE.search(policy),
+            "agent 的有效授权不是预期的密码 sudo，请检查 sudoers")
+
+
+def authorize():
+    already_member = "sudo" in groups()
+    try:
+        if not already_member:
+            run("/usr/sbin/usermod", "-aG", "sudo", "agent")
+        verify_sudo()
+        READY.touch(exist_ok=False)
+    except BaseException:
+        # 即使 usermod 在写入后被中断，也按组数据库的实际状态撤回本轮新增授权。
+        try:
+            if not already_member and "sudo" in groups():
+                run("/usr/bin/gpasswd", "-d", "agent", "sudo")
+                require("sudo" not in groups(), "撤回后 agent 仍在 sudo 组")
+        except (KeyboardInterrupt, OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+            raise RuntimeError("无法确认 sudo 授权已撤回，请立即人工检查 agent 组成员身份") from exc
+        finally:
+            READY.unlink(missing_ok=True)
+        raise
+
+
+def welcome():
+    print("\nDebian 13 Agent · 首次设置\n"
+          "设置两个账号的密码 → 可选配置（可跳过）→ 查看服务入口", flush=True)
+
+
+def initialize():
+    # 在加入组之前检查母版的 Debian 规则，不写入任何 sudoers 配置。
+    run("/usr/sbin/visudo", "-cq")
+    rules = SUDOERS.read_text()
+    group_rule = r"\s*%sudo\s+ALL\s*=\s*\(ALL\s*:\s*ALL\)\s*ALL\s*"
+    require(any(re.fullmatch(group_rule, line) for line in rules.splitlines()),
+            "未找到 Debian 默认 %sudo 规则")
+    for path in [SUDOERS, *SUDOERS.with_name("sudoers.d").iterdir()]:
+        if "." not in path.name and not path.name.endswith("~") and path.is_file():
+            require(not any(UNSAFE.search(line.split("#", 1)[0])
+                            for line in path.read_text().splitlines()), f"请检查非默认认证规则：{path}")
+    require("docker" not in groups(), "agent 不应属于 docker 组")
+    ensure_password("root", 1, "系统管理员")
+    ensure_password("agent", 2, "日常开发账号")
+    print("\nSTART 开通 agent 的 sudo 权限", flush=True)
+    authorize()
+    print("OK  以后使用 sudo 时，请输入 agent 的密码，不是 root 的密码。", flush=True)
+
+
+def start_manager():
+    # linger 可能在首次改密前因 PAM 失败。只请求启动，不重启已运行的服务。
+    subprocess.run(["/usr/bin/systemctl", "--no-ask-password", "start", "user@1000.service"],
+                   cwd="/", env=ENV, stdin=subprocess.DEVNULL, check=True, timeout=15)
+    deadline = time.monotonic() + 45
+    while not BUS.is_socket():
+        if time.monotonic() >= deadline:
+            raise RuntimeError("等待用户总线超时")
+        time.sleep(0.5)
+    # linger 可能已在 READY 写入前启动，跳过了 Paseo。以 agent 补发启动，不重启已有进程。
+    subprocess.run(
+        ["/usr/bin/systemctl", "--user", "--no-block", "start", "paseo.service"],
+        user=1000, group=1000, extra_groups=(), cwd="/", stdin=subprocess.DEVNULL,
+        env={**ENV, "HOME": "/home/agent", "XDG_RUNTIME_DIR": "/run/user/1000",
+             "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus"},
+        check=True, timeout=5,
+    )
+
+
+def finish_setup(*, agent_terminal=False):
+    # 账号已提交。代理配置需要用户总线，但会重启应用，最终状态交给发起设置的终端复查。
+    try:
+        start_manager()
+        if agent_terminal:
+            return
+        print("\nSTART 检查 agent 用户服务…", flush=True)
+        subprocess.run(
+            ["/usr/local/bin/debian13-agent-help", "--services", "--wait"],
+            user=1000, group=1000, extra_groups=(), cwd="/", stdin=subprocess.DEVNULL,
+            env={**ENV, "HOME": "/home/agent", "LC_ALL": "C.UTF-8"}, check=True, timeout=60,
+        )
+    except (KeyboardInterrupt, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+        if agent_terminal:
+            print("用户服务尚未确认启动，代理配置可能受影响。账号已保留。", flush=True)
+            return
+        if isinstance(exc, subprocess.CalledProcessError):
+            reason = f"检查命令退出，代码 {exc.returncode}"
+        elif isinstance(exc, subprocess.TimeoutExpired):
+            reason = "等待服务超时"
+        else:
+            reason = str(exc) or "已取消等待"
+        print(f"\n服务尚未确认就绪：{reason}。\n"
+              "以 agent 运行 just -g service manager status 检查。\n"
+              "修复后以 root 重跑 /usr/local/sbin/debian13-agent-init 复查。\n"
+              "RESULT 账号已设置，无需重新设置密码。未创建临时工作区。")
+    else:
+        print("\nRESULT 账号和服务已就绪，无需重启即可在本机访问网页（未创建临时工作区）。")
+    print("请新开 agent 登录会话继续 just -g init。完成后用 just -g 查看常用命令。", flush=True)
+
+
+def main():
+    require(os.getuid() == os.geteuid() == 0, "请以本实例 root 运行")
+    automatic = len(sys.argv) > 1
+    if automatic:
+        require(len(sys.argv) in (2, 3) and sys.argv[1] == f"--root-device={os.stat('/').st_dev}"
+                and (len(sys.argv) == 2 or sys.argv[2].startswith("--terminal-pid=")),
+                "目标实例与发起终端的根文件系统不一致，拒绝初始化")
+        if len(sys.argv) == 3:
+            attach_terminal(sys.argv[2])
+    require(all(os.isatty(fd) for fd in range(3)), "请使用交互终端，不能重定向")
+    os.chdir("/")
+    os.umask(0o022)
+    with open(MARKER, "rb", opener=lambda p, f: os.open(p, f | os.O_NOFOLLOW | os.O_NONBLOCK)) as marker:
+        info = os.fstat(marker.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022
+                and marker.read(32) == b"debian13-agent-v1\n", "镜像标记不匹配")
+        fcntl.flock(marker, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if READY.is_file():
+            if not automatic:
+                finish_setup()
+            return
+        welcome()
+        initialize()
+        finish_setup(agent_terminal=len(sys.argv) == 3)
+
+
+def interrupt(signum, frame):
+    raise KeyboardInterrupt(f"收到信号 {signum}")
+
+
+if __name__ == "__main__":
+    for sig in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(sig, interrupt)
+    try:
+        main()
+    except (KeyboardInterrupt, OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+        reason = str(exc) or "操作已取消"
+        if isinstance(exc, subprocess.CalledProcessError):
+            reason = f"{Path(exc.cmd[0]).name} 退出码 {exc.returncode}"
+        sys.exit(f"账号设置未完成：{reason}。\n"
+                 "RESULT 已生效的密码会保留。可重新打开终端继续。未创建临时工作区。")

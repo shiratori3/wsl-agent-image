@@ -1,0 +1,7 @@
+patch:
+  schema_list:
+    - schema: wanxiang
+    - schema: luna_pinyin_simp
+  # Debian stroke（luna 的依赖）引用 default:punctuator，上游万象默认配置未提供该节。
+  punctuator:
+    __include: wanxiang_symbols:/

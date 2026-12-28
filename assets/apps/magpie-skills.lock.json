@@ -1,0 +1,368 @@
+{
+  "skills": {
+    "algorithmic-art": {
+      "repo": "anthropics/skills",
+      "path": "skills/algorithmic-art",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "e07baa2bb6fafc8c509545d24e03d7f0bab0ad959ea54a0bda6be161c2509373"
+    },
+    "brand-guidelines": {
+      "repo": "anthropics/skills",
+      "path": "skills/brand-guidelines",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "84977584170f7f47531f9fdda3437a5efadcc4965df3f5162c6b4cb518b24547"
+    },
+    "canvas-design": {
+      "repo": "anthropics/skills",
+      "path": "skills/canvas-design",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "48d8f774dcad4235c2f9a34ecbcedd846098a96f1349e801d178b28c761ba45d"
+    },
+    "discernment-nudge": {
+      "repo": "anthropics/skills",
+      "path": "skills/discernment-nudge",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "c3102c7db7598a853afa114993716fa6831583aef95d276586ab1647f3cede39"
+    },
+    "doc-coauthoring": {
+      "repo": "anthropics/skills",
+      "path": "skills/doc-coauthoring",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "NOASSERTION",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "ccb510075cde863642cde382870e320f0313473193719cf615c7106d7add3a68"
+    },
+    "docx": {
+      "repo": "anthropics/skills",
+      "path": "skills/docx",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "4cebe9e7f8140c1e2ffdcd3e287ba8855445f4233cb9cf02f176ce2236a20a27"
+    },
+    "frontend-design": {
+      "repo": "anthropics/skills",
+      "path": "skills/frontend-design",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "08f4c82cf1bee62eb36296defea4b88376b4dd664d4351ae19650f62088f551e"
+    },
+    "internal-comms": {
+      "repo": "anthropics/skills",
+      "path": "skills/internal-comms",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "448ef652de83ec28b5a08724ad3492edc9f1c8860196af77fbbdcc71a30719cf"
+    },
+    "mcp-builder": {
+      "repo": "anthropics/skills",
+      "path": "skills/mcp-builder",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "7770c8273707dd450fb1b9d1bcf5f42aa4555e2d2dc9b3bd09008e193b61d9fc"
+    },
+    "pdf": {
+      "repo": "anthropics/skills",
+      "path": "skills/pdf",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "c3b87d582a0e375af6034b2d9954f0fa485b93dd1cac580a3dcead96f78a0469"
+    },
+    "pptx": {
+      "repo": "anthropics/skills",
+      "path": "skills/pptx",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "336e33b0a145b2c391ade85cdd6974498d178f826fbf8dbb5f039d8c88ca8c25"
+    },
+    "skill-creator": {
+      "repo": "anthropics/skills",
+      "path": "skills/skill-creator",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "69db8843cba4451d2d9739ccba41271c78470611d824e026b461df5092813510"
+    },
+    "slack-gif-creator": {
+      "repo": "anthropics/skills",
+      "path": "skills/slack-gif-creator",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "790f3d893dc10497c4d7e980096e626b6fbf975f72ac676c9066a0d952317e00"
+    },
+    "theme-factory": {
+      "repo": "anthropics/skills",
+      "path": "skills/theme-factory",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "3b32010041fa8f960ad124c36ffce8114c10e3770979ce15a8162ddcededf4f6"
+    },
+    "web-artifacts-builder": {
+      "repo": "anthropics/skills",
+      "path": "skills/web-artifacts-builder",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "261b9e4ddd2906b9907a5388c404f8e507c5fbb08d9b85ff87cf2cdf1280b205"
+    },
+    "webapp-testing": {
+      "repo": "anthropics/skills",
+      "path": "skills/webapp-testing",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "cd6fac4612ed1946455dfc14102203451613e239492f0506a50fdaf6222a383e"
+    },
+    "xlsx": {
+      "repo": "anthropics/skills",
+      "path": "skills/xlsx",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "ref": "main",
+      "source_sha256": "062674b4487dead9dd9b4a3689129bed7fe967d5e63a688672cbb34f2d8758d8",
+      "license": "Apache-2.0",
+      "notices": [
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "bundle": true,
+      "sha256": "415d7a80c8d4b4f2cedeb2933fa4d84cd32fceca14512d3e199d11061e08bc8b"
+    },
+    "architect": {
+      "repo": "backnotprop/pstack",
+      "path": "skills/architect",
+      "commit": "6bece8d512647b86e9767a82d5ce79814c8fcd32",
+      "ref": "main",
+      "source_sha256": "316f2e981ae23d3f7e7c0014acedc24fddb3110828115fade3c244aebe5075ba",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "bundle": true,
+      "sha256": "3e4c70404540f6c26158f1cca7ff693f55ad9dfa023020d63ab36c9365c715a4"
+    },
+    "bro": {
+      "repo": "backnotprop/pstack",
+      "path": "skills/bro",
+      "commit": "6bece8d512647b86e9767a82d5ce79814c8fcd32",
+      "ref": "main",
+      "source_sha256": "316f2e981ae23d3f7e7c0014acedc24fddb3110828115fade3c244aebe5075ba",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "bundle": true,
+      "sha256": "8e9251366d8e7469d25c47c6140eeeca80fd59a059006e60d306b58757790ff4"
+    },
+    "correct": {
+      "repo": "backnotprop/pstack",
+      "path": "skills/correct",
+      "commit": "6bece8d512647b86e9767a82d5ce79814c8fcd32",
+      "ref": "main",
+      "source_sha256": "316f2e981ae23d3f7e7c0014acedc24fddb3110828115fade3c244aebe5075ba",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "bundle": true,
+      "sha256": "1165be7db2d7a5b91275f90b45b659444ec623d6bc2877d88ab92792251b0479"
+    },
+    "in-your-own-words": {
+      "repo": "backnotprop/pstack",
+      "path": "skills/in-your-own-words",
+      "commit": "6bece8d512647b86e9767a82d5ce79814c8fcd32",
+      "ref": "main",
+      "source_sha256": "316f2e981ae23d3f7e7c0014acedc24fddb3110828115fade3c244aebe5075ba",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "bundle": true,
+      "sha256": "39831f298ebbaabf708b9a46ee9dcb3a043e8bd8be9f17477b00e65d88881fb1"
+    },
+    "no-prose": {
+      "repo": "backnotprop/pstack",
+      "path": "skills/no-prose",
+      "commit": "6bece8d512647b86e9767a82d5ce79814c8fcd32",
+      "ref": "main",
+      "source_sha256": "316f2e981ae23d3f7e7c0014acedc24fddb3110828115fade3c244aebe5075ba",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "bundle": true,
+      "sha256": "0081f66728ed5acbb60804296b61f67827662807b731ec799774d529180c7a99"
+    },
+    "reflect": {
+      "repo": "backnotprop/pstack",
+      "path": "skills/reflect",
+      "commit": "6bece8d512647b86e9767a82d5ce79814c8fcd32",
+      "ref": "main",
+      "source_sha256": "316f2e981ae23d3f7e7c0014acedc24fddb3110828115fade3c244aebe5075ba",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "bundle": true,
+      "sha256": "b83deb2c2f93dcfcffa3f552dc1cdcebed62aa499704d9a4979cf6c01eb1a36a"
+    },
+    "unslop": {
+      "repo": "backnotprop/pstack",
+      "path": "skills/unslop",
+      "commit": "6bece8d512647b86e9767a82d5ce79814c8fcd32",
+      "ref": "main",
+      "source_sha256": "316f2e981ae23d3f7e7c0014acedc24fddb3110828115fade3c244aebe5075ba",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "bundle": true,
+      "sha256": "bd55923dc7bcef626bf1fc866a56887864abc2617ec6725e5824dd8362ffdf68"
+    },
+    "grilling": {
+      "repo": "mattpocock/skills",
+      "path": "skills/productivity/grilling",
+      "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3",
+      "ref": "main",
+      "source_sha256": "93d3864470c6f67c9643ae2bde5ef1cab6a5ad206d288ccce1183dc54f1c50bd",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "bundle": true,
+      "sha256": "36d88b8ccc5eb639173c365e4a4e5ce101ed5cc56a52c721a8b9a53b5539d538"
+    },
+    "handoff": {
+      "repo": "mattpocock/skills",
+      "path": "skills/productivity/handoff",
+      "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3",
+      "ref": "main",
+      "source_sha256": "93d3864470c6f67c9643ae2bde5ef1cab6a5ad206d288ccce1183dc54f1c50bd",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "bundle": true,
+      "sha256": "a2fe041172a3d4ace341e3a1414b4387c363aa6659259551e309031a240a18a2"
+    },
+    "teach": {
+      "repo": "mattpocock/skills",
+      "path": "skills/productivity/teach",
+      "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3",
+      "ref": "main",
+      "source_sha256": "93d3864470c6f67c9643ae2bde5ef1cab6a5ad206d288ccce1183dc54f1c50bd",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "bundle": true,
+      "sha256": "2efe95dd8c54532a93775cc953c4bbd4b1f98ff2e14ccb53af4ef4ac4e762071"
+    },
+    "writing-for-agents": {
+      "repo": "mattpocock/skills",
+      "path": "skills/productivity/writing-for-agents",
+      "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3",
+      "ref": "main",
+      "source_sha256": "93d3864470c6f67c9643ae2bde5ef1cab6a5ad206d288ccce1183dc54f1c50bd",
+      "license": "MIT",
+      "notices": [
+        "LICENSE"
+      ],
+      "bundle": true,
+      "sha256": "ca8d94d361c4081fae640235089f169ea098a3a2ca83858351f670a40ed26d1c"
+    }
+  }
+}

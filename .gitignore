@@ -1,0 +1,5 @@
+/.tmp/
+/debian13-agent/
+/ubuntu2404-agent/
+__pycache__/
+*.py[cod]

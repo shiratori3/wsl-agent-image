@@ -1,0 +1,659 @@
+#!/usr/bin/env python3
+"""WSL Agent Image：封包与离线验收指定产品的 RootFS。"""
+
+import argparse
+import configparser
+import fnmatch
+import gzip
+import hashlib
+import io
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import runpy
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+import tomllib
+
+
+HERE = Path(__file__).resolve().parent
+TARGETS = runpy.run_path(str(HERE / "lib/targets.py"))
+DISTRO = globals().get("DISTRO", "debian-13")
+SPEC = TARGETS["target"](DISTRO)
+SLUG = SPEC["slug"]
+OTHER = TARGETS["target"]("debian-13" if DISTRO == "ubuntu-24.04" else "ubuntu-24.04")
+BASE_AUDIT = runpy.run_path(str(HERE / "lib/base_audit.py"))
+TEAM = runpy.run_path(str(HERE / "lib/team.py"), init_globals={"DISTRO": DISTRO})
+UPGRADE = runpy.run_path(str(HERE / "lib/upgrade_payload.py"))
+TEAM_FILES = TEAM["payload"]()
+OPTIONAL_FILES = TEAM["optional_hashes"]()
+SKILL_LINKS = TEAM["skill_links"]()
+SKILL_HASHES = {name: spec["sha256"] for name, spec in TEAM["SKILLS"].items()}
+CHEZ_PACKAGE = json.loads(TEAM["LOCK"].read_bytes())["packages"]["chezmoi"]
+CHEZ_FILES = {TEAM["CHEZ"]: (CHEZ_PACKAGE["sha256"], 0o755),
+              TEAM["LICENSE"]: (CHEZ_PACKAGE["licenses"]["chezmoi.LICENSE"]["sha256"], 0o644)}
+TOOL_FILES = (runpy.run_path(str(HERE / "lib/noble_tools.py"))["files"]()
+              if DISTRO == "ubuntu-24.04" else {})
+SOURCE = TEAM["SOURCE"]
+SOURCE_DIRS = {p.as_posix() for name in TEAM_FILES if name.startswith(SOURCE)
+               for p in PurePosixPath(name).parents}
+WINDOWS_SETUP = "Prepare-WSL.ps1"
+WINDOWS_BAT = "Prepare-WSL.bat"
+WINDOWS_ROOT = f"etc/{SLUG}-windows-root"
+WINDOWS_BIND = f"usr/local/sbin/{SLUG}-bind-windows"
+WINDOWS_LINKS = {
+    f"usr/local/bin/{PurePosixPath(target).name}": f"/{WINDOWS_ROOT}/{target}"
+    for target in ("System32/wsl.exe", "System32/WindowsPowerShell/v1.0/powershell.exe",
+                   "System32/cmd.exe", "System32/clip.exe", "explorer.exe")
+}
+PACKAGES = "packages.json"
+MARKER = SPEC["marker"]
+INIT = f"usr/local/sbin/{SLUG}-init"
+TERMINAL = f"usr/local/bin/{SLUG}-terminal"
+INIT_HOOK = f"/usr/bin/just --no-dotenv --justfile /usr/local/share/{SLUG}/instance.just init"
+ROOT_INIT_HOOK = ('/usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 '
+                  'WSL_DISTRO_NAME="${WSL_DISTRO_NAME-}" ' + INIT_HOOK)
+INIT_BRANCH = ("if [[ $EUID == 0 ]]; then", ROOT_INIT_HOOK + " || exit 1",
+               "else", INIT_HOOK + " || exit 1", "fi")
+WSLG_RESTART = "usr/local/bin/wslg-restart"
+WSLG_SOURCE = HERE / "assets/base/wslg-restart"
+PINNED_SCRIPTS = {
+    WSLG_RESTART: (WSLG_SOURCE, "WSLg 脚本"),
+    INIT: (HERE / "assets/base/debian13-agent-init", "首次初始化脚本"),
+    f"etc/systemd/system/{SLUG}-dnsmasq.service": (HERE / "assets/base/debian13-agent-dnsmasq.service", "DNS 单元"),
+    f"etc/{SLUG}-dnsmasq.conf": (HERE / "assets/base/dnsmasq.conf", "DNS 配置"),
+    WINDOWS_BIND: (HERE / "assets/base/debian13-agent-bind-windows", "Windows 绑定脚本"),
+    "home/agent/.local/lib/magpie-windows-web/bridge.py": (HERE / "assets/apps/bridge.py", "Magpie Web 脚本"),
+}
+LINGER = "var/lib/systemd/linger/agent"
+SHELL_STARTUP = ("etc/bash.bashrc", "etc/zsh/zshrc")
+AGENT = "home/agent/"
+MAX_CONFIG_SIZE = 1024 * 1024
+EXECUTABLES = (
+    "usr/bin/zsh", "usr/lib/systemd/systemd", "usr/bin/docker", TEAM["CHEZ"],
+    *(("usr/bin/chromium",) if SPEC["native_chromium"] else ()),
+    "usr/bin/git", "usr/bin/just", "usr/sbin/dnsmasq", f"usr/local/bin/{SLUG}-help", INIT, TERMINAL,
+    WSLG_RESTART, WINDOWS_BIND,
+    AGENT + ".local/bin/paseo-password", AGENT + ".local/bin/mise",
+    AGENT + ".local/bin/magpie-password", AGENT + ".local/bin/magpie-open",
+    AGENT + ".local/bin/magpie", AGENT + ".local/bin/opencode", AGENT + ".local/libexec/rtk/rtk",
+    AGENT + ".local/bin/dsh", AGENT + ".local/bin/bun", AGENT + ".local/bin/uv",
+)
+MODEL_ROOT = AGENT + ".local/share/magpie/models/astrlink-guard/"
+MODEL_FILES = ("model_int8.onnx", "model_int8.onnx_data", "tokenizer.json",
+               "LICENSE", "licenses/MiniLM-MIT.txt")
+MISE_CONFIG = AGENT + ".config/mise/config.toml"
+PACKAGE_SOURCES = {
+    AGENT + ".npmrc": "npmrc",
+    AGENT + ".bunfig.toml": "bunfig.toml",
+    AGENT + ".config/uv/uv.toml": "uv.toml",
+    AGENT + ".config/pip/pip.conf": "pip.conf",
+}
+PROVISION = runpy.run_path(str(HERE / "assets/apps/provision.py"))
+PASEO_PLUGINS = AGENT + ".local/share/paseo-plugins/"
+BETTER_PASEO_ID = PROVISION["BETTER_PASEO_ID"]
+BETTER_PASEO_TREE = PROVISION["BETTER_PASEO_TREE"]
+BETTER_PASEO_DIR = PASEO_PLUGINS + BETTER_PASEO_ID
+BETTER_PASEO_MANIFEST = BETTER_PASEO_DIR + "/paseo-plugin.json"
+BETTER_PASEO_PACKAGE = BETTER_PASEO_DIR + "/package.json"
+# 单独报告关键入口缺失；完整文件集合及内容由运行时树摘要核对。
+BETTER_PASEO_FILES = (
+    "index.client.ts", "index.server.ts", "server/tasks-chunk.ts", "server/highlight-worker-source.ts",
+    "server/highlight-dependencies.ts", "THIRD-PARTY-NOTICES.txt", "LICENSE",
+    "shared/highlight-rpc.ts", "shared/tasks-rpc.ts",
+)
+BETTER_PASEO_TOP_LEVEL = {
+    ".gitignore", "LICENSE", "OVERVIEW.md", "README-zh.md", "README.md", "THIRD-PARTY-NOTICES.txt",
+    "assets", "index.client.ts", "index.server.ts", "package.json", "paseo-plugin.json", "server",
+    "shared", "tsconfig.json",
+}
+MAGPIE_LOCK = PROVISION["MAGPIE_PLUGINS"]
+MAGPIE_DIR = AGENT + MAGPIE_LOCK["directory"]
+MAGPIE_CONFIG = AGENT + ".config/magpie/plugins.json"
+MAGPIE_PLUGIN_FILES = ("package.json", "index.mjs", "opencode.mjs", "opencode2.mjs", "README.md", "LICENSE")
+REQUIRED_FILES = (
+    TEAM["LICENSE"],
+    f"etc/systemd/system/{SLUG}-dnsmasq.service",
+    f"etc/{SLUG}-dnsmasq.conf",
+    AGENT + ".zshrc", AGENT + ".p10k.zsh", AGENT + ".tmux.conf",
+    AGENT + ".local/lib/magpie-windows-web/bridge.py",
+    AGENT + f".local/share/pnpm/{SLUG}-apps/paseo/node_modules/@opencode/client/dist/promise/service.js",
+    AGENT + ".config/magpie/settings.json",
+    AGENT + ".local/libexec/rtk/LICENSE", AGENT + ".local/libexec/rtk/LICENSE-ENGINE",
+    *(BETTER_PASEO_DIR + "/" + name for name in BETTER_PASEO_FILES),
+)
+UNIT_PATH = AGENT + ".config/systemd/user/"
+USER_UNITS = ("paseo.service", "magpie-windows-web.service")
+# 仅在派生归档中排除可再生状态，不删除构建目录中的文件。
+EXCLUDES = (
+    "dev/*", "proc/*", "sys/*", "run/*", "tmp/*", "var/tmp/*",
+    "var/log/*", "var/cache/apt/archives/*", "var/lib/systemd/random-seed",
+    "etc/shadow-", "etc/gshadow-", "etc/hostname", "etc/hosts",
+    "root/.ssh", "root/.bash_history", "root/.zsh_history",
+    AGENT + ".bash_history", AGENT + ".zsh_history", AGENT + ".ssh",
+    AGENT + ".gnupg", AGENT + ".cache", AGENT + ".npm",
+)
+AGENT_CONSENT_STATE = (
+    ".config/zsh/99.local.sh",
+    ".paseo/server-id", ".paseo/daemon-keypair.json", ".paseo/initial-password",
+    ".paseo/local-credential", ".paseo/.initial-password-hidden", ".paseo/agents",
+    ".paseo/paseo.db", ".config/magpie-windows-web/web-key", ".config/magpie/redact.key",
+    ".config/magpie-windows-web/.web-key-hidden",
+    ".config/magpie/masking", ".config/magpie/caller-keys.json",
+    ".config/magpie/plugin-auth.json", ".config/magpie/plugin-auth.json.bak",
+    ".config/magpie/plugins.json.bak", ".config/magpie/plugins/node_modules",
+    ".config/magpie/library.json.bak", ".config/opencode/opencode.jsonc", ".agents/skills",
+    ".local/share/opencode/auth.json", ".local/share/opencode/opencode.db",
+    ".local/state/opencode/service.json", ".config/opencode/plugins/paseo-managed-bridge",
+    f".config/systemd/user/default.target.wants/{SLUG}-opencode.service",
+    f".config/{SLUG}/memory.json",
+    ".config/chromium", ".config/chromium-debug",
+    ".git-credentials", ".netrc", ".secrets", ".local/state/chezmoi", ".config/chezmoi",
+    f".local/state/{SLUG}", f".local/share/{SLUG}", ".codex", ".gemini", ".antigravity",
+    ".local/bin/agy", ".local/bin/codex", ".local/bin/mihomo", ".config/mihomo",
+    ".config/systemd/user/default.target.wants/mihomo.service",
+)
+FORBIDDEN = (f"etc/{SLUG}-initialized", WINDOWS_ROOT, OTHER["marker"],
+             "root/.netrc", "root/.git-credentials", "root/.gnupg", "root/.secrets",
+             # 仅验收出厂母版：三项服务和应用组不得残留会改变受管模板的本地覆盖。
+             *(base + unit + ".d" for base in (UNIT_PATH, "etc/systemd/user/")
+               for unit in (*USER_UNITS, f"{SLUG}-opencode.service", "agentapps.slice")),
+             *(AGENT + item for item in AGENT_CONSENT_STATE))
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def archive_name(name):
+    path = PurePosixPath(name)
+    check(not path.is_absolute() and ".." not in path.parts,
+          f"归档包含不安全的成员路径：{name!r}")
+    return path.as_posix()
+
+
+def skill_digest(files):
+    # 按 prepare_skills.py 的确定性包格式复算，验收不依赖原构建目录或副本自报的清单。
+    raw = io.BytesIO()
+    with tarfile.open(fileobj=raw, mode="w", format=tarfile.USTAR_FORMAT) as archive:
+        for name, (data, mode) in sorted(files.items()):
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            info.mode = mode
+            archive.addfile(info, io.BytesIO(data))
+    packed = subprocess.run(["gzip", "-n", "-9", "-c"], input=raw.getvalue(), stdout=subprocess.PIPE,
+                            env={k: v for k, v in os.environ.items() if k != "GZIP"}, check=True)
+    return hashlib.sha256(packed.stdout).hexdigest()
+
+
+def verify_image(path):
+    magpie_packages = {f"{MAGPIE_DIR}/{slug}/package.json": spec
+                       for slug, spec in MAGPIE_LOCK["packages"].items()}
+    configs = {MARKER, "usr/lib/os-release", "etc/machine-id", "etc/passwd", "etc/group", "etc/shadow", "etc/wsl.conf",
+               "etc/resolv.conf", AGENT + ".paseo/config.json", AGENT + ".config/magpie/settings.json",
+               BETTER_PASEO_MANIFEST, BETTER_PASEO_PACKAGE, MISE_CONFIG, MAGPIE_CONFIG,
+               *magpie_packages, *PACKAGE_SOURCES, *SHELL_STARTUP}
+    with gzip.open(path, "rb") as decompressed, tarfile.open(fileobj=decompressed, mode="r|") as archive:
+        members = {}
+        texts = {}
+        team_hashes = {}
+        paseo_hashes = {}
+        skills = {name: {} for name in SKILL_HASHES}
+        skill_members = []
+        for item in archive:
+            name = archive_name(item.name)
+            check(name not in members, f"归档成员重复：{name}")
+            if item.islnk():
+                archive_name(item.linkname)
+            members[name] = item
+            if name.startswith(PASEO_PLUGINS):
+                plugin_id, _, leaf = name[len(PASEO_PLUGINS):].partition("/")
+                parts = leaf.split("/")
+                check(plugin_id == BETTER_PASEO_ID and (not leaf or parts[0] in BETTER_PASEO_TOP_LEVEL)
+                      and "node_modules" not in parts and ".git" not in parts,
+                      f"发现非预置 Paseo 插件或构建残留：{name}")
+                check(item.isdir() or (leaf and item.isfile()), f"Better Paseo 不允许链接或特殊文件：{name}")
+                if item.isfile() and name not in configs:
+                    with archive.extractfile(item) as src:
+                        paseo_hashes[leaf] = hashlib.file_digest(src, "sha256").hexdigest()
+            if name == BASE_AUDIT["STATUS"]:
+                check(item.isfile(), "无效的 dpkg status")
+                with archive.extractfile(item) as src:
+                    installed = BASE_AUDIT["_packages"](src.read())
+                if DISTRO == "ubuntu-24.04":
+                    check("libatomic1" in installed, "缺少 pnpm 所需的 libatomic1")
+            if name == "etc/os-release":
+                if item.issym():
+                    check(item.linkname in ("../usr/lib/os-release", "/usr/lib/os-release"), "os-release 链接不符")
+                else:
+                    configs.add(name)
+            if name.startswith(TEAM["SKILL_ROOT"]):
+                skill, _, leaf = name[len(TEAM["SKILL_ROOT"]):].partition("/")
+                check(skill in skills, f"非预置技能：{name}")
+                skill_members.append(name)
+                if not item.isdir():
+                    check(leaf and item.isfile() and item.mode in (0o644, 0o755),
+                          f"技能文件类型或权限不符：{name}")
+                    with archive.extractfile(item) as src:
+                        skills[skill][leaf] = src.read(), item.mode
+            if name.startswith(TEAM["OPENCODE_SKILLS"]):
+                check(item.issym() and item.linkname == SKILL_LINKS.get(name), f"OpenCode 技能链接不符：{name}")
+                skill_members.append(name)
+            if name in PINNED_SCRIPTS:
+                source, label = PINNED_SCRIPTS[name]
+                expected = source.read_bytes()
+                if source.parent == HERE / "assets/base" and name != WSLG_RESTART:
+                    expected = TEAM["runtime"](expected)
+                check(item.isfile() and item.size == len(expected), f"无效的 {label}：{name}")
+                with archive.extractfile(item) as src:
+                    check(src.read() == expected, f"{label}偏离源码：{name}")
+            if name in CHEZ_FILES or name in TOOL_FILES:
+                label = "chezmoi" if name in CHEZ_FILES else "Ubuntu 工具"
+                expected, mode = (CHEZ_FILES if name in CHEZ_FILES else TOOL_FILES)[name]
+                check(item.isfile() and item.mode == mode,
+                      f"{label} 制品权限不符：{name}")
+                with archive.extractfile(item) as src:
+                    check(hashlib.file_digest(src, "sha256").hexdigest() == expected,
+                          f"{label} 制品摘要不符：{name}")
+            if name.startswith(TEAM["OPTIONAL"]) and name != TEAM["OPTIONAL"] + "licenses":
+                check(name in OPTIONAL_FILES and item.isfile() and item.mode == 0o644,
+                      f"离线附件名称、类型或权限不符：{name}")
+                with archive.extractfile(item) as src:
+                    check(hashlib.file_digest(src, "sha256").hexdigest() == OPTIONAL_FILES[name],
+                          f"离线附件摘要不符：{name}")
+            if name == SOURCE.rstrip("/") or name.startswith(SOURCE):
+                check((name in SOURCE_DIRS and item.isdir()) or (name in TEAM_FILES and item.isfile()),
+                      f"发现未授权的 chezmoi 来源或 Git 历史：{name}")
+            if name in configs or name in TEAM_FILES:
+                check(item.isfile() and item.size <= MAX_CONFIG_SIZE, f"无效的配置文件：{name}")
+                with archive.extractfile(item) as src:
+                    data = src.read()
+                if name in configs:
+                    texts[name] = data.decode("utf-8")
+                if name in (BETTER_PASEO_MANIFEST, BETTER_PASEO_PACKAGE):
+                    paseo_hashes[name.removeprefix(BETTER_PASEO_DIR + "/")] = hashlib.sha256(data).hexdigest()
+                if name in TEAM_FILES:
+                    team_hashes[name] = hashlib.sha256(data).digest()
+        check(texts.keys() == configs, "缺少镜像必要配置")
+        check(BASE_AUDIT["STATUS"] in members, "缺少 dpkg status，无法确认 amd64")
+        check("etc/os-release" in members, "缺少 /etc/os-release")
+        BASE_AUDIT["_check_release"]({k: v.encode() for k, v in texts.items() if k.endswith("/os-release")}, SPEC)
+        for name, asset in PACKAGE_SOURCES.items():
+            check(texts[name] == (HERE / "assets/apps" / asset).read_text(),
+                  f"软件源配置偏离模板，可能包含个人凭据：{name}")
+        # tar 在结束块停止解析；继续读至 gzip EOF 以检查结尾和 CRC。
+        while decompressed.read(1024 * 1024):
+            pass
+        for name, item in members.items():
+            # 允许 Debian 的 usrmerge 等符号链接，但成员不能经由符号链接父目录写出。
+            for parent in PurePosixPath(name).parents:
+                entry = members.get(parent.as_posix())
+                check(entry is None or entry.isdir(), f"成员位于非目录路径下：{name}")
+            if item.islnk():
+                target = members.get(archive_name(item.linkname))
+                check(target is not None and target.isfile(), f"硬链接目标缺失或不是普通文件：{name}")
+        check(not any(fnmatch.fnmatchcase(name, "etc/ssh/ssh_host_*") for name in members),
+              "归档包含 SSH 主机密钥材料")
+        for name in FORBIDDEN:
+            check(not any(item == name or item.startswith(name + "/") for item in members),
+                  f"发现分发时应不存在的运行状态：{name}")
+        for pattern in EXCLUDES:
+            check(not any(fnmatch.fnmatchcase(item, pattern) or item.startswith(pattern + "/")
+                          for item in members), f"归档包含未清理的 {pattern} 内容")
+        check(texts[MARKER] == f"{SLUG}-v1\n",
+              "镜像构建标记不匹配")
+        check(texts["etc/machine-id"] == "",
+              "母版不应带有 machine-id")
+        dbus_id = members.get("var/lib/dbus/machine-id")
+        check(dbus_id is None or (dbus_id.issym() and dbus_id.linkname in
+              ("/etc/machine-id", "../../../etc/machine-id")), "母版不应带有独立 D-Bus machine-id")
+        users = dict(line.split(":", 1) for line in
+                     texts["etc/passwd"].splitlines())
+        check(users["agent"].split(":")[1:3] == ["1000", "1000"] and
+              users["agent"].endswith(":/home/agent:/bin/zsh") and
+              users["root"].endswith(":/root:/bin/bash"), "登录账号配置不符合镜像约定")
+        groups = dict(line.split(":", 1) for line in texts["etc/group"].splitlines())
+        for group in ("sudo", "docker"):
+            check(group in groups and groups[group].split(":")[1] != users["agent"].split(":")[2]
+                  and "agent" not in groups[group].split(":")[-1].split(","),
+                  f"agent 不应属于 {group} 组")
+        check(not any(re.fullmatch(r"etc/systemd/system/.+\.(?:wants|requires)/"
+                                    r"(?:docker\.service|docker\.socket|containerd\.service)", name)
+                      for name in members), "Docker 单元不应默认启用")
+        shadow = dict(line.split(":", 1) for line in
+                      texts["etc/shadow"].splitlines())
+        check(shadow["agent"].split(":")[:2] == ["!", "0"] and
+              shadow["root"].split(":")[0] in ("!", "!!", "*", "!*") and
+              all(row.startswith(("!", "*")) and "$" not in row.split(":")[0]
+                  for row in shadow.values()),
+              "镜像携带密码或未保留首次改密状态")
+        wsl = configparser.ConfigParser(interpolation=None)
+        wsl.read_string(texts["etc/wsl.conf"])
+        check(wsl["user"]["default"] == "agent" and wsl.getboolean("boot", "systemd")
+              and not wsl.getboolean("network", "generateResolvConf"), "WSL 配置不符合约定")
+        check(wsl.get("interop", "enabled", fallback="").lower() == "true"
+              and wsl.get("interop", "appendWindowsPath", fallback="").lower() == "false",
+              "WSL 互操作必须开启且不追加 Windows PATH")
+        # 只核对归档元数据，不能在验收机上解析或执行 Windows 目标。
+        check(not any(name.startswith(f"etc/.{SLUG}-windows-root.") for name in members),
+              "母版包含 Windows 绑定状态")
+        entries = {name for name, item in members.items() if name.rpartition("/")[0] == "usr/local/bin"
+                   and (name.lower().endswith(".exe") or (item.issym() and
+                        (item.linkname.startswith(f"/{WINDOWS_ROOT}/") or item.linkname.lower().endswith(".exe"))))}
+        check(entries == WINDOWS_LINKS.keys(), "Windows 互操作入口清单不符")
+        check(texts["etc/resolv.conf"] == "nameserver 127.0.0.13\n",
+              "默认 DNS 不符合约定")
+        paseo = json.loads(texts[AGENT + ".paseo/config.json"])
+        daemon = paseo["daemon"]
+        check(daemon["listen"] == "127.0.0.1:6768" and daemon["relay"]["enabled"] is False
+              and not daemon.get("auth", {}).get("password"), "Paseo 监听、relay 或密码配置不符合约定")
+        plugin = paseo.get("plugins", {})
+        check(paseo.get("pluginsEnabled") is True and plugin == {BETTER_PASEO_ID: {
+            "source": "directory", "path": "/" + BETTER_PASEO_DIR, "enabled": True,
+        }} and plugin[BETTER_PASEO_ID]["enabled"] is True, "Paseo 必须只启用镜像内固定的 Better Paseo 插件")
+        manifest = json.loads(texts[BETTER_PASEO_MANIFEST])
+        package = json.loads(texts[BETTER_PASEO_PACKAGE])
+        check(manifest["id"] == BETTER_PASEO_ID and manifest["requirements"]["paseo"] == ">=0.20.0",
+              "Better Paseo 插件标识或兼容要求不符")
+        check((package["name"], package["version"], package["license"]) ==
+              (BETTER_PASEO_ID, PROVISION["BETTER_PASEO_VERSION"], "MIT"),
+              "Better Paseo 包名、版本或许可不符")
+        magpie = json.loads(texts[AGENT + ".config/magpie/settings.json"])
+        check(magpie.get("redactModelName") == "astrlink-guard"
+              and magpie.get("redactModel") is True and magpie.get("redactModelOff") is False,
+              "Magpie 本地脱敏模型未按镜像约定启用")
+        expected = [{"spec": f"/{MAGPIE_DIR}/{slug}", "autoUpdate": "off"}
+                    for slug in MAGPIE_LOCK["packages"]]
+        check(json.loads(texts[MAGPIE_CONFIG]) == {"plugins": expected},
+              "Magpie 未按约定只注册四个固定的本地插件")
+        plugin_files = []
+        for name, spec in magpie_packages.items():
+            pkg = json.loads(texts[name])
+            check((pkg.get("name"), pkg.get("version"), pkg.get("license")) ==
+                  (spec["name"], spec["version"], "MIT"), f"Magpie 插件名称、版本或许可不匹配：{name}")
+            directory = name.rsplit("/", 1)[0]
+            plugin_files.extend(f"{directory}/{leaf}" for leaf in (*MAGPIE_PLUGIN_FILES, *spec.get("notices", ())))
+        revision = {name[len(MODEL_ROOT):].split("/", 1)[0] for name in members
+                    if name.startswith(MODEL_ROOT)}
+        check(len(revision) == 1 and re.fullmatch(r"[0-9a-f]{12}", next(iter(revision))),
+              "缺少唯一的 AstrLink Guard 固定修订")
+        model_dir = MODEL_ROOT + next(iter(revision)) + "/"
+        node = tomllib.loads(texts[MISE_CONFIG])["tools"]["node"]
+        check(re.fullmatch(r"\d+\.\d+\.\d+", node), "默认 Node 版本未固定")
+        executables = (*EXECUTABLES, AGENT + f".local/share/mise/installs/node/{node}/bin/node")
+        for name in (*REQUIRED_FILES, *TOOL_FILES, *plugin_files, *(model_dir + f for f in MODEL_FILES),
+                     *(UNIT_PATH + unit for unit in USER_UNITS), *executables):
+            item = members.get(name)
+            check(item is not None, f"缺少必要文件：{name}")
+            if name in (INIT, TERMINAL, WSLG_RESTART, WINDOWS_BIND):
+                check(item.isfile() and (item.uid, item.gid, item.mode) == (0, 0, 0o755),
+                      f"系统入口必须是 root:root 0755 普通文件：{name}")
+            if item.islnk():
+                item = members[archive_name(item.linkname)]
+            check(item.isfile() and item.size > 0 and (name not in executables or item.mode & 0o111),
+                  f"必要文件类型、内容或权限不符：{name}")
+        check(PROVISION["better_paseo_hashes"](paseo_hashes) == BETTER_PASEO_TREE,
+              "Better Paseo 运行时摘要不符")
+        for name, target in WINDOWS_LINKS.items():
+            link = members[name]
+            check(link.issym() and link.linkname == target and link.uid == link.gid == 0,
+                  f"Windows 互操作入口必须是 root:root 的指定绝对软链接：{name}")
+        linger = members.get(LINGER)
+        check(linger is not None and linger.isfile() and linger.size == 0
+              and linger.uid == linger.gid == 0 and linger.mode == 0o644,
+              f"缺少 agent 的 linger 标记或属性不符：{LINGER}")
+        for name in SHELL_STARTUP:
+            entry = members[name]
+            lines = tuple(line.strip() for line in texts[name].splitlines())
+            check(entry.uid == 0 and not entry.mode & 0o022 and
+                  any(lines[i:i + len(INIT_BRANCH)] == INIT_BRANCH for i in range(len(lines))),
+                  f"交互终端初始化入口缺失或权限不符：{name}")
+        for name in ("usr/bin/just", f"usr/local/share/{SLUG}"):
+            entry = members.get(name)
+            check(entry is not None and (entry.isfile() if name == "usr/bin/just" else entry.isdir())
+                  and entry.uid == 0 and not entry.mode & 0o022, f"初始化依赖必须由 root 管理：{name}")
+        for unit in USER_UNITS:
+            link = members.get(UNIT_PATH + "default.target.wants/" + unit)
+            check(link is not None and link.issym() and link.linkname == "../" + unit,
+                  f"缺少用户服务启用链接：{unit}")
+        for name in CHEZ_FILES:
+            check(members[name].uid == members[name].gid == 0, f"chezmoi 制品属主不符：{name}")
+        for name in TOOL_FILES:
+            check(members[name].uid == members[name].gid == 0, f"Ubuntu 工具制品属主不符：{name}")
+        for name in OPTIONAL_FILES:
+            check(name in members, f"缺少离线附件：{name}")
+            check(members[name].uid == members[name].gid == 0, f"离线附件属主不符：{name}")
+        for name, (data, mode, owner) in TEAM_FILES.items():
+            entry = members.get(name)
+            check(team_hashes.get(name) == hashlib.sha256(data).digest()
+                  and entry.mode == mode and entry.uid == entry.gid == owner,
+                  f"受管配置或初始化入口与出厂模板不一致：{name}")
+        check(SKILL_LINKS.keys() <= members.keys(), "缺少 OpenCode 技能链接")
+        skill_owner = TEAM_FILES[AGENT + ".config/magpie/library.json"][2]
+        for name in skill_members:
+            check(members[name].uid == members[name].gid == skill_owner,
+                  f"技能或链接属主不符：{name}")
+        for skill, files in skills.items():
+            check("SKILL.md" in files and skill_digest(files) == SKILL_HASHES[skill],
+                  f"技能或许可文件与锁定制品不符：{skill}")
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def check_mounts(root):
+    # --one-file-system 无法排除同文件系统 bind mount。
+    for line in Path("/proc/self/mountinfo").read_text().splitlines():
+        mount = re.sub(r"\\([0-7]{3})", lambda match: chr(int(match[1], 8)), line.split()[4])
+        check(not Path(mount).is_relative_to(root),
+              f"构建目录仍有挂载：{mount}")
+
+
+def check_marker(root):
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    root_fd = os.open(root, flags)
+    try:
+        etc_fd = os.open("etc", flags, dir_fd=root_fd)
+        try:
+            fd = os.open(Path(MARKER).name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=etc_fd)
+            with os.fdopen(fd, "rb") as marker:
+                check(stat.S_ISREG(os.fstat(fd).st_mode) and marker.read(32) == f"{SLUG}-v1\n".encode(),
+                      "仅封包 build.sh 生成的独立 RootFS")
+        finally:
+            os.close(etc_fd)
+    finally:
+        os.close(root_fd)
+
+
+DOCS = runpy.run_path(str(HERE / "lib/delivery_docs.py"))
+DOCUMENTS = DOCS["DOCUMENTS"]
+
+
+def delivery_files():
+    script = (HERE / WINDOWS_SETUP).read_bytes()
+    raw = (HERE / "files" / PACKAGES).read_bytes()
+    pin = f"$expectedPackagesHash = '{hashlib.sha256(raw).hexdigest()}'".encode()
+    check(script.count(pin) == 1, "准备脚本与安装包清单不匹配")
+    data = json.loads(raw)
+    if DISTRO == "ubuntu-24.04":
+        # 共享官方附件，但绝不能让向导信任会连接另一个产品的便携启动器。
+        windows = runpy.run_path(str(HERE / "lib/windows_assets.py"))
+        # 基础包不要求恰好两个 MSI 或必须提供 Terminal；完整包另由 manifest 校验。
+        data["zed"]["portable"] = windows["ubuntu_portable"](data["zed"])
+        raw = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode()
+        script = TEAM["runtime"](script).replace(pin, f"$expectedPackagesHash = '{hashlib.sha256(raw).hexdigest()}'".encode())
+        # 向导既检查 ZIP 文件名，又用它与服务端完整构建号配对。两处都只接受本产品。
+        for suffix in (rb"\.zip\z", b'.zip"'):
+            old_name = b"-Portable-x64" + suffix
+            check(script.count(old_name) == 1, "便携 Zed 文件名模板不匹配")
+            script = script.replace(old_name, f"-Portable-x64-{SLUG}".encode() + suffix)
+        # 两个产品都用独立审阅的摘要，绝不从待封入的附件反向生成信任值。
+        old = UPGRADE["sha"](UPGRADE["bound"]((HERE / WINDOWS_SETUP).read_bytes()))
+        script = script.replace(old.encode(), b"51a580d8ad66b2112170391afa13c078c6f5bc207e0bda63a3a4d9c44442f99b")
+    docs = DOCS["render"](HERE, DISTRO, data)
+    return {WINDOWS_SETUP: script, "files/" + PACKAGES: raw,
+            UPGRADE["NAME"]: UPGRADE["bound"](script, DISTRO), **docs}
+
+
+def write_delivery(product):
+    """新建交付副本的配套文件，不读取旧包向导或就地更新归档。"""
+    setup = product / WINDOWS_SETUP
+    for name, data in delivery_files().items():
+        (product / name).write_bytes(data)
+    bat = product / WINDOWS_BAT
+    source = HERE / WINDOWS_BAT
+    check(not source.is_symlink() and source.is_file(), f"需要普通文件：{source}")
+    shutil.copyfile(source, bat)
+    packages = product / "files" / PACKAGES
+    check(setup.read_bytes().startswith(b"\xef\xbb\xbf"), "Windows PowerShell 5.1 脚本需要 UTF-8 BOM")
+    check(f"$expectedPackagesHash = '{digest(packages)}'" in setup.read_text(encoding="utf-8-sig"),
+          "准备脚本与安装包清单不匹配")
+    items = (product / SPEC["archive"], setup, packages, product / UPGRADE["NAME"], bat)
+    (product / "files/SHA256SUMS.txt").write_text(
+        "".join(f"{digest(item)}  {item.relative_to(product).as_posix()}\n" for item in items))
+
+
+def publish(product, out):
+    subprocess.run(["mv", "-nT", "--", str(product), str(out)], check=True)
+    check(not product.exists(), "输出目录已出现，未覆盖")
+
+
+def reuse(args):
+    archive = args.archive.absolute()
+    out = args.output.absolute()
+    print(f"模式：沿用归档；产品：{SPEC['label']}；来源：{archive}；SHA-256={args.sha256}；输出：{out}", flush=True)
+    print("START 1/2 复制并验收未初始化归档", flush=True)
+    check(not os.path.lexists(out), "输出目录必须不存在")
+    check(archive.name == Path(SPEC["archive"]).name and not archive.is_symlink() and archive.is_file(),
+          "需要目标产品的普通 RootFS 归档")
+    check(re.fullmatch("[0-9a-f]{64}", args.sha256), "需要可信的 SHA-256")
+    with tempfile.TemporaryDirectory(prefix=f".{SLUG}-", dir=out.parent) as tmp:
+        product = Path(tmp) / "delivery"
+        (product / "files").mkdir(parents=True)
+        copy = product / SPEC["archive"]
+        shutil.copyfile(archive, copy)
+        check(digest(copy) == args.sha256, "RootFS 与指定的可信摘要不符")
+        verify_image(copy)
+        print("OK 1/2 已核对归档摘要及内部状态")
+        print("START 2/2 重新生成向导和绑定", flush=True)
+        write_delivery(product)
+        publish(product, out)
+        print("OK 2/2 已生成独立基础包")
+
+
+def pack(args):
+    root = args.rootfs.resolve(strict=True)
+    output = Path(str(args.output).replace("{product}", SLUG))
+    out = output.parent.resolve(strict=True) / output.name
+    check(re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,2}", args.version), "版本须为数字版本号，如 1.0")
+    check(not out.is_relative_to(root) and not os.path.lexists(out), "输出目录必须不存在，且位于 RootFS 外")
+    print(f"模式：封包；产品：{SPEC['label']}；来源：{root}；输出：{out}；版本：{args.version}", flush=True)
+    if DISTRO == "ubuntu-24.04":
+        print("Ubuntu 锁定基础包配套向导不含 Windows 安装附件；封包本身不证明锁定复现或发布就绪。", flush=True)
+    print("START 1/3 检查 RootFS 挂载", flush=True)
+    check_mounts(root)
+    check_marker(root)
+    print("OK 1/3 检查 RootFS 挂载", flush=True)
+    with tempfile.TemporaryDirectory(prefix=f".{SLUG}-", dir=out.parent) as tmp:
+        stage = Path(tmp)
+        product = stage / "delivery"
+        product.mkdir()
+        # Dashboard 用归档名推导实例名，版本仅记录在封包日志中。
+        files = product / "files"
+        files.mkdir()
+        archive = product / SPEC["archive"]
+        print("START 2/3 压缩并离线验收归档", flush=True)
+        flags = [f"--exclude=./{name}" for name in EXCLUDES]
+        subprocess.run(["tar", "--one-file-system", "--numeric-owner", "--xattrs",
+                        "-czf", str(archive), *flags, "-C", str(root), "."], check=True)
+        verify_image(archive)
+        print("OK 2/3 压缩并离线验收归档", flush=True)
+        print("START 3/3 生成校验清单和说明", flush=True)
+        write_delivery(product)
+        publish(product, out)
+        print("OK 3/3 生成校验清单和说明", flush=True)
+
+
+def verify(args):
+    # 不先解引用归档，否则会把链接目标旁的另一份交付清单误当作当前目录。
+    path = args.archive.absolute()
+    print(f"模式：离线验收；归档：{path}", flush=True)
+    print("START 1/2 校验 SHA-256", flush=True)
+    sum_path = args.checksums or path.parent / "SHA256SUMS.txt"
+    lines = sum_path.read_text().splitlines()
+    product = path.parent.parent
+    check(path.parent.name == "files", "请指定交付目录 files/ 下的归档")
+    check(path.name == SLUG + ".tar.gz" and not os.path.lexists(product / OTHER["archive"])
+          and not any(line.partition("  ")[2] == OTHER["archive"] for line in lines), "交付归档与目标发行版不匹配")
+    setup = product / WINDOWS_SETUP
+    upgrade = product / UPGRADE["NAME"]
+    for item in (path, setup, path.parent / PACKAGES, upgrade, product / WINDOWS_BAT):
+        name = item.relative_to(product).as_posix()
+        matches = [line.partition("  ")[0] for line in lines if line.partition("  ")[2] == name]
+        # 仅旧交付物可同时缺少 BAT 文件及其摘要；悬空链接不算缺失。
+        if DISTRO == "debian-13" and name == WINDOWS_BAT and not matches and not os.path.lexists(item):
+            continue
+        if (DISTRO == "debian-13" and item == upgrade and not matches and not os.path.lexists(item)
+                and b"$expectedUpgradeHash" not in setup.read_bytes()):
+            continue
+        check(len(matches) == 1 and not item.is_symlink() and item.is_file()
+              and digest(item) == matches[0].lower(), f"SHA-256 校验失败：{item.name}")
+        if item == upgrade:
+            check(item.read_bytes() == UPGRADE["bound"](setup.read_bytes(), DISTRO), "升级附件与源码不匹配")
+    if DISTRO == "debian-13":
+        check(b"ubuntu2404-agent" not in setup.read_bytes(), "向导与 Debian 目标不匹配")
+        expected = DOCS["render"](HERE, DISTRO, json.loads((path.parent / PACKAGES).read_bytes()))
+    else:
+        expected = delivery_files()
+    for name, data in expected.items():
+        item = product / name
+        check(not item.is_symlink() and item.is_file() and item.read_bytes() == data,
+              f"交付文件与目标发行版不匹配：{name}")
+    check(f"$expectedPackagesHash = '{digest(path.parent / PACKAGES)}'" in
+          (product / WINDOWS_SETUP).read_text(encoding="utf-8-sig"), "准备脚本与安装包清单不匹配")
+    print("OK 1/2 校验 SHA-256", flush=True)
+    print("START 2/2 检查归档结构与分发状态", flush=True)
+    verify_image(path)
+    print("OK 2/2 检查归档结构与分发状态", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    build = sub.add_parser("pack", help="将已构建的 RootFS 封包，不启动 WSL")
+    for name in ("rootfs", "output"):
+        build.add_argument(f"--{name}", type=Path, required=True)
+    build.add_argument("--version", required=True)
+    existing = sub.add_parser("reuse", help="沿用已验 Ubuntu 归档生成新基础包，不运行 WSL")
+    existing.add_argument("--distro", required=True, choices=("ubuntu-24.04",))
+    existing.add_argument("--archive", type=Path, required=True)
+    existing.add_argument("--sha256", required=True)
+    existing.add_argument("--output", type=Path, required=True)
+    audit = sub.add_parser("verify", help="离线校验现有交付包，不解包到磁盘")
+    audit.add_argument("archive", type=Path)
+    audit.add_argument("--checksums", type=Path)
+    for command in (build, audit):
+        command.add_argument("--distro", choices=("debian-13", "ubuntu-24.04"), default="debian-13")
+    args = parser.parse_args()
+    try:
+        # 为每个目标建立独立的验收清单，不让上一次调用或外部环境改变下一次选择。
+        module = globals() if args.distro == DISTRO else runpy.run_path(__file__, init_globals={"DISTRO": args.distro})
+        module[args.action](args)
+    except (ValueError, TypeError, KeyError, IndexError, OSError, EOFError, tarfile.TarError, subprocess.CalledProcessError,
+            configparser.Error) as exc:
+        print(f"RESULT 失败：{exc}；临时 workspace 已清理或未创建", file=sys.stderr)
+        return 1
+    print("RESULT 成功；临时 workspace 已清理或未创建")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

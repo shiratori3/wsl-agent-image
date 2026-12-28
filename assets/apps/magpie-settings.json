@@ -1,0 +1,17 @@
+{
+  "agentTelemetryOff": true,
+  "noStats": true,
+  "noUsageStats": true,
+  "otel": {"enabled": false},
+  "noAutoUpdate": true,
+  "noAutoDownload": true,
+  "hideRequestText": true,
+  "port": 3426,
+  "redact": true,
+  "redactModel": true,
+  "redactPersonal": true,
+  "redactModelOff": false,
+  "redactModelAuto": false,
+  "redactModelName": "astrlink-guard",
+  "redactModelDir": "/home/agent/.local/share/magpie/models"
+}

@@ -1,0 +1,16 @@
+#!/usr/bin/python3 -IB
+"""本实例应用组的诊断和偏好入口。"""
+
+import sys
+
+sys.path.insert(0, "/usr/local/lib/debian13-agent")
+import memory_policy
+
+
+try:
+    memory_policy.main(sys.argv[1:])
+except memory_policy.UsageError as exc:
+    sys.exit(str(exc))
+except (OSError, ValueError, RuntimeError):
+    # 不把配置内容或未验证的命令行值回显到终端。
+    sys.exit("RESULT 操作未完成。请用 agent 检查权限、内存偏好文件和 Linux 内存信息；未覆盖未知配置。")

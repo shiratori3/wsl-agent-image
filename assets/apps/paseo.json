@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "daemon": {
+    "listen": "127.0.0.1:6768",
+    "relay": {"enabled": false}
+  },
+  "features": {
+    "webUi": {"enabled": true},
+    "dictation": {"enabled": false},
+    "voiceMode": {"enabled": false}
+  },
+  "pluginsEnabled": true,
+  "plugins": {
+    "better-paseo": {
+      "source": "directory",
+      "path": "/home/agent/.local/share/paseo-plugins/better-paseo",
+      "enabled": true
+    }
+  },
+  "agents": {
+    "providers": {
+      "dsh": {
+        "extends": "acp",
+        "label": "DeepSeek Harness",
+        "command": ["dsh", "--profile", "acp"]
+      }
+    }
+  }
+}

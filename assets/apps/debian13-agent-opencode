@@ -1,0 +1,123 @@
+#!/usr/bin/python3 -I
+"""在 Paseo 选择提供商前发现或启动同一账号的 OpenCode 共享服务。"""
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+
+HOME = Path("/home/agent")
+NODE = HOME / ".local/share/mise/installs/node/22.23.1/bin/node"
+PASEO = HOME / ".local/share/pnpm/debian13-agent-apps/paseo"
+INITIALIZED = Path("/etc/debian13-agent-initialized")
+UNIT = "debian13-agent-opencode.service"
+
+# 版本范围与 Paseo 的 v2/service-selection 一致。客户端核对 /api/info、PID 和版本；
+# 不自行读取注册文件，不调用可能终止现有服务的 ensure/stop，不向外传递端点或凭据。
+DISCOVER = r"""
+import { Service } from "@opencode/client/service";
+// 只限定这个一次性探测进程，不改变 Paseo 或用户显式配置的服务。
+const local = url => ["127.0.0.1", "[::1]", "localhost"].includes(new URL(url).hostname);
+const request = globalThis.fetch;
+let refused = false;
+let occupied = false;
+globalThis.fetch = async (url, options) => {
+  if (!local(url)) {
+    refused = true;
+    throw new Error("非回环地址");
+  }
+  // 收到响应或超时不等于服务不存在。只有明确拒绝连接时才按失效注册处理。
+  occupied = true;
+  try {
+    return await request(url, {...options, redirect: "error"});
+  } catch (error) {
+    if (error.cause?.code === "ECONNREFUSED") occupied = false;
+    throw error;
+  }
+};
+let incompatible = false;
+const endpoint = await Service.discover({ version(version) {
+  const match = /^2\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(version);
+  incompatible = !match || (+match[1] === 0 && +match[2] < 10);
+  return !incompatible;
+}});
+if (refused || incompatible || (endpoint && !local(endpoint.url))) process.exitCode = 2;
+else if (!endpoint) process.exitCode = occupied ? 4 : 3;
+"""
+
+
+def probe(timeout):
+    result = subprocess.run([NODE, "--input-type=module", "--eval", DISCOVER], cwd=PASEO,
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, timeout=timeout)
+    if result.returncode == 3:
+        return "missing"
+    if result.returncode == 4:
+        return "waiting"
+    if result.returncode:
+        raise RuntimeError("无法确认本地兼容服务，请检查 Paseo 的客户端依赖和 OpenCode 状态")
+    return "ready"
+
+
+def prepare(mode):
+    if os.getuid() != 1000 or os.geteuid() != 1000 or Path.home() != HOME:
+        raise RuntimeError("请在本实例使用 agent 账号")
+    if not INITIALIZED.is_file():
+        raise RuntimeError("请先完成账号初始化：just -g init")
+    if mode == "ready" and os.environ.get("PASEO_OPENCODE_SERVER_URL", "").strip():
+        raise RuntimeError("已显式指定 Paseo 服务端，未启动本地服务")
+    print("START 发现 OpenCode 共享服务", flush=True)
+    state = probe(4)
+    if state == "ready":
+        print("OK 已发现就绪的共享服务")
+        return
+    if mode == "status":
+        raise RuntimeError("未发现就绪的共享服务；可运行 just -g service opencode ready")
+
+    print("OK 未发现就绪的共享服务", flush=True)
+    # 同一用户单元合并并发启动；已有服务即使来自其他终端，也绝不重启或接管。
+    failed = False
+    if state == "missing":
+        print(f"START 请求启动 {UNIT} 并等待就绪", flush=True)
+        result = subprocess.run(["/usr/bin/systemctl", "--user", "start", UNIT], timeout=5,
+                                env={**os.environ, "XDG_RUNTIME_DIR": "/run/user/1000",
+                                     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus"},
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        failed = bool(result.returncode)
+    else:
+        print("START 等待已有端点就绪，不另启服务", flush=True)
+    deadline = time.monotonic() + 15
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RuntimeError("等待共享服务就绪超时")
+        if probe(min(4, remaining)) == "ready":
+            print("OK 共享服务已就绪")
+            return
+        if failed:
+            raise RuntimeError("未能启动共享服务")
+        time.sleep(0.4)
+
+
+def main(args):
+    if args not in (["status"], ["ready"]):
+        print("用法：just -g service opencode status 或 just -g service opencode ready", file=sys.stderr)
+        return 2
+    print(f"模式={args[0]}；服务={UNIT}", flush=True)
+    try:
+        prepare(args[0])
+    except (OSError, subprocess.TimeoutExpired, RuntimeError) as error:
+        reason = str(error) if isinstance(error, RuntimeError) else "本地检查失败或超时"
+        print(f"客户端目录：{PASEO}\n{reason}。\nRESULT 未确认就绪。未创建临时工作区。", file=sys.stderr)
+        return 1
+    if args == ["ready"]:
+        print("若 Paseo 仍未共用该服务，先确认其他会话可中断并保存工作，\n"
+              "再运行 just -g service paseo restart。")
+    print("RESULT OpenCode 共享服务可发现；未创建临时工作区。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,23 @@
+[
+  {
+    "name": "binary_refinery-0.11.3.tar.gz",
+    "bytes": 6025415,
+    "sha256": "8b5bf2113939cb1e2b8ca234ba40bef07aff87a33685dfcbdc7105d59675a520",
+    "version": "0.11.3",
+    "source": "https://files.pythonhosted.org/packages/3d/4a/0bd600f4f86f33bdf7bdc60d332a5cc33a2f9b8411a0eedec26ce8203164/binary_refinery-0.11.3.tar.gz"
+  },
+  {
+    "name": "pure_magic_rs-0.6.2-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    "bytes": 1844789,
+    "sha256": "7e4d1ea4397ee790ddb32460d194ffba213d7456d3ac25db59c0c70bd28d909b",
+    "version": "0.6.2",
+    "source": "https://files.pythonhosted.org/packages/15/7b/3035cbf28eec62e8af1eb0171e34bb7881fda7a9b2823aad91a976a70ee8/pure_magic_rs-0.6.2-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  {
+    "name": "msgpack-1.2.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    "bytes": 469262,
+    "sha256": "7fabd415c41e62006c6641fcdf5b3e866f581c4e11c58328c0d0f69584b9577d",
+    "version": "1.2.4",
+    "source": "https://files.pythonhosted.org/packages/c9/94/562e0733593a780c70b0b18994f30c205149f7f9f4efbe3e9b00b88612c5/msgpack-1.2.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+  }
+]

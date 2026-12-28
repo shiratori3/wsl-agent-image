@@ -1,0 +1,15 @@
+[Unit]
+Description=Debian 13 Agent Mihomo (loopback)
+
+[Service]
+Type=exec
+UMask=0077
+NoNewPrivileges=yes
+Environment=SAFE_PATHS=%h/.local/share/debian13-agent/zashboard
+UnsetEnvironment=HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
+ExecStart=%h/.local/bin/mihomo -d %h/.local/share/debian13-agent/mihomo
+ExecStartPost=/usr/bin/python3 /usr/local/lib/debian13-agent/proxy.py ready
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

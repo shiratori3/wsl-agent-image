@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# 只为本次显式启动的图形应用设置输入法，不修改全局会话环境。
+set -euo pipefail
+if (( $# == 0 )) || [[ $1 == --help ]]; then
+  echo '用法：just -g config run 应用命令 [参数...]；先运行 just -g config input 安装输入法。'
+  exit 0
+fi
+if ! command -v fcitx5 >/dev/null || ! command -v fcitx5-remote >/dev/null; then
+  echo '请先运行 just -g config input 联网安装中文输入法。' >&2
+  exit 1
+fi
+if [[ -z ${DISPLAY:-} ]]; then
+  echo '需要 WSLg 的 X11 显示环境，请在图形会话可用时重试。' >&2
+  exit 1
+fi
+if [[ -z ${DBUS_SESSION_BUS_ADDRESS:-} && -S /run/user/$UID/bus ]]; then
+  export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$UID/bus"
+fi
+ready() {
+  [[ $(fcitx5-remote 2>/dev/null) =~ ^[12]$ ]]
+}
+if ! ready; then
+  fcitx5 -d
+  for ((i=0; i<50; i++)); do
+    ready && break
+    sleep 0.1
+  done
+  if ! ready; then
+    echo '未能连接 Fcitx5，请检查用户总线与 WSLg 会话。' >&2
+    exit 1
+  fi
+fi
+export XMODIFIERS=@im=fcitx GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx
+export GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb
+exec -- "$@"

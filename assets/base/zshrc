@@ -1,0 +1,45 @@
+# 原入口内联的功能固定从团队目录加载；通用片段和主题仍跟随 XDG。
+_agent_zsh_base=$HOME/.config/zsh
+_agent_zsh=${XDG_CONFIG_HOME:-$HOME/.config}/zsh
+# 旧入口也会遍历新增的 .sh；只有本入口按原顺序启用分阶段片段。
+_agent_zsh_phase=early
+for _agent_file in "$_agent_zsh_base"/{01.core,80.completion}.sh(N.); do
+  source "$_agent_file"
+done
+unset _agent_zsh_phase
+
+# 通用片段按文件名加载，独立代理不触发 Windows 网关解析。
+_agent_proxy=/usr/local/lib/debian13-agent/proxy.py
+_agent_mode=none
+if [[ -r $_agent_proxy ]]; then
+  _agent_mode=$(/usr/bin/python3 -I -B "$_agent_proxy" mode)
+fi
+for _agent_file in "$_agent_zsh"/*.sh(N.); do
+  case ${_agent_file:t} in
+    01.core.sh|80.completion.sh|12.proxy-mihomo.sh|85.login.sh)
+      [[ $_agent_file -ef "$_agent_zsh_base/${_agent_file:t}" ]] && continue ;;
+    11.proxy-wsl.sh) [[ $_agent_mode == windows ]] || continue ;;
+  esac
+  source "$_agent_file"
+done
+
+_agent_zsh_phase=late
+for _agent_file in "$_agent_zsh_base"/{12.proxy-mihomo,85.login}.sh(N.); do
+  source "$_agent_file"
+done
+unset _agent_zsh_phase
+
+# 等凭据检查和服务提示结束，再启动主题的异步 gitstatus。
+if [[ -r "$HOME/.local/share/zinit/zinit.git/zinit.zsh" ]]; then
+  typeset -gA ZINIT
+  ZINIT[HOME_DIR]="$HOME/.local/share/zinit"
+  ZINIT[BIN_DIR]="$ZINIT[HOME_DIR]/zinit.git"
+  ZINIT[PLUGINS_DIR]="$ZINIT[HOME_DIR]/plugins"
+  export GITSTATUS_DAEMON="$ZINIT[PLUGINS_DIR]/romkatv---powerlevel10k/gitstatus/usrbin/gitstatusd"
+  if source "$ZINIT[BIN_DIR]/zinit.zsh"; then
+    for _agent_file in "$_agent_zsh"/*.zshrc(N.); do
+      source "$_agent_file"
+    done
+  fi
+fi
+unset _agent_zsh_base _agent_zsh _agent_file _agent_mode _agent_proxy

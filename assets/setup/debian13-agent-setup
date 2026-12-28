@@ -1,0 +1,189 @@
+#!/usr/bin/python3 -I
+"""只在已初始化的 agent 前台终端中配置本实例。"""
+
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, "/usr/local/lib/debian13-agent")
+import managed
+import input_method
+import optional
+import proxy
+
+
+def attempt(action, notes):
+    try:
+        result = action()
+        if action is proxy.configure and result is None:
+            print("已跳过网络代理设置，保留当前代理。")
+        elif action is optional.coding and not result:
+            print("已跳过编程工具安装。")
+        elif action is input_menu and result is None:
+            print("已跳过中文输入法安装。")
+        elif action is proxy.configure and result is True:
+            notes.append("新终端将使用所选代理，已打开的终端保持原环境。")
+        elif action is optional.coding and result:
+            notes.append("编程工具请在终端登录。保存工作后重启 Paseo：\n  just -g service paseo restart")
+        elif action is input_menu and result:
+            notes.append("启动 Linux 图形应用：just -g config run 应用命令\n"
+                         "切换输入法：Ctrl+Space 或 Ctrl+Alt+Space")
+        return True, result
+    except (EOFError, KeyboardInterrupt):
+        raise
+    except Exception as exc:
+        print(f"操作未完成：{str(exc).isprintable() and str(exc) or type(exc).__name__}")
+        return False, False
+
+
+def panel_selected(result):
+    # 仅由本次代理配置触发。普通登录、状态查询和其他工具的安装不回显密钥。
+    return result == "installed" or (result is True and proxy._config()[1]["mode"] == "mihomo")
+
+
+def input_menu():
+    print("只用于 WSL 图形应用，不影响 Windows 输入法。")
+    print("安装需联网并用 sudo apt，按提示输入 agent 密码。")
+    while True:
+        print("  1  Fcitx5 + Rime 简体拼音\n"
+              "  2  Fcitx5 + Rime 万象拼音（含简体拼音）\n"
+              "     另从腾讯 cnb.cool 下载约 410 MB 的方案和模型。\n"
+              "  0  跳过")
+        choice = input("请选择 [回车跳过]：").strip()
+        if choice in ("", "0"):
+            return
+        if choice in ("1", "2"):
+            break
+        print("请输入 1、2，或按 0 或回车跳过。")
+    input_method.install("luna" if choice == "1" else "wanxiang")
+    return True
+
+
+def first(marker, *, report_panel=False):
+    if marker.exists():
+        return 0
+    print("\nSTART 准备本地 chezmoi 配置快照（~/.local/share/chezmoi）")
+    print("记录受管的出厂配置和首次向导的部分选择，不备份密码、密钥或订阅。")
+    managed.snapshot()
+    print("OK 快照已就绪。回车默认保留当前代理，其他选装可回车跳过。")
+    notes = []
+    failed = []
+    proxy_result = None
+    try:
+        for step, (label, action, command) in enumerate((
+            ("网络代理", proxy.configure, "proxy setup"),
+            ("编程工具（离线）", optional.coding, "config coding"),
+            ("中文输入法（需联网下载）", input_menu, "config input"),
+        ), 1):
+            print(f"\n[{step}/3] {label}")
+            ok, result = attempt(action, notes)
+            if action is proxy.configure:
+                proxy_result = result
+            if not ok:
+                failed.append(f"{label}：just -g {command}")
+    finally:
+        managed.snapshot_selected()
+    marker.touch(mode=0o600, exist_ok=False)
+    if notes or failed:
+        print()
+    for note in notes:
+        print(note)
+    for retry in failed:
+        print("待重试：" + retry)
+    code = 1 if failed else 0
+    if report_panel:
+        # 仅首次写入标记的向导报告完成：十位 1/2 表示有/无面板，个位表示选装结果。
+        return (10 if panel_selected(proxy_result) else 20) + code
+    return code
+
+
+OPTIONS = {"--proxy": "1", "--coding": "2", "--status": "3", "--diff": "4", "--restore": "5", "--input": "6"}
+
+
+def menu(choice=None, modules=()):
+    # 单项入口与菜单共享确认、状态检查和返回码，不为只读查询创建快照。
+    single = choice is not None
+    # 单独恢复模块时绝不为创建全量快照而读取其它来源。
+    if choice not in ("3", "4") and not modules:
+        managed.snapshot()
+    actions = {"1": proxy.configure, "2": optional.coding, "3": lambda: (proxy.status(), optional.status()),
+               "4": managed.show_diff, "5": lambda: managed.restore(*modules), "6": input_menu}
+    code = 0
+    while True:
+        if not single:
+            print("\nDebian 13 Agent 配置中心\n  1  网络代理设置\n  2  编程工具（AGY / Codex）\n"
+                  "  3  查看当前配置\n  4  对照本地 chezmoi 来源检查差异\n"
+                  "  5  确认后恢复全部受管差异（包括 .p10k.zsh），不是升级\n"
+                  "  6  联网选装中文输入法\n  0  退出\n"
+                  "只恢复一个文件：退出后运行 just -g config restore 20.mise.sh（示例）。\n"
+                  "升级命令和官方模板请用 Windows 向导选项 5。")
+            choice = input("请选择 [回车退出]：").strip().lower()
+        if choice in ("", "0", "q"):
+            return code
+        if choice not in actions:
+            print("请输入 0 到 6。")
+            continue
+        notes = []
+        ok, changed = attempt(actions[choice], notes)
+        code = 0 if ok else 1
+        if notes:
+            print()
+        for note in notes:
+            print(note)
+        if choice in ("1", "2") and changed:
+            try:
+                mode = "--panel-summary" if choice == "1" and panel_selected(changed) else "--services"
+                subprocess.run(["/usr/local/bin/debian13-agent-help", mode], check=True)
+            except (OSError, subprocess.CalledProcessError):
+                print("服务状态未确认，请运行 just -g services。")
+        if single or input("回车返回菜单，Q 退出：").strip().lower() == "q":
+            return code
+
+
+def foreground():
+    try:
+        group = os.getpgrp()
+        return all(os.isatty(fd) and os.tcgetpgrp(fd) == group for fd in range(3))
+    except OSError:
+        return False
+
+
+def main(args):
+    if args[:1] == ["--restore"]:
+        managed.restore_targets(args[1:])
+    elif args not in ([], ["--first"], ["--first", "--report-panel"], ["--history"]) and not (
+            len(args) == 1 and args[0] in OPTIONS):
+        raise ValueError("请运行 just -g setup，或运行 just -g 查看分组。")
+    if (os.getuid() != 1000 or os.geteuid() != 1000 or Path.home() != managed.HOME
+            or not Path("/etc/debian13-agent-initialized").is_file()
+            or not foreground()):
+        raise PermissionError("请完成改密后在本实例 agent 前台终端中运行，不要使用 sudo。")
+    os.umask(0o077)
+    state = managed.HOME / ".local/state/debian13-agent"
+    with managed._directory(state, create=True) as fd:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if args == ["--history"]:
+            managed.show_history()
+            return 0
+        if args[:1] == ["--first"]:
+            return first(state / "configured", report_panel="--report-panel" in args)
+        return menu(OPTIONS[args[0]] if args else None, args[1:])
+
+
+if __name__ == "__main__":
+    try:
+        result = main(sys.argv[1:])
+    except (KeyboardInterrupt, EOFError):
+        print("\n已中断；已完成的配置保留。")
+        result = 130
+    except Exception as error:
+        if sys.argv[1:2] == ["--restore"]:
+            print(f"恢复未完成：{error}", file=sys.stderr)
+        else:
+            print(f"配置未完成：{error}。请运行 just -g setup 重试。", file=sys.stderr)
+        result = 1
+    sys.exit(result)

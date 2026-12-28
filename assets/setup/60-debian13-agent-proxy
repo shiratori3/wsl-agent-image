@@ -1,0 +1,4 @@
+#!/bin/sh
+# 只为镜像默认用户生成环境，其他用户及系统管理器不受影响。
+[ "$(/usr/bin/id -u)" = 1000 ] || exit 0
+exec /usr/bin/python3 -I -B /usr/local/lib/debian13-agent/proxy.py generator

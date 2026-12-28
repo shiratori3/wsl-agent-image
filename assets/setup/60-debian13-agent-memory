@@ -1,0 +1,13 @@
+#!/usr/bin/python3 -IB
+"""在用户单元加载前生成当前实例的应用组限额。"""
+
+import sys
+
+sys.path.insert(0, "/usr/local/lib/debian13-agent")
+import memory_policy
+
+
+try:
+    memory_policy.generate(sys.argv[1])
+except OSError:
+    print("无法生成应用组内存配置，请运行 just -g memory status 核对。", file=sys.stderr)

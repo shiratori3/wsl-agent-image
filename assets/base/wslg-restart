@@ -1,0 +1,251 @@
+#!/usr/bin/env bash
+# 手动重建 WSLg 的 Weston/MSRDC 图形子栈，不关闭用户发行版。
+#
+# 默认只做只读预检；只有显式传入 --apply 才向 WSLGd 的两个受管子进程
+# 发送 SIGTERM。WSLGd 会自动拉起新的 Weston、XWayland 与 Windows MSRDC。
+#
+# 用法：
+#   ./restart-wslg-graphics.sh
+#   ./restart-wslg-graphics.sh --apply
+#   ./restart-wslg-graphics.sh -h | --help
+#
+# 影响范围：所有当前 WSLg GUI 窗口都会关闭或失去连接；用户发行版 PID 1、终端、
+# systemd、Docker 与其它非 GUI 进程不会被本脚本终止。脚本不会自动重启 GUI 应用。
+set -euo pipefail
+
+APPLY=0
+usage_name=./restart-wslg-graphics.sh
+if [[ ${0##*/} == wslg-restart ]]; then
+  usage_name=wslg-restart
+fi
+MAX_POLLS="${WSLG_MAX_POLLS:-30}"
+POLL_SECONDS="${WSLG_POLL_SECONDS:-1}"
+
+log() { printf '[restart-wslg-graphics] %s\n' "$*"; }
+die() {
+  printf '[restart-wslg-graphics] 错误：%s\n' "$*" >&2
+  exit 1
+}
+
+usage() {
+  sed -n '2,/^set -euo pipefail/p' "$0" \
+    | sed '/^set -euo pipefail/d' \
+    | sed 's/^# \{0,1\}//' \
+    | sed "s|\\./restart-wslg-graphics\\.sh|$usage_name|g"
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --apply)
+      [ "$APPLY" -eq 0 ] || {
+        printf 'restart-wslg-graphics.sh: --apply 不能重复指定\n' >&2
+        exit 2
+      }
+      APPLY=1
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      printf 'restart-wslg-graphics.sh: 未知参数：%s\n' "$1" >&2
+      printf '请运行 --help 查看用法\n' >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+
+[[ "$MAX_POLLS" =~ ^[1-9][0-9]*$ ]] \
+  || die 'WSLG_MAX_POLLS 必须是正整数'
+[[ "$POLL_SECONDS" =~ ^[0-9]+$ ]] \
+  || die 'WSLG_POLL_SECONDS 必须是非负整数'
+
+WSL_EXE="$(command -v wsl.exe || true)"
+[ -n "$WSL_EXE" ] || die '找不到 wsl.exe；请从 WSL 发行版内运行本脚本'
+
+declare -a PROCESS_PIDS=()
+declare -a PROCESS_PPIDS=()
+declare -a PROCESS_COMMS=()
+declare -a PROCESS_ARGS=()
+declare -a WSLGD_PIDS=()
+declare -a WESTON_PIDS=()
+declare -a MSRDC_PROXY_PIDS=()
+
+take_snapshot() {
+  local snapshot
+  if ! snapshot="$("$WSL_EXE" --system --user root --cd / \
+    ps -eo pid=,ppid=,comm=,args= 2>&1)"; then
+    printf '%s\n' "$snapshot" >&2
+    die '无法读取 WSLg system distro 进程快照'
+  fi
+  printf '%s' "$snapshot"
+}
+
+parse_snapshot() {
+  local snapshot="$1" line pid ppid comm args
+  PROCESS_PIDS=()
+  PROCESS_PPIDS=()
+  PROCESS_COMMS=()
+  PROCESS_ARGS=()
+  WSLGD_PIDS=()
+
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    if [[ "$line" =~ ^[[:space:]]*([0-9]+)[[:space:]]+([0-9]+)[[:space:]]+([^[:space:]]+)[[:space:]]+(.*)$ ]]; then
+      pid="${BASH_REMATCH[1]}"
+      ppid="${BASH_REMATCH[2]}"
+      comm="${BASH_REMATCH[3]}"
+      args="${BASH_REMATCH[4]}"
+      PROCESS_PIDS+=("$pid")
+      PROCESS_PPIDS+=("$ppid")
+      PROCESS_COMMS+=("$comm")
+      PROCESS_ARGS+=("$args")
+      if [ "$comm" = 'WSLGd' ] && [ "$args" = '/usr/bin/WSLGd' ]; then
+        WSLGD_PIDS+=("$pid")
+      fi
+    fi
+  done <<< "$snapshot"
+}
+
+select_children() {
+  local daemon_pid="$1" index comm args
+  WESTON_PIDS=()
+  MSRDC_PROXY_PIDS=()
+
+  for index in "${!PROCESS_PIDS[@]}"; do
+    [ "${PROCESS_PPIDS[$index]}" = "$daemon_pid" ] || continue
+    comm="${PROCESS_COMMS[$index]}"
+    args="${PROCESS_ARGS[$index]}"
+    if [ "$comm" = 'weston' ] \
+      && { [ "$args" = '/usr/bin/weston' ] || [[ "$args" == '/usr/bin/weston '* ]]; }; then
+      WESTON_PIDS+=("${PROCESS_PIDS[$index]}")
+    fi
+    if [ "$comm" = 'init' ] \
+      && [[ "$args" == '/init '* ]] \
+      && [[ " $args " == *' msrdc.exe '* ]]; then
+      MSRDC_PROXY_PIDS+=("${PROCESS_PIDS[$index]}")
+    fi
+  done
+}
+
+select_strict() {
+  local snapshot="$1" phase="$2"
+  parse_snapshot "$snapshot"
+  [ "${#WSLGD_PIDS[@]}" -eq 1 ] \
+    || die "$phase：期望恰好一个 /usr/bin/WSLGd，实际为 ${#WSLGD_PIDS[@]}"
+
+  SELECTED_WSLGD_PID="${WSLGD_PIDS[0]}"
+  select_children "$SELECTED_WSLGD_PID"
+  [ "${#WESTON_PIDS[@]}" -eq 1 ] \
+    || die "$phase：期望 WSLGd 恰好管理一个 Weston，实际为 ${#WESTON_PIDS[@]}"
+  [ "${#MSRDC_PROXY_PIDS[@]}" -eq 1 ] \
+    || die "$phase：期望 WSLGd 恰好管理一个 MSRDC 代理，实际为 ${#MSRDC_PROXY_PIDS[@]}"
+
+  SELECTED_WESTON_PID="${WESTON_PIDS[0]}"
+  SELECTED_MSRDC_PROXY_PID="${MSRDC_PROXY_PIDS[0]}"
+}
+
+initial_snapshot="$(take_snapshot)"
+select_strict "$initial_snapshot" '预检失败'
+initial_daemon="$SELECTED_WSLGD_PID"
+initial_weston="$SELECTED_WESTON_PID"
+initial_proxy="$SELECTED_MSRDC_PROXY_PID"
+
+log "WSLGd PID：$initial_daemon（保留，不发送信号）"
+log "Weston PID：$initial_weston"
+log "MSRDC 代理 PID：$initial_proxy"
+log '影响：当前所有 WSLg GUI 窗口会关闭；非 GUI 发行版进程保持运行。'
+
+if [ "$APPLY" -eq 0 ]; then
+  log "当前为只读预检；确认可以断开所有 WSLg 图形窗口后运行：$usage_name --apply"
+  exit 0
+fi
+
+# 信号发送前重新读取完整快照，防止预检后 PID 或父子关系发生漂移。
+fresh_snapshot="$(take_snapshot)"
+select_strict "$fresh_snapshot" '执行前复验失败'
+if [ "$SELECTED_WSLGD_PID" != "$initial_daemon" ] \
+  || [ "$SELECTED_WESTON_PID" != "$initial_weston" ] \
+  || [ "$SELECTED_MSRDC_PROXY_PID" != "$initial_proxy" ]; then
+  die '执行前进程身份已变化；未发送任何信号，请重新运行预检'
+fi
+
+log '正在请求 WSLGd 重建 Weston/MSRDC 图形子栈...'
+signal_transaction=''
+while IFS= read -r transaction_line; do
+  signal_transaction+="${signal_transaction:+$'\n'}$transaction_line"
+done <<'SIGNAL_TRANSACTION'
+set -eu
+read_identity() {
+  identity="$(ps -p "$1" -o ppid=,comm=,args=)" || exit 40
+  [ -n "$identity" ] || exit 40
+  IFS=" " read -r observed_ppid observed_comm observed_args <<EOF
+$identity
+EOF
+}
+
+daemon_pid="$1"
+weston_pid="$2"
+proxy_pid="$3"
+
+read_identity "$daemon_pid"
+[ "$observed_comm" = WSLGd ] || exit 41
+[ "$observed_args" = /usr/bin/WSLGd ] || exit 41
+
+read_identity "$weston_pid"
+[ "$observed_ppid" = "$daemon_pid" ] || exit 42
+[ "$observed_comm" = weston ] || exit 42
+case "$observed_args" in
+  /usr/bin/weston|"/usr/bin/weston "*) ;;
+  *) exit 42 ;;
+esac
+
+read_identity "$proxy_pid"
+[ "$observed_ppid" = "$daemon_pid" ] || exit 43
+[ "$observed_comm" = init ] || exit 43
+case "$observed_args" in
+  "/init "*) ;;
+  *) exit 43 ;;
+esac
+case " $observed_args " in
+  *" msrdc.exe "*) ;;
+  *) exit 43 ;;
+esac
+
+kill -0 "$weston_pid" "$proxy_pid" || exit 44
+kill -TERM "$weston_pid" "$proxy_pid"
+SIGNAL_TRANSACTION
+if ! printf '%s\n' "$signal_transaction" | "$WSL_EXE" --system --user root --cd / \
+  sh -s -- "$initial_daemon" "$initial_weston" "$initial_proxy"; then
+  die '信号事务中的进程身份复验或 SIGTERM 失败；图形子栈状态可能已变化'
+fi
+
+for ((poll = 1; poll <= MAX_POLLS; poll++)); do
+  sleep "$POLL_SECONDS"
+  current_snapshot="$(take_snapshot)"
+  parse_snapshot "$current_snapshot"
+
+  [ "${#WSLGD_PIDS[@]}" -eq 1 ] \
+    || die "恢复复验：WSLGd 数量异常（${#WSLGD_PIDS[@]}）"
+  [ "${WSLGD_PIDS[0]}" = "$initial_daemon" ] \
+    || die '恢复复验：WSLGd 自身发生变化，停止继续等待'
+
+  select_children "$initial_daemon"
+  [ "${#WESTON_PIDS[@]}" -le 1 ] \
+    || die "恢复复验：发现多个 Weston（${#WESTON_PIDS[@]}）"
+  [ "${#MSRDC_PROXY_PIDS[@]}" -le 1 ] \
+    || die "恢复复验：发现多个 MSRDC 代理（${#MSRDC_PROXY_PIDS[@]}）"
+
+  if [ "${#WESTON_PIDS[@]}" -eq 1 ] \
+    && [ "${#MSRDC_PROXY_PIDS[@]}" -eq 1 ] \
+    && [ "${WESTON_PIDS[0]}" != "$initial_weston" ] \
+    && [ "${MSRDC_PROXY_PIDS[0]}" != "$initial_proxy" ]; then
+    log "恢复完成：Weston $initial_weston -> ${WESTON_PIDS[0]}"
+    log "恢复完成：MSRDC 代理 $initial_proxy -> ${MSRDC_PROXY_PIDS[0]}"
+    log '请根据需要手动重新启动 WSLg GUI 应用。'
+    exit 0
+  fi
+done
+
+die "等待 $MAX_POLLS 次后仍未观察到新的 Weston/MSRDC 代理"

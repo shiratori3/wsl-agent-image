@@ -1,0 +1,56 @@
+{
+  "wsl": [
+    {
+      "version": "2.7.14",
+      "default": true,
+      "prerelease": false,
+      "sha256": "db084e536279a59e90a26ec598d8aa8a4dff8309f41d078fd06242953ac1ebcd"
+    },
+    {
+      "version": "3.0.5",
+      "default": false,
+      "prerelease": false,
+      "sha256": "2313efc5873e3f8552f42e77f950fabd913c0289078fa89d2100f3421a525eaa"
+    }
+  ],
+  "dashboard": {
+    "version": "0.14.0",
+    "zipSha256": "b7ae49be8dd777edaf38989aed5a62ab944662f7ac1343c88f39e3cb31a1af59",
+    "exeSha256": "bac59024cee163ef2c9901dede24c99367b80c0dcca8872b7a336eb988fbfef6"
+  },
+  "zed": {
+    "fileName": "zed#1.29.3#4d93508.exe",
+    "sha256": "f857495c6cdc4d74fb9bcda9ff5a23aebe1cc88e7aa10af13cfde5f45232b554",
+    "portable": {
+      "fileName": "Zed-1.29.3-Portable-x64.zip",
+      "sha256": "58ec95df7ce7841ddaf3d276db2550c1d3ca41475e7b8d3c1d53b8edbfec574e",
+      "files": {
+        "README.md": "661b0b5af812e711907083e31da521cb749aa0be39961cc5384fab8242d9eddb",
+        "Start-Zed.cmd": "a3e0ce0e953372a60d39ca55d6fb080f1a48a3d367b057fb8f7c224b971eecbf",
+        "Zed.exe": "272b7768f06a1fe026f2ee6c3bb47dbe06a8b728ef4f4da1176e253161549628",
+        "amd_ags_x64.dll": "b27b070ca39dc37984fb3dde0187515d36094e72cb881d7a99bd1055befd8da2",
+        "appx/zed_explorer_command_injector.appx": "81227463e3d6b8eb7662cf0d07c90617ce79468dd56c312c0e6052c0e5af303d",
+        "appx/zed_explorer_command_injector.dll": "6d81796602a4b76468310531cf991ccc3b3692ff453294e77d5356f9ee8758ef",
+        "arm64/OpenConsole.exe": "197a765e0a0b67a03b142ce9b93b1f428d92f7eee310b110bdf08383ed8d0d73",
+        "bin/zed": "70ce5b9c70f985faa487a8abc480ea8b73765847cb597e8a8c7309e28506d28b",
+        "bin/zed.exe": "36faefc1f4f2cc3a47d21e3c1adca5e9801d51f406154fd18e8fad03aa1cd8c4",
+        "conpty.dll": "e2fe87e2258c4e46ffc5157f727218cc25f34a174902f72eb8a5b49edd9a6458",
+        "licenses/Apache-2.0.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "licenses/GPL-3.txt": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "licenses/Zed-Terms.rtf": "908caece0d1014d65f6689f3abe20f44546edfd65fc1afe3d858ae1ae17c833d",
+        "tools/auto_update_helper.exe": "03d2d7ef115581db3a5968e30289d13c4bc14c8c262841a7f83c052d30ceadab",
+        "x64/OpenConsole.exe": "2525c351aa136d555e5df9a3c9d6ce9be43f785e37e3c993b8f23b3f0a53c7fa"
+      }
+    },
+    "server": {
+      "fileName": "zed-remote-server-linux-x86_64.gz",
+      "version": "1.29.3+stable.395.d01b134cddf5e4f71964deb2d6f81cdb38fcf1e7",
+      "sha256": "18b68ed5396fb05eb0b8df15c9bda465d54c43e8cb7e40e4b3f29b16fa3a44a1",
+      "binarySha256": "55d4fcc9a58ce7bbaf6abf51422fb715a44146b9e4a54798a56d8a7be24d84e0"
+    }
+  },
+  "terminal": {
+    "fileName": "Microsoft.WindowsTerminal_1.25.3131.0_8wekyb3d8bbwe.msixbundle",
+    "sha256": "86da5797d0cd1c5fb6f93391517ee13b4fad546c8aa31c7cd46d26684dd6d72f"
+  }
+}
