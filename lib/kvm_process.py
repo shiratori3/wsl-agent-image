@@ -1,10 +1,12 @@
-"""只在一次性非 root 进程核对设备访问和 API 版本，不创建 VM 或 vCPU。"""
+"""一次性非 root 进程：默认只核对设备和 API；显式选择 qemu 才创建暂停态空机。"""
 
 import fcntl
 import grp
+import json
 import os
 from pathlib import Path
 import stat
+import subprocess
 import sys
 
 
@@ -36,11 +38,43 @@ def check():
         os.close(fd)
 
 
+def paused_machine():
+    # 只用管道收发固定 QMP 请求。没有网络、磁盘、管理端口或启动 vCPU 的命令。
+    requests = ("qmp_capabilities", "query-kvm", "query-status", "quit")
+    messages = b"".join(json.dumps({"execute": op, "id": op}).encode() + b"\n" for op in requests)
+    result = subprocess.run((
+        "./tools/usr/bin/qemu-system-x86_64", "-S", "-no-user-config", "-nodefaults", "-no-reboot",
+        "-machine", "q35", "-accel", "kvm", "-cpu", "host", "-m", "256M", "-smp", "1",
+        "-display", "none", "-nic", "none", "-monitor", "none", "-serial", "none", "-qmp", "stdio",
+        "-L", "./tools/usr/share/qemu", "-bios", "./tools/usr/share/seabios/bios-256k.bin",
+        "-sandbox", "on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny",
+    ), env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LD_LIBRARY_PATH": "./tools/usr/lib/x86_64-linux-gnu"},
+        input=messages, capture_output=True, close_fds=True, timeout=7)
+    if result.returncode == 127:
+        return 39
+    if result.returncode or result.stderr:
+        return 40
+    replies = [json.loads(line) for line in result.stdout.splitlines()]
+    version = replies[0]["QMP"]["version"]["qemu"]
+    if version != {"major": 8, "minor": 2, "micro": 2} or any("error" in msg for msg in replies):
+        return 41
+    responses = [msg for msg in replies if "return" in msg]
+    if [msg.get("id") for msg in responses] != list(requests):
+        return 41
+    accel, status = responses[1]["return"], responses[2]["return"]
+    if (accel.get("enabled") is not True or accel.get("present") is not True
+            or status.get("running") is not False or status.get("status") != "prelaunch"):
+        return 42
+    return 0
+
+
 if __name__ == "__main__":
     try:
         rc = check()
+        if rc == 0 and sys.argv[1:] == ["qemu"]:
+            rc = paused_machine()
     except Exception:
         rc = 38
     if rc == 0:
-        print("KVM_PROCESS_OK")
+        print("KVM_QEMU_OK" if sys.argv[1:] == ["qemu"] else "KVM_PROCESS_OK")
     sys.exit(rc)

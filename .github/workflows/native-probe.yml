@@ -9,15 +9,21 @@ on:
         type: boolean
         default: false
       probe_kvm:
-        description: 以普通用户只读检查 KVM 和资源，与合成预检二选一，不启动虚拟机
+        description: 选择 KVM 路线，与合成预检二选一，默认只读查询
         required: true
         type: boolean
         default: false
       kvm_process:
-        description: 仅配合 KVM 预检，授权为一次性非 root 进程设置现有设备组并验证 API，不创建虚拟机
+        description: 授权为一次性非 root 进程设置现有设备组并验证 API，后续操作限所选阶段
         required: true
         type: boolean
         default: false
+      kvm_stage:
+        description: API 检查后可选验签 QEMU 并检查暂停态空机，无客体磁盘，不执行客体
+        required: true
+        type: choice
+        default: api
+        options: [api, qemu]
       reviewed:
         description: 已审本提交的工作流和所选探针（含适用的固定身份切换命令），并获准执行
         required: true
@@ -36,15 +42,17 @@ jobs:
       github.workflow_ref == 'shiratori3/wsl-agent-image/.github/workflows/native-probe.yml@refs/heads/main' &&
       github.workflow_sha == github.sha && github.run_attempt == '1' &&
       inputs.probe_debian13 != inputs.probe_kvm && inputs.reviewed &&
-      (!inputs.kvm_process || inputs.probe_kvm)
+      (!inputs.kvm_process || inputs.probe_kvm) &&
+      (inputs.kvm_stage == 'api' || (inputs.kvm_stage == 'qemu' && inputs.kvm_process))
     runs-on: ubuntu-24.04
     environment: seed-build
-    timeout-minutes: 3
+    timeout-minutes: ${{ inputs.kvm_stage == 'qemu' && 10 || 3 }}
     concurrency: native-probe-debian-13
     env:
       PROBE_DEBIAN13: ${{ inputs.probe_debian13 }}
       PROBE_KVM: ${{ inputs.probe_kvm }}
       KVM_PROCESS: ${{ inputs.kvm_process }}
+      KVM_STAGE: ${{ inputs.kvm_stage }}
       PROBE_REVIEWED: ${{ inputs.reviewed }}
     steps:
       - name: 检出前精确核对来源
@@ -58,6 +66,7 @@ jobs:
           [[ "$PROBE_REVIEWED" == true ]]
           [[ "$PROBE_DEBIAN13:$PROBE_KVM" == true:false || "$PROBE_DEBIAN13:$PROBE_KVM" == false:true ]]
           [[ "$KVM_PROCESS" == false || ( "$KVM_PROCESS" == true && "$PROBE_KVM" == true ) ]]
+          [[ "$KVM_STAGE" == api || ( "$KVM_STAGE" == qemu && "$KVM_PROCESS" == true ) ]]
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.sha }}

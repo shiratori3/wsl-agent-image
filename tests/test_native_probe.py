@@ -31,7 +31,7 @@ class NativeProbeTests(unittest.TestCase):
                         GITHUB_SHA=REV, GITHUB_WORKFLOW_SHA=REV, GITHUB_WORKSPACE=str(ROOT),
                         GITHUB_REF_PROTECTED="true", GITHUB_RUN_ATTEMPT="1", RUNNER_OS="Linux",
                         RUNNER_ARCH="X64", RUNNER_ENVIRONMENT="github-hosted", PROBE_REVIEWED="true",
-                        PROBE_DEBIAN13="true", PROBE_KVM="false", KVM_PROCESS="false",
+                        PROBE_DEBIAN13="true", PROBE_KVM="false", KVM_PROCESS="false", KVM_STAGE="api",
                         PROBE_API_TOKEN="fixture", HTTPS_PROXY="secret")
         self.git = Mock(side_effect=[REV, "", SOURCE.decode()])
         self.api = Mock(return_value=(BRANCH, set()))
@@ -58,7 +58,7 @@ class NativeProbeTests(unittest.TestCase):
                      "PROBE_KVM: ${{ inputs.probe_kvm }}", "environment: seed-build",
                      "(!inputs.kvm_process || inputs.probe_kvm)", "KVM_PROCESS: ${{ inputs.kvm_process }}",
                      '[[ "$PROBE_DEBIAN13:$PROBE_KVM" == true:false || "$PROBE_DEBIAN13:$PROBE_KVM" == false:true ]]',
-                     "persist-credentials: false", "ref: ${{ github.sha }}", "timeout-minutes: 3",
+                     "persist-credentials: false", "ref: ${{ github.sha }}", "inputs.kvm_stage == 'qemu' && 10 || 3",
                      "concurrency: native-probe-debian-13",
                      "run: /usr/bin/python3 -IBS lib/native_probe.py"):
             self.assertIn(item, text)
@@ -189,7 +189,8 @@ class NativeProbeTests(unittest.TestCase):
                                GITHUB_WORKFLOW_REF="seed.yml", GITHUB_WORKFLOW_SHA="b" * 40, GITHUB_SHA="bad",
                                GITHUB_WORKSPACE="/", GITHUB_RUN_ATTEMPT="2", RUNNER_ENVIRONMENT="self-hosted",
                                RUNNER_OS="Windows", RUNNER_ARCH="ARM64", PROBE_REVIEWED="false",
-                               PROBE_DEBIAN13="false", KVM_PROCESS="true", SEED_PUBLISH="true", SEED_READ_TOKEN="secret").items():
+                               PROBE_DEBIAN13="false", KVM_PROCESS="true", KVM_STAGE="qemu",
+                               SEED_PUBLISH="true", SEED_READ_TOKEN="secret").items():
             with self.subTest(key), patch.dict(os.environ, {key: value}):
                 self.assertEqual(P.main(), 1)
         for change in (patch.object(os, "geteuid", return_value=0), patch.object(os.path, "lexists", return_value=True),

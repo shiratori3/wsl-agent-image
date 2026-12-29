@@ -28,7 +28,8 @@ KVM_COMMAND = (
     "/usr/bin/timeout", "--kill-after=2s", "10s", "/usr/bin/python3", "-IBS", "-",
 )
 KVM_ERRORS = {31: "identity", 32: "capabilities", 33: "device", 34: "open_rw_denied",
-              35: "open_rw_failed", 36: "api_failed", 37: "api_unexpected", 38: "cleanup", 124: "timeout"}
+              35: "open_rw_failed", 36: "api_failed", 37: "api_unexpected", 38: "process",
+              39: "qemu_loader", 40: "qemu_exit", 41: "qmp", 42: "acceleration", 124: "timeout"}
 # sudo 前后分别清空环境。受限的 timeout 监督整个 unshare 进程组，隔离内不启动构建程序。
 COMMAND = (
     "/usr/bin/sudo", "-n", "--", "/usr/bin/env", "-i", "PATH=" + PATH, "LC_ALL=C",
@@ -73,7 +74,8 @@ def approved_source(*, kvm=False, process=False):
         "PROBE_DEBIAN13": "false" if kvm else "true", "PROBE_KVM": "true" if kvm else "false",
         "KVM_PROCESS": "true" if process else "false", "PROBE_REVIEWED": "true",
     }
-    if ((process and not kvm) or not all(e.get(k) == v for k, v in expected.items()) or os.geteuid() == 0
+    if ((process and not kvm) or e.get("KVM_STAGE") not in (("api", "qemu") if process else ("api",))
+            or not all(e.get(k) == v for k, v in expected.items()) or os.geteuid() == 0
             or any(k.startswith("SEED_") for k in e) or os.path.lexists(ROOT / ".tmp")):
         raise ValueError
     release = platform.freedesktop_os_release()
@@ -144,7 +146,7 @@ def qemu_version():
     return match[1].decode("ascii") if match and not result.returncode and not result.stderr else "unknown"
 
 
-def kvm_process(source):
+def kvm_process(source, *, qemu_dir=None):
     try:
         before = os.lstat("/dev/kvm")
     except OSError:
@@ -167,14 +169,17 @@ def kvm_process(source):
             continue
         return "group=kvm uid=occupied", 1
     prefix = "group=kvm mode=0660"
-    result = subprocess.run(KVM_COMMAND, input=source, cwd="/", env={"PATH": PATH, "LC_ALL": "C"},
+    args = KVM_COMMAND if qemu_dir is None else KVM_COMMAND + ("qemu",)
+    result = subprocess.run(args, input=source, cwd=qemu_dir or "/", env={"PATH": PATH, "LC_ALL": "C"},
                             close_fds=True, capture_output=True, timeout=20)
     after = os.lstat("/dev/kvm")
     if (not os.path.samestat(before, after) or before.st_mode != after.st_mode or before.st_uid != after.st_uid
             or before.st_gid != after.st_gid or before.st_rdev != after.st_rdev):
         return prefix + " device=changed", 1
-    if not result.returncode and not result.stderr and result.stdout == b"KVM_PROCESS_OK\n":
-        return prefix + " nonroot=1 extra_groups=0 caps=0 nnp=1 open_rw=ok api=12 closed=1 child_rc=0", 0
+    expected = b"KVM_PROCESS_OK\n" if qemu_dir is None else b"KVM_QEMU_OK\n"
+    if not result.returncode and not result.stderr and result.stdout == expected:
+        details = "" if qemu_dir is None else " qemu=8.2.2 enabled=1 paused=1 quit=1"
+        return prefix + " nonroot=1 extra_groups=0 caps=0 nnp=1 open_rw=ok api=12 closed=1 child_rc=0" + details, 0
     if not result.stdout and not result.stderr and result.returncode in KVM_ERRORS:
         return f"{prefix} failure={KVM_ERRORS[result.returncode]} child_rc={result.returncode}", 1
     return prefix + " failure=launcher_or_protocol", 1
@@ -187,8 +192,9 @@ def kvm_report():
     common = set.intersection(*flags)
     memory = dict(re.findall(r"^(MemTotal|MemAvailable): +([0-9]+) kB$", Path("/proc/meminfo").read_text(), re.M))
     disk = os.statvfs(ROOT)
+    version = qemu_version() if os.environ["KVM_STAGE"] == "api" else "skipped"
     return (f"KVM_PROBE {kvm_device()} vmx={int('vmx' in common)} svm={int('svm' in common)} "
-            f"qemu_x86_64={qemu_version()} cpus={len(os.sched_getaffinity(0))} "
+            f"qemu_x86_64={version} cpus={len(os.sched_getaffinity(0))} "
             f"mem_total_MiB={int(memory['MemTotal']) // 1024} mem_available_MiB={int(memory['MemAvailable']) // 1024} "
             f"disk_available_MiB={disk.f_bavail * disk.f_frsize // (1 << 20)}")
 
@@ -246,7 +252,12 @@ def main():
             print(kvm_report(), flush=True)
             if process:
                 status, code = kvm_process(source)
-                print("KVM_PROCESS " + status)
+                print("KVM_PROCESS " + status, flush=True)
+                if code == 0 and os.environ["KVM_STAGE"] == "qemu":
+                    os.environ.clear()
+                    os.environ.update(PATH=PATH, LC_ALL="C.UTF-8")
+                    module = runpy.run_path(str(ROOT / "lib/kvm_qemu.py"))
+                    return module["trial"](source, kvm_process)
                 return code
             return 0
         failure = probe()

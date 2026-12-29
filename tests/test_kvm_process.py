@@ -2,10 +2,12 @@
 
 import importlib.util
 import io
+import json
 import os
 from pathlib import Path
 import stat
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -20,7 +22,7 @@ def load(name):
     return module
 
 
-P, K = load("native_probe"), load("kvm_process")
+P, K, Q = load("native_probe"), load("kvm_process"), load("kvm_qemu")
 NODE = Mock(st_uid=0, st_gid=108, st_mode=stat.S_IFCHR | 0o660, st_rdev=os.makedev(10, 232))
 STATUS = "NoNewPrivs:\t1\nCapInh: 0\nCapPrm: 0\nCapEff: 0\nCapBnd: 0\nCapAmb: 0\n"
 
@@ -42,7 +44,7 @@ class ProcessTests(unittest.TestCase):
                    GITHUB_WORKFLOW_REF="shiratori3/wsl-agent-image/.github/workflows/native-probe.yml@refs/heads/main",
                    GITHUB_SHA=rev, GITHUB_WORKFLOW_SHA=rev, GITHUB_WORKSPACE=str(ROOT), GITHUB_RUN_ATTEMPT="1",
                    RUNNER_ENVIRONMENT="github-hosted", RUNNER_OS="Linux", RUNNER_ARCH="X64", PROBE_DEBIAN13="false",
-                   PROBE_KVM="true", KVM_PROCESS="true", PROBE_API_TOKEN="fixture", PROBE_REVIEWED="true")
+                   PROBE_KVM="true", KVM_PROCESS="true", KVM_STAGE="api", PROBE_API_TOKEN="fixture", PROBE_REVIEWED="true")
         self.enterContext(patch.dict(os.environ, env, clear=True))
         self.enterContext(patch.object(os, "geteuid", return_value=1001))
         self.enterContext(patch.object(P.sys, "argv", ["native_probe.py"]))
@@ -118,3 +120,61 @@ class ProcessTests(unittest.TestCase):
         opened.side_effect = PermissionError
         self.assertEqual(K.check(), 34)
         self.run.assert_not_called()
+
+    def test_paused_only(self):
+        payload = [{"QMP": {"version": {"qemu": {"major": 8, "minor": 2, "micro": 2}}}},
+                   {"id": "qmp_capabilities", "return": {}},
+                   {"id": "query-kvm", "return": {"enabled": True, "present": True}},
+                   {"id": "query-status", "return": {"running": False, "status": "prelaunch"}},
+                   {"id": "quit", "return": {}}]
+        for enabled, running, code in ((True, False, 0), (False, False, 42), (True, True, 42)):
+            payload[2]["return"]["enabled"] = enabled
+            payload[3]["return"]["running"] = running
+            self.run.return_value.stdout = "\n".join(map(json.dumps, payload)).encode()
+            self.assertEqual(K.paused_machine(), code)
+        args, = self.run.call_args.args
+        self.assertEqual(args[args.index("-accel") + 1], "kvm")
+        self.assertEqual(args[args.index("-nic") + 1], "none")
+        self.assertIn("-S", args)
+        self.assertFalse(set(args) & {"-drive", "-netdev", "-kernel", "-fsdev", "-virtfs", "-daemonize"})
+        self.assertEqual(set(self.run.call_args.kwargs["env"]), {"PATH", "LC_ALL", "LD_LIBRARY_PATH"})
+        self.assertEqual([json.loads(line)["execute"] for line in self.run.call_args.kwargs["input"].splitlines()],
+                         ["qmp_capabilities", "query-kvm", "query-status", "quit"])
+        self.run.return_value.stderr = b"secret"
+        self.assertEqual(K.paused_machine(), 40)
+        self.run.return_value = subprocess.CompletedProcess([], 0, b"KVM_PROCESS_OK\n", b"")
+        self.assertEqual(P.kvm_process(b"test", qemu_dir="/fixture")[1], 1)
+        self.run.return_value.stdout = b"KVM_QEMU_OK\n"
+        self.assertEqual(P.kvm_process(b"test", qemu_dir="/fixture")[1], 0)
+
+    def test_no_system_qemu_before_verification(self):
+        with patch.dict(os.environ, KVM_STAGE="qemu"), patch.object(P, "kvm_device", return_value="device=present"), \
+                patch.object(Path, "read_text", side_effect=["flags : svm\n", "MemTotal: 32 kB\nMemAvailable: 16 kB\n"]):
+            self.assertIn("qemu_x86_64=skipped", P.kvm_report())
+        self.run.assert_not_called()
+
+
+class PackageTests(unittest.TestCase):
+    def test_refuse_before_extract(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(subprocess, "run") as run, \
+                patch.object(Q, "packages", return_value={"qemu-system-x86": ("https://fixture", "0" * 64, "1")}), \
+                patch.object(Q, "fetch", side_effect=lambda url, path, limit: path.write_bytes(b"untrusted")):
+            with self.assertRaises(ValueError):
+                Q.prepare(Path(tmp))
+            run.assert_not_called()
+
+    def test_refuse_before_index(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(subprocess, "run") as run, \
+                patch.object(Q, "fetch", side_effect=lambda url, path, limit: path.write_bytes(b"untrusted")):
+            with self.assertRaises(ValueError):
+                Q.packages(Path(tmp))
+            run.assert_not_called()
+
+    def test_private_cleanup(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(Q, "ROOT", Path(tmp)), \
+                patch.object(Q, "prepare", side_effect=ValueError), patch.object(os, "geteuid", return_value=1001):
+            launch = Mock()
+            with self.assertRaises(ValueError):
+                Q.trial(b"test", launch)
+            launch.assert_not_called()
+            self.assertEqual(list(Path(tmp).iterdir()), [])
