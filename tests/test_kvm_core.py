@@ -112,6 +112,29 @@ class CoreTrialTests(unittest.TestCase):
                 K["locked_inputs"](self.cache, fetch)
         fetch.assert_called_once()
 
+    def test_noble_trial_templates(self):
+        self.download()
+        distro = "ubuntu-24.04"
+        digest = K["prepare"](self.job, self.archive, self.digest, self.cache, self.bundles, self.pins, distro)
+        meta = B["record"](self.job / B["JOB"], digest)
+        self.assertEqual(meta["recipe"]["distro"], distro)
+        self.assertEqual((self.job / "mkosi.conf").read_bytes(), B["config"]("core", distro))
+        self.assertEqual((self.job / "payload/phase").read_bytes(), b"restore\n")
+        build = self.job / "payload/build"
+        self.assertFalse((build / "system.lock").exists())
+        self.assertTrue((build / "system.ubuntu-24.04.lock").is_file())
+        self.assertTrue((build / "lib/kvm_noble_audit.py").is_file())
+        self.assertFalse((self.job / "payload/inputs/tools").exists())
+        self.assertFalse(list(build.rglob("debian13-agent-*")))
+        self.assertIn(b"ubuntu2404-agent-v1", (build / "assets/base/ubuntu2404-agent-bind-windows").read_bytes())
+        self.assertIn(b"ubuntu2404-agent-apps", (build / "assets/apps/provision.py").read_bytes())
+        opts = {"PROFILE": "core", "DISTRO": distro}
+        def payload(root):
+            return runpy.run_path(str(root / "lib/team.py"), init_globals=opts)["payload"]()
+        self.assertEqual(payload(build), payload(ROOT))
+        with self.assertRaisesRegex(ValueError, "配方不匹配"):
+            B["check"](self.job, digest)
+
     def test_reject_before_processing(self):
         self.download()
         self.archive.chmod(0o600)
@@ -136,7 +159,7 @@ class CoreTrialTests(unittest.TestCase):
 
     def test_recheck(self):
         self.download()
-        with patch.dict(B, config=lambda stage: b"WithNetwork=yes\n"), self.assertRaises(ValueError):
+        with patch.dict(B, config=lambda stage, distro: b"WithNetwork=yes\n"), self.assertRaises(ValueError):
             self.prepare()
         self.assertFalse(self.job.exists())
         with patch.object(self, "assemble", side_effect=lambda work, stage: (stage / "extra").mkdir()):

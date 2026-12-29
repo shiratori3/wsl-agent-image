@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import runpy
-import shutil
 
 
 LIB = Path(__file__).absolute().parent
@@ -81,28 +80,27 @@ def _payload(raw, stage, pins):
     runpy.run_path(str(LIB / "mkosi_core.py"))["prepare"](raw, stage / "payload/inputs", pins)
 
 
-def _check(stage, meta, expected):
+def _check(stage, meta, expected, distro):
     require(BUILD["record"](stage / BUILD["JOB"], expected) == meta, "试验清单变化")
-    identity, sources = BUILD["recipe"]("core")
+    identity, sources = BUILD["trial_recipe"]("core", distro)
     require(identity == meta["recipe"] and identity["phase"] == "restore", "Core 配方变化")
     actual = BUILD["files"](stage)
-    BUILD["check_layout"](actual, "core", sources)
+    BUILD["check_layout"](actual, "core", sources, distro)
     require(actual == meta["files"] and actual["base.tar.gz"] == meta["archive_sha256"]
             and actual["mkosi.conf"] == identity["config"]
             and actual["finalize.chroot"] == identity["sources"]["lib/mkosi-finalize.chroot"]
             and actual["payload/phase"] == BUILD["sha"](b"restore\n")
             and "payload/inputs/system" not in actual, "Core 试验工作包内容不符")
-    for name in sources:
-        require(actual[BUILD["build_path"](name)] == identity["sources"][name], "投递源码不符")
+    BUILD["trial_sources"](stage, identity, sources)
 
 
-def prepare(job, archive, digest, cache, bundles, pins):
+def prepare(job, archive, digest, cache, bundles, pins, distro="debian-13"):
     """调用方负责同任务隔离、A 已关机和归档独立验收；这里只复制字节并核对摘要。"""
     PLAN["ordinary_user"]()
     BUILD["pin"](digest)
     job, archive, cache, bundles = (path.absolute() for path in (job, archive, cache, bundles))
     require(not BUILD["ordinary"](archive).st_mode & 0o222, "A 的归档必须只读")
-    identity, sources = BUILD["recipe"]("core")
+    identity, sources = BUILD["trial_recipe"]("core", distro)
     inventory = identity["cache"]
     _cache(cache, inventory)
     names = runpy.run_path(str(LIB / "native_inputs.py"))["bundles"]()
@@ -117,16 +115,7 @@ def prepare(job, archive, digest, cache, bundles, pins):
         raw = work / "raw"
         BUILD["write_snapshot"](cache, raw, inventory, pins, bundles)
         _payload(raw, stage, pins)
-        (stage / "mkosi.conf").write_bytes(BUILD["config"]("core"))
-        (stage / "payload/phase").write_bytes(b"restore\n")
-        shutil.copyfile(LIB / "mkosi-finalize.chroot", stage / "finalize.chroot")
-        for name in sources:
-            dest = stage / BUILD["build_path"](name)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(LIB.parent / name, dest)
-        for path in stage.rglob("*"):
-            require(not path.is_symlink() and (path.is_dir() or path.is_file()), "工作包路径异常")
-            path.chmod(0o755 if path.is_dir() or path == stage / "finalize.chroot" else 0o644)
+        BUILD["stage_trial"](stage, identity, sources, BUILD["config"]("core", distro))
         # 沿用介质上的清单槽位，不生成正式父记录；正式入口必须拒绝此格式。
         meta = {"format": "wsl-agent-kvm-core-trial-v1", "stage": "trial-a-to-b",
                 "approved": False, "publish": False, "recipe": identity, "archive_sha256": digest,
@@ -134,5 +123,5 @@ def prepare(job, archive, digest, cache, bundles, pins):
         expected = PLAN["digest"](meta)
         with (stage / BUILD["JOB"]).open("xb") as out:
             out.write(PLAN["encode"](meta))
-        _check(stage, meta, expected)
+        _check(stage, meta, expected, distro)
         return expected

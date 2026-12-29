@@ -3,7 +3,7 @@
 set -euo pipefail
 [[ $0 == /work/finalize && $# == 0 && $EUID == 0 && ${MKOSI_UID:-} == 0 &&
    ${container:-} == mkosi && ${BUILDROOT:-} == / && ${WITH_NETWORK:-} == 0 &&
-   ${DISTRIBUTION:-} == debian && ${RELEASE:-} == trixie && ${DISTRIBUTION_ARCHITECTURE:-} == amd64 &&
+   ${DISTRIBUTION_ARCHITECTURE:-} == amd64 &&
    -d /proc/1/root && ! / -ef /proc/1/root ]] || exit 71
 [[ $(cat /run/host/container-manager) == mkosi ]] || exit 72
 # BuildSources 本身不是只读保证。要求从只读介质直接绑定，不接受临时可写覆盖层。
@@ -17,6 +17,20 @@ case "$phase" in
   restore) [[ ! -e $src/inputs/system && -d $src/inputs/components ]] ;;
   *) exit 73 ;;
 esac
+case "${DISTRIBUTION:-}:${RELEASE:-}" in
+  debian:trixie)
+    distro=debian-13 lock=system.lock
+    [[ ! -e $src/build/system.ubuntu-24.04.lock ]] ;;
+  ubuntu:noble)
+    distro=ubuntu-24.04 lock=system.ubuntu-24.04.lock
+    [[ ! -e $src/build/system.lock ]]
+    audit=$src/build/lib/kvm_noble_audit.py
+    before=wsl
+    if [[ $phase == restore ]]; then before=baseline; fi
+    /usr/bin/python3 -IBS "$audit" / "$before" ;;
+  *) exit 74 ;;
+esac
+[[ -f $src/build/$lock && ! -L $src/build/$lock ]]
 umask 022
 mkdir -m 0755 -- "$work"
 cp -R -- "$src/build/." "$work/"
@@ -25,15 +39,18 @@ ln -sT -- "$src/inputs" "$inputs"
 if [[ $phase == baseline ]]; then : > "$work/build-resolv.conf"; fi
 cd /
 env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 TERM=dumb \
-  DEBIAN_FRONTEND=noninteractive SYSTEMD_OFFLINE=1 AGENT_DISTRO=debian-13 AGENT_PROFILE=core \
+  DEBIAN_FRONTEND=noninteractive SYSTEMD_OFFLINE=1 AGENT_DISTRO="$distro" AGENT_PROFILE=core \
   /bin/bash "$work/base.sh" --chroot "$phase"
 
 # 显式复核两类标记；恢复阶段不修复或重新安装基线中的包。
-if [[ $phase == baseline ]]; then
-  awk '$4=="manual" {print $1}' "$work/system.lock" | xargs -r apt-mark manual >/dev/null
-else
+if [[ $phase == baseline && $distro == debian-13 ]]; then
+  awk '$4=="manual" {print $1}' "$work/$lock" | xargs -r apt-mark manual >/dev/null
+elif [[ $phase == restore ]]; then
   # mkosi 在 FinalizeScripts 前可能重新应用 systemd preset。
   systemctl --root=/ disable docker.service docker.socket containerd.service
+fi
+if [[ $distro == ubuntu-24.04 ]]; then
+  /usr/bin/python3 -IBS "$audit" / baseline
 fi
 # 恢复阶段也可能再次生成骨架；只移除 root 自有的空目录，不跟随链接或删除任何内容。
 if [[ -e /root/.ssh || -L /root/.ssh ]]; then
@@ -43,7 +60,7 @@ if [[ -e /root/.ssh || -L /root/.ssh ]]; then
 fi
 export LC_ALL=C
 for mark in auto manual; do
-  awk -v mark="$mark" '$4==mark {print $1}' "$work/system.lock" | sort > "$work/expected-$mark"
+  awk -v mark="$mark" '$4==mark {print $1}' "$work/$lock" | sort > "$work/expected-$mark"
   apt-mark "show$mark" | sort > "$work/installed-$mark"
   diff -u "$work/expected-$mark" "$work/installed-$mark"
 done

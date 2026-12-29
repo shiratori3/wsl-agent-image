@@ -124,7 +124,7 @@ def live_result(result, stage="baseline"):
             or shutdown != [{"guest": True, "reason": "guest-shutdown"}]):
         return "KVM_LIVE ERROR shutdown"
     if not re.fullmatch(rb"KVM_LIVE (?:OK " + stage.encode() + rb" [1-9][0-9]{0,9} [0-9a-f]{64}|"
-                        rb"ERROR (?:platform|media|recipe|version|workspace|summary|build|archive|write|internal))\n",
+                        rb"ERROR (?:platform|media|recipe|version|workspace|base|summary|build|archive|write|internal))\n",
                         result.stderr):
         return "KVM_LIVE ERROR serial"
     return result.stderr.decode("ascii").strip()

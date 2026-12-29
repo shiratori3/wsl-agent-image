@@ -21,7 +21,7 @@ report() {
 
 failed() {
     case "$step" in
-        platform|media|recipe|version|workspace|summary|build|archive|write) ;;
+        platform|media|recipe|version|workspace|base|summary|build|archive|write) ;;
         *) step=internal ;;
     esac
     report "KVM_LIVE ERROR $step"
@@ -58,14 +58,41 @@ media() {
 
 recipe() {
     # 不解析可本地化的 summary。只接受和已审离线配方完全一致的配置与收尾守卫。
-    case "$(cat "$job/payload/phase")" in
-        baseline) stage=baseline; config=163448d73a21fd388465fabf5dcb215a7028a85cf2c877ed88f7b6d24ec8b58b ;;
-        restore)  stage=core; config=0cdafc845fcc1a8259d3ac0147b87ad5dabf698f2e967721ed87181c03f99a1f ;;
+    local src=$job/payload/build
+    distro=debian
+    if [[ -f $src/system.ubuntu-24.04.lock ]]; then
+        distro=ubuntu
+        [[ ! -e $src/system.lock ]]
+        printf '%s  %s\n' \
+            76badb27715edf144f34b2545f0902c12dfcd46703f6576a7205c29b39fd8540 "$src/system.ubuntu-24.04.lock" \
+            76697a1675dc9a3c3c1283ae56f8e9d636a83bff0358d8078dc92258d9f3b759 "$src/lib/kvm_noble_audit.py" |
+            sha256sum --check --strict --status
+    fi
+    case "$distro:$(cat "$job/payload/phase")" in
+        debian:baseline) stage=baseline; config=163448d73a21fd388465fabf5dcb215a7028a85cf2c877ed88f7b6d24ec8b58b ;;
+        debian:restore)  stage=core; config=0cdafc845fcc1a8259d3ac0147b87ad5dabf698f2e967721ed87181c03f99a1f ;;
+        ubuntu:baseline) stage=baseline; config=7b20f7f59be0b523e8be0c35c47e3a6fa8da594c0d86f3018e58cc9f9d1961e2 ;;
+        ubuntu:restore)  stage=core; config=bd93ebe2efb84926fab20f0de8c39487074f15c4a4146ccf5f3eaf471fe6b687 ;;
         *) return 1 ;;
     esac
     printf '%s  %s\n' "$config" "$job/mkosi.conf" \
-        10b8516b6d78b104fbddeb7b486ece67f8f8741fee8a699c3d2e081133df1491 "$job/finalize.chroot" |
+        f2c015ca614258cfffc5e94322063c579b964eea54ff2f6186f7514c9a7f98ec "$job/finalize.chroot" |
         sha256sum --check --strict --status
+}
+
+noble_tree() {
+    # v26 直接读 tar 不恢复 security.capability。只在一次性客体中以数字属主保真展开。
+    local tree=$work/base kind=wsl ring=/usr/share/keyrings/ubuntu-archive-keyring.gpg
+    if [[ $stage == core ]]; then kind=baseline; fi
+    mkdir -m 0755 "$tree"
+    tar --extract --gzip --file="$job/base.tar.gz" --directory="$tree" --numeric-owner \
+        --same-owner --same-permissions --acls --xattrs '--xattrs-include=*' --anchored \
+        --exclude={,./}{dev,proc,sys,tmp,run,var/tmp}'/*'
+    /usr/bin/python3 -IBS "$job/payload/build/lib/kvm_noble_audit.py" "$tree" "$kind"
+    # mkosi 会在 Live 工具树检查目标发行版公钥。只使用上一步验过的公钥环，不覆盖已有文件。
+    [[ ! -L $ring ]]
+    if [[ ! -e $ring ]]; then install -m 0644 "$tree$ring" "$ring"; fi
+    [[ -f $ring ]] && cmp -- "$tree$ring" "$ring"
 }
 
 mk() {
@@ -80,8 +107,14 @@ build() {
     [[ $version == 'mkosi 26' ]]
     step=workspace
     mkdir -m 0700 "$work"
-    mount -t tmpfs -o size=8G,mode=0700 tmpfs "$work"
+    local limit=8G
+    if [[ $distro == ubuntu ]]; then limit=10G; fi
+    mount -t tmpfs -o size="$limit",mode=0700 tmpfs "$work"
     mkdir -m 0700 "$work"/{work,cache,packages,out}
+    if [[ $distro == ubuntu ]]; then
+        step=base
+        noble_tree
+    fi
     step=summary
     mk --directory="$job" summary
     step=build

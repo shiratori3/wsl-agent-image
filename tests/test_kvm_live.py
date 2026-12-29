@@ -28,6 +28,7 @@ class LiveTests(unittest.TestCase):
                                                                                    for m in messages), report), stage)
 
         self.assertEqual(result(replies), ok.decode().strip())
+        self.assertEqual(result(replies, b"KVM_LIVE ERROR base\n"), "KVM_LIVE ERROR base")
         core = ok.replace(b"baseline", b"core")
         self.assertEqual(result(replies, core, stage="core"), core.decode().strip())
         self.assertEqual(result(replies, stage="core"), "KVM_LIVE ERROR serial")
@@ -91,13 +92,13 @@ class LiveTests(unittest.TestCase):
             cmd = child.call_args.args[0]
             self.assertEqual(cmd[0], "/usr/bin/prlimit")
             self.assertIn("--as=3221225472", cmd)
-            self.assertEqual(cmd[-3:], ("--audit", "baseline", digest))
+            self.assertEqual(cmd[-4:], ("--audit", "debian-13", "baseline", digest))
             self.assertEqual(child.call_args.kwargs["stderr"], subprocess.DEVNULL)
             (work / "candidate.tar.gz").unlink()
             child.return_value.returncode = 1
             with self.assertRaises(ValueError):
-                LIVE["audit"](work, 3, digest, "core")
-            self.assertEqual(child.call_args.args[0][-3:], ("--audit", "core", digest))
+                LIVE["audit"](work, 3, digest, "core", "ubuntu-24.04")
+            self.assertEqual(child.call_args.args[0][-4:], ("--audit", "ubuntu-24.04", "core", digest))
             (work / "candidate.tar.gz").unlink()
             raw.write_bytes(b"abc" + bytes(28) + b"x")
             with self.assertRaises(ValueError):
@@ -105,6 +106,11 @@ class LiveTests(unittest.TestCase):
             self.assertEqual(child.call_count, 2)
 
     def test_serial_handoff(self):
+        for distro in ("debian-13", "ubuntu-24.04"):
+            with self.subTest(distro=distro):
+                self.serial_handoff(distro)
+
+    def serial_handoff(self, distro):
         with tempfile.TemporaryDirectory() as tmp:
             a = Path(tmp)
             b = a / "second"
@@ -126,10 +132,12 @@ class LiveTests(unittest.TestCase):
                 return f"KVM_LIVE OK {stage} {len(stage)} {digest}", 0
 
             def child(cmd, **kwargs):
+                self.assertEqual(cmd[-3], distro)
                 events.append(("audit", cmd[-2]))
                 return subprocess.CompletedProcess(cmd, 0)
 
-            def handoff(work, archive, digest, sources):
+            def handoff(work, archive, digest, sources, product):
+                self.assertEqual(product, distro)
                 self.assertEqual((work, archive.read_bytes(), digest, sources), (a, b"baseline", first, "inputs"))
                 self.assertEqual(archive.stat().st_mode & 0o777, 0o400)
                 events.append(("handoff", "readonly"))
@@ -139,7 +147,7 @@ class LiveTests(unittest.TestCase):
                             core_sources=Mock(return_value="inputs"), handoff=handoff), \
                     patch.dict(LIVE["MATERIALS"], ISO_SHA256=hashlib.sha256(b"iso").hexdigest()), \
                     patch("subprocess.run", side_effect=child):
-                self.assertEqual(LIVE["baseline"](a, None, b"source", launch, "a"*64, {}), 0)
+                self.assertEqual(LIVE["baseline"](a, None, b"source", launch, "a"*64, {}, distro=distro), 0)
             self.assertEqual(events, [("launch", "baseline"), ("audit", "baseline"), ("handoff", "readonly"),
                                       ("launch", "core"), ("audit", "core")])
 
@@ -158,6 +166,9 @@ class LiveTests(unittest.TestCase):
                 self.fail("未触发拒绝分支")
 
     def test_no_second_on_failure_or_baseline_only(self):
+        for distro in ("ubuntu-24.04", "ubuntu", ""):
+            with self.assertRaises(ValueError):
+                LIVE["baseline"](None, None, None, None, "a"*64, distro=distro)
         handoff = Mock(side_effect=AssertionError)
         with patch.dict(LIVE["baseline"].__globals__, capacity=Mock(), media=Mock(), core_sources=Mock(),
                         run_vm=Mock(side_effect=ValueError), handoff=handoff):

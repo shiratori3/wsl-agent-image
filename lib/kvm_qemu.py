@@ -95,8 +95,9 @@ def prepare(work):
     print(f"KVM_QEMU packages={len(records)} package_set_sha256={lock.hexdigest()}", flush=True)
 
 
-def trial(source, launch, job_sha="", expected=None):
+def trial(source, launch, job_sha="", expected=None, *, distro="debian-13"):
     require(os.geteuid() != 0)
+    require(distro == "debian-13" or (distro == "ubuntu-24.04" and job_sha and expected is not None))
     scratch = ROOT / ".tmp"
     scratch.mkdir(mode=0o700)
     try:
@@ -110,7 +111,7 @@ def trial(source, launch, job_sha="", expected=None):
             if code == 0 and job_sha:
                 work.chmod(0o700)
                 live = runpy.run_path(str(ROOT / "lib/kvm_live.py"))
-                return live["baseline"](work, fetch, source, launch, job_sha, expected)
+                return live["baseline"](work, fetch, source, launch, job_sha, expected, distro=distro)
             return code
     finally:
         scratch.rmdir()

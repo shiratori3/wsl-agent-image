@@ -30,17 +30,28 @@ class LiveGuestTests(unittest.TestCase):
 
     def test_recipe_pins(self):
         config = runpy.run_path(str(ROOT / "lib/mkosi_build.py"))["config"]
-        for stage in ("baseline", "core"):
-            self.assertIn(f"stage={stage}; config={hashlib.sha256(config(stage)).hexdigest()}", SOURCE)
+        for distro in ("debian-13", "ubuntu-24.04"):
+            for stage in ("baseline", "core"):
+                digest = hashlib.sha256(config(stage, distro)).hexdigest()
+                self.assertIn(f"stage={stage}; config={digest}", SOURCE)
+        for name in ("system.ubuntu-24.04.lock", "kvm_noble_audit.py"):
+            self.assertIn(hashlib.sha256((ROOT / "lib" / name).read_bytes()).hexdigest(), SOURCE)
         digest = hashlib.sha256((ROOT / "lib/mkosi-finalize.chroot").read_bytes()).hexdigest()
         self.assertIn(f'{digest} "$job/finalize.chroot"', SOURCE)
 
-    def simulate(self, fault="", phase="baseline"):
+    def simulate(self, fault="", phase="baseline", noble=False):
         parent = ROOT / ".tmp"
         parent.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=parent) as temp:
             work = Path(temp)
             (work / "out").mkdir()
+            if noble:
+                (work / "keyring").touch()
+                src = work / "payload/build"
+                src.mkdir(parents=True)
+                (src / "system.ubuntu-24.04.lock").touch()
+                if fault == "mixed":
+                    (src / "system.lock").touch()
             archive = work / "out" / ("baseline.tar.gz" if phase == "baseline" else "core.tar.gz")
             if fault == "link":
                 archive.symlink_to("../file")
@@ -48,11 +59,15 @@ class LiveGuestTests(unittest.TestCase):
             # 除 Bash 内建命令外没有可执行路径；用独立描述符捕获白名单状态及调用顺序。
             harness = r"""
 PATH=/nonexistent
-work=$1 fault=$2 phase=$3
+work=$1 job=$1 fault=$2 phase=$3
 report() { printf '%s\n' "$1" >&3; }
 cat() { printf '%s\n' "$phase"; }
 mkdir() { :; }
 mount() { [[ $fault != workspace ]]; }
+tar() { printf 'extract %s\n' "$*" >&4; [[ $fault != base ]]; }
+inspect() { echo "metadata $3" >&4; [[ $fault != capabilities ]]; }
+install() { :; }
+cmp() { [[ $fault != keyring ]]; }
 mk() {
     printf '%s\n' "$*" >&4
     printf 'private log\n' >&2
@@ -77,12 +92,32 @@ trap failed EXIT
 recipe
 build
 """
+            functions = FUNCTIONS.replace("/usr/bin/python3 -IBS", "inspect").replace(
+                "ring=/usr/share/keyrings/ubuntu-archive-keyring.gpg", "ring=$work/keyring")
             result = subprocess.run(
-                ["/bin/bash", "-c", "exec 3>&1 4>&2\n" + FUNCTIONS + harness, "synthetic", temp, fault, phase],
+                ["/bin/bash", "-c", "exec 3>&1 4>&2\n" + functions + harness, "synthetic", temp, fault, phase],
                 env={}, capture_output=True, text=True, timeout=5,
             )
             self.assertNotIn("private", result.stdout + result.stderr)
+            result.stderr = result.stderr.replace(temp, "/mnt/pilot/job")
             return result
+
+    def test_noble_import_before_mkosi(self):
+        for phase, kind in (("baseline", "wsl"), ("restore", "baseline")):
+            result = self.simulate(phase=phase, noble=True)
+            self.assertEqual(result.returncode, 0, result)
+            lines = result.stderr.splitlines()
+            self.assertIn("--numeric-owner", lines[1])
+            self.assertIn("--xattrs-include=*", lines[1])
+            for initial in ("", "./"):
+                self.assertIn("--exclude=" + initial + "dev/*", lines[1])
+            self.assertEqual(lines[2], "metadata " + kind)
+            self.assertTrue(lines[3].endswith(" summary"))
+        for fault in ("mixed", "base", "capabilities", "keyring"):
+            result = self.simulate(fault=fault, noble=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn(" summary", result.stderr)
+            self.assertEqual(result.stdout, "KVM_LIVE ERROR " + ("recipe" if fault == "mixed" else "base") + "\n")
 
     def test_summary_before_build_and_write(self):
         for phase, stage in (("baseline", "baseline"), ("restore", "core")):

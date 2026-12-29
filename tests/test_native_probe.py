@@ -103,6 +103,23 @@ class NativeProbeTests(unittest.TestCase):
                 patch.object(P.runpy, "run_path", return_value={"trial": trial}):
             self.assertEqual(P.main(), 0)
         self.assertEqual(trial.call_args.args[-2:], ("c"*64, {"zinit": "a"*64, "p10k": "b"*64}))
+        self.assertEqual(trial.call_args.kwargs, {"distro": "debian-13"})
+        self.assertEqual(set(os.environ), {"PATH", "LC_ALL"})
+
+    def test_noble_trial_is_explicit_and_bound(self):
+        os.environ.update(PROBE_DEBIAN13="false", PROBE_KVM="true", KVM_STAGE="noble-core-trial", KVM_PROCESS="true",
+                          KVM_JOB_SHA="c"*64, KVM_ZINIT_SHA="a"*64, KVM_P10K_SHA="b"*64)
+        for change in ({"KVM_STAGE": "noble"}, {"KVM_PROCESS": "false"}, {"KVM_STAGE": "noble-baseline"},
+                       {"KVM_JOB_SHA": ""}, {"KVM_P10K_SHA": ""}, {"KVM_ZINIT_SHA": ""}, {"PROBE_REVIEWED": "false"}):
+            with patch.dict(os.environ, change):
+                self.assertEqual(P.main(), 1)
+        self.git.assert_not_called()
+        trial = Mock(return_value=0)
+        with patch.object(P, "kvm_report", return_value="test"), patch.object(P, "kvm_process", return_value=("ok", 0)), \
+                patch.object(P.runpy, "run_path", return_value={"trial": trial}):
+            self.assertEqual(P.main(), 0)
+        self.assertEqual(trial.call_args.kwargs, {"distro": "ubuntu-24.04"})
+        self.assertEqual(trial.call_args.args[-2:], ("c"*64, {"zinit": "a"*64, "p10k": "b"*64}))
         self.assertEqual(set(os.environ), {"PATH", "LC_ALL"})
 
     def test_kvm_only(self):

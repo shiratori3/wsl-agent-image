@@ -21,6 +21,7 @@ KERNEL = "6.12.117+deb13-amd64"
 SIZE = PILOT["RETURN_SIZE"]
 CORE_MEDIA = 2 << 30
 BOOT = ("kernel", "initrd", "live.iso")
+DEBIAN, NOBLE = BUILD["DISTRO"], BUILD["NOBLE"]
 
 
 def require(ok):
@@ -71,7 +72,8 @@ def boot_files(work, iso):
     (work / "live.iso").chmod(0o444)
 
 
-def media(work, fetch, job_sha):
+def media(work, fetch, job_sha, distro):
+    require(distro in (DEBIAN, NOBLE))
     materials = work / "materials"
     materials.mkdir(mode=0o700)
     developer = work / "developer"
@@ -88,16 +90,22 @@ def media(work, fetch, job_sha):
     # 私有缓存随本轮临时目录销毁，不复用开发机或历史候选。
     cache = work / "cache"
     cache.mkdir(mode=0o700)
-    locked_inputs(cache, fetch)
     job = tree / "job"
-    plan = BUILD["PLAN"]
-    previous = plan["CACHE"]
-    try:
-        plan["CACHE"] = cache
-        require(BUILD["prepare"]("baseline", job) == job_sha and BUILD["check"](job, job_sha) == "baseline")
-    finally:
-        plan["CACHE"] = previous
-    seal_media(work, PILOT["MEDIA_SIZE"])
+    if distro == NOBLE:
+        runpy.run_path(str(LIB / "kvm_noble.py"))["locked_inputs"](cache, fetch)
+        # prepare_noble 已从封印快照生成工作包并完整回读；摘要仍由独立输入给定。
+        require(BUILD["prepare_noble"](job, cache) == job_sha)
+        seal_media(work, CORE_MEDIA)
+    else:
+        locked_inputs(cache, fetch)
+        plan = BUILD["PLAN"]
+        previous = plan["CACHE"]
+        try:
+            plan["CACHE"] = cache
+            require(BUILD["prepare"]("baseline", job) == job_sha and BUILD["check"](job, job_sha) == "baseline")
+        finally:
+            plan["CACHE"] = previous
+        seal_media(work, PILOT["MEDIA_SIZE"])
     print(f"KVM_LIVE job_sha256={job_sha} mkosi_tree={PILOT['RUNTIME_TREE']}", flush=True)
 
 
@@ -114,7 +122,8 @@ def seal_media(work, size):
 def audit_location(exc):
     # 只回传仓库内固定校验器的行号及排除规则序号。严禁转发异常文本、归档路径或成员内容。
     modules = {LIB / "mkosi_build.py": "build", LIB / "baseline.py": "base",
-               LIB.parent / "image.py": "image", LIB / "base_audit.py": "packages"}
+               LIB.parent / "image.py": "image", LIB / "base_audit.py": "packages",
+               LIB / "kvm_noble_audit.py": "noble"}
     location = "other_0"
     tb = exc.__traceback__
     while tb is not None:
@@ -137,8 +146,8 @@ def audit_location(exc):
     return location
 
 
-def audit(work, size, digest, stage="baseline"):
-    require(stage in ("baseline", "core"))
+def audit(work, size, digest, stage="baseline", distro=DEBIAN):
+    require(stage in ("baseline", "core") and distro in (DEBIAN, NOBLE))
     BUILD["pin"](digest)
     require(0 < size < SIZE)
     raw = work / "return.raw"
@@ -157,13 +166,13 @@ def audit(work, size, digest, stage="baseline"):
     print(f"KVM_LIVE audit={stage}", flush=True)
     with tempfile.TemporaryFile(dir=work) as report:
         rc = subprocess.run(("/usr/bin/prlimit", "--as=3221225472", "--cpu=240", "--core=0", "--fsize=512", "--",
-                             "/usr/bin/python3", "-IBS", LIB / "kvm_live.py", "--audit", stage, digest),
+                             "/usr/bin/python3", "-IBS", LIB / "kvm_live.py", "--audit", distro, stage, digest),
                             env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"}, cwd=work,
                             stdin=subprocess.DEVNULL, stdout=report, stderr=subprocess.DEVNULL,
                             timeout=300).returncode
         report.seek(0)
         location = report.read(128)
-    if rc and re.fullmatch(rb"(?:build|base|image|packages|other)_[0-9]{1,5}(?:_(?:missing|rule)[0-9]{1,3})?\n", location):
+    if rc and re.fullmatch(rb"(?:build|base|image|packages|noble|other)_[0-9]{1,5}(?:_(?:missing|rule)[0-9]{1,3})?\n", location):
         print("KVM_LIVE rejected=" + location.decode().strip(), flush=True)
     print(f"KVM_LIVE audit_rc={rc} stage={stage}", flush=True)
     require(rc == 0 and not location and file_sha(archive) == digest)
@@ -179,8 +188,8 @@ def capacity(work):
     require(rom.resolve(strict=True).is_relative_to(work / "tools") and rom.is_file())
 
 
-def run_vm(work, source, launch, stage):
-    require(stage in ("baseline", "core"))
+def run_vm(work, source, launch, stage, distro):
+    require(stage in ("baseline", "core") and distro in (DEBIAN, NOBLE))
     capacity(work)
     immutable = (*BOOT, "input.raw")
     hashes = {name: file_sha(work / name) for name in immutable}
@@ -200,7 +209,7 @@ def run_vm(work, source, launch, stage):
     require(code == 0 and re.fullmatch(rf"KVM_LIVE OK {stage} [1-9][0-9]{{0,9}} [0-9a-f]{{64}}", status))
     print(f"KVM_LIVE qemu_rc=0 kvm=enabled shutdown=guest-shutdown stage={stage}", flush=True)
     _, _, _, size, digest = status.split()
-    archive = audit(work, int(size), digest, stage)
+    archive = audit(work, int(size), digest, stage, distro)
     return archive, digest
 
 
@@ -233,7 +242,7 @@ def verify_base_disk(work, digest):
         require(hashlib.file_digest(copy, "sha256").hexdigest() == digest)
 
 
-def handoff(work, archive, digest, sources):
+def handoff(work, archive, digest, sources, distro):
     require(archive == work / "candidate.tar.gz" and file_sha(archive) == digest)
     # 不复用客体可写盘、进程、工作树或内存。仅复制已核验的启动文件和 A 的归档原字节。
     b = work / "second"
@@ -253,7 +262,7 @@ def handoff(work, archive, digest, sources):
         try:
             os.dup2(null.fileno(), 1)
             os.dup2(null.fileno(), 2)
-            job_sha = core["prepare"](job, archive, digest, *sources)
+            job_sha = core["prepare"](job, archive, digest, *sources, distro=distro)
         finally:
             try:
                 sys.stdout.flush()
@@ -269,25 +278,27 @@ def handoff(work, archive, digest, sources):
     return b
 
 
-def baseline(work, fetch, source, launch, job_sha, expected=None):
+def baseline(work, fetch, source, launch, job_sha, expected=None, *, distro=DEBIAN):
     BUILD["pin"](job_sha)
+    require(distro == DEBIAN or (distro == NOBLE and expected is not None))
+    print(f"KVM_LIVE distro={distro} approved=0 publish=0", flush=True)
     capacity(work)
     sources = core_sources(work, fetch, expected) if expected is not None else None
-    media(work, fetch, job_sha)
-    archive, digest = run_vm(work, source, launch, "baseline")
+    media(work, fetch, job_sha, distro)
+    archive, digest = run_vm(work, source, launch, "baseline", distro)
     if sources is not None:
-        b = handoff(work, archive, digest, sources)
-        run_vm(b, source, launch, "core")
+        b = handoff(work, archive, digest, sources, distro)
+        run_vm(b, source, launch, "core", distro)
         require(file_sha(archive) == digest)
         print("KVM_CORE handoff=verified approved=0 publish=0", flush=True)
     return 0
 
 
 if __name__ == "__main__":
-    require(os.geteuid() != 0 and len(sys.argv) == 4 and sys.argv[1] == "--audit"
-            and sys.argv[2] in ("baseline", "core"))
+    require(os.geteuid() != 0 and len(sys.argv) == 5 and sys.argv[1] == "--audit"
+            and sys.argv[2] in (DEBIAN, NOBLE) and sys.argv[3] in ("baseline", "core"))
     try:
-        BUILD["verify_archive"](sys.argv[2], Path.cwd() / "candidate.tar.gz", BUILD["pin"](sys.argv[3]))
+        BUILD["verify_archive"](sys.argv[3], Path.cwd() / "candidate.tar.gz", BUILD["pin"](sys.argv[4]), sys.argv[2])
     except Exception as exc:
         print(audit_location(exc), flush=True)
         sys.exit(1)

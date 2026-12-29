@@ -18,6 +18,13 @@ import tempfile
 
 ROOT = Path(__file__).absolute().parents[1]
 DISTRO = "debian-13"
+NOBLE = "ubuntu-24.04"
+NOBLE_LOCK = "lib/system.ubuntu-24.04.lock"
+NOBLE_TEMPLATES = (
+    "assets/base/debian13-agent-init", "assets/base/debian13-agent-terminal",
+    "assets/base/debian13-agent-bind-windows", "assets/base/debian13-agent-dnsmasq.service",
+    "assets/base/zshrc", "assets/base/zshenv", "assets/apps/provision.py",
+)
 UPSTREAM = "84af20892b61c8e177e391f997ded8b4cb5514f2"
 JOB = "mkosi-job.json"
 RESULT = "mkosi-result.json"
@@ -89,14 +96,18 @@ def new_output(dest):
             stage.rename(dest)
 
 
-def config(stage):
+def config(stage, distro=DISTRO):
+    require(distro in (DISTRO, NOBLE), "未知 mkosi 试验发行版")
+    distribution, release = ("ubuntu", "noble") if distro == NOBLE else ("debian", "trixie")
+    # Canonical 原件含文件能力；仅允许从客体已保真展开并复核的目录导入。
+    tree = "/var/tmp/wsl-mkosi/base" if distro == NOBLE else "base.tar.gz"
     # 工作包是客体中的只读介质，全部可写目录只属于本次客体。
     return f"""[Config]
 MinimumVersion=26
 
 [Distribution]
-Distribution=debian
-Release=trixie
+Distribution={distribution}
+Release={release}
 Architecture=x86-64
 
 [Output]
@@ -107,7 +118,7 @@ OutputDirectory=/var/tmp/wsl-mkosi/out
 Overlay=no
 
 [Content]
-BaseTrees=base.tar.gz
+BaseTrees={tree}
 Bootable=no
 CleanPackageMetadata=no
 SELinuxRelabel=no
@@ -145,9 +156,37 @@ def recipe(stage):
     return identity, COMMON + sources
 
 
-def deb_names():
+def trial_recipe(stage, distro):
+    """正式 recipe 始终只认 Debian；Ubuntu 试验不生成可恢复的正式父记录。"""
+    if distro == DISTRO:
+        return recipe(stage)
+    require(distro == NOBLE and stage in ("baseline", "core"), "未知 mkosi 试验配方")
+    core = stage == "core"
+    # 目录展开和能力校验发生在工作包之外；保真路径变化也必须重新审核输入摘要。
+    fixed = BACKEND + ("lib/kvm-live-guest.sh", "lib/kvm_live.py", "lib/kvm_materials.py")
+    fixed += APP + ("lib/kvm_core.py", "lib/kvm_git.py") if core else ("lib/kvm_noble.py", "lib/noble_cache.py")
+    common = ("lib/base.sh", NOBLE_LOCK, "lib/noble_tools.py", "lib/kvm_noble_audit.py")
+    PLAN["source_hashes"](fixed + common + (PLAN["CORE"] if core else ()))
+    targets = runpy.run_path(str(ROOT / "lib/targets.py"))
+    targets["system_lock"](NOBLE)
+    if core:
+        sources = common + ("lib/targets.py",) + runpy.run_path(str(ROOT / "lib/mkosi_core.py"))["SOURCES"]
+        inventory = runpy.run_path(str(ROOT / "lib/native_inputs.py"))["inventory"]("core")
+    else:
+        sources = common + ("assets/base/ubuntu.sources", "assets/base/policy-rc.d")
+        inventory = runpy.run_path(str(ROOT / "lib/kvm_noble.py"))["inventory"]()
+    hashes = PLAN["source_hashes"](fixed + sources)
+    require(hashes[NOBLE_LOCK] == targets["NOBLE_LOCK_SHA256"], "Ubuntu 系统锁变化")
+    return {
+        "backend": "mkosi-v26", "commit": UPSTREAM, "distro": NOBLE, "release": "noble",
+        "architecture": "amd64", "stage": stage, "sources": hashes, "cache": inventory,
+        "config": sha(config(stage, NOBLE)), "phase": "restore" if core else "baseline",
+    }, sources
+
+
+def deb_names(lock="lib/system.lock"):
     names = {}
-    for line in (ROOT / "lib/system.lock").read_text().splitlines():
+    for line in (ROOT / lock).read_text().splitlines():
         name, _, _, _, digest, _ = line.split(" ")
         if digest != "-":
             names[f"system/{digest}.deb"] = f"system/{name}.deb"
@@ -182,15 +221,19 @@ def baseline_inputs(raw, job, inventory):
         (raw / src).rename(job / "payload/inputs" / dest)
 
 
-def verify_archive(stage, path, expected):
+def verify_archive(stage, path, expected, distro=DISTRO):
+    require(distro in (DISTRO, NOBLE) and stage in ("baseline", "core"), "未知归档产品或阶段")
     if stage == "baseline":
         with path.open("rb") as src:
-            runpy.run_path(str(ROOT / "lib/baseline.py"))["check_archive"](src, expected, DISTRO)
+            runpy.run_path(str(ROOT / "lib/baseline.py"))["check_archive"](src, expected, distro)
     else:
         require(file_sha(path) == expected, "Core 归档摘要不符")
-        image = runpy.run_path(str(ROOT / "image.py"), init_globals={"DISTRO": DISTRO, "PROFILE": "core"})
+        image = runpy.run_path(str(ROOT / "image.py"), init_globals={"DISTRO": distro, "PROFILE": "core"})
         image["verify_image"](path, locked=True)
-    check_metadata(path, stage)
+    if distro == NOBLE:
+        runpy.run_path(str(ROOT / "lib/kvm_noble_audit.py"))["check_metadata"](path, stage)
+    else:
+        check_metadata(path, stage)
 
 
 def check_metadata(path, stage):
@@ -263,16 +306,46 @@ def files(job):
     return entries
 
 
-def build_path(name):
-    leaf = Path(name).name if name in (*COMMON, "lib/provision-apps.sh") else name
+def build_path(name, distro=DISTRO):
+    leaf = Path(name).name if name in (*COMMON, NOBLE_LOCK, "lib/provision-apps.sh") else name
+    if distro == NOBLE and name in NOBLE_TEMPLATES:
+        leaf = leaf.replace("debian13-agent", "ubuntu2404-agent")
     return "payload/build/" + leaf
 
 
-def check_layout(actual, stage, sources):
+def trial_sources(job, identity, sources, *, write=False):
+    # 只展开 targets.stage 中 Core 使用的模板；其余素材由 team.py 在目标中渲染。
+    distro = identity["distro"]
+    render = runpy.run_path(str(ROOT / "lib/targets.py"))["render"] if distro == NOBLE else None
+    for name in sources:
+        data = (ROOT / name).read_bytes()
+        require(sha(data) == identity["sources"][name], "试验源码发生变化")
+        if render and name in NOBLE_TEMPLATES:
+            data = render(data, distro)
+        dest = job / build_path(name, distro)
+        if write:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with dest.open("xb") as out:
+                out.write(data)
+        else:
+            require(file_sha(dest) == sha(data), "投递源码不符")
+
+
+def stage_trial(job, identity, sources, configuration):
+    (job / "mkosi.conf").write_bytes(configuration)
+    (job / "payload/phase").write_bytes((identity["phase"] + "\n").encode())
+    shutil.copyfile(ROOT / "lib/mkosi-finalize.chroot", job / "finalize.chroot")
+    trial_sources(job, identity, sources, write=True)
+    for path in job.rglob("*"):
+        require(not path.is_symlink() and (path.is_dir() or path.is_file()), "工作包路径异常")
+        path.chmod(0o755 if path.is_dir() or path == job / "finalize.chroot" else 0o644)
+
+
+def check_layout(actual, stage, sources, distro=DISTRO):
     names = {"base.tar.gz", "mkosi.conf", "finalize.chroot", "payload/phase"}
-    names.update(build_path(name) for name in sources)
+    names.update(build_path(name, distro) for name in sources)
     if stage == "baseline":
-        inputs = set(deb_names().values())
+        inputs = set(noble_names().values() if distro == NOBLE else deb_names().values())
     else:
         app = runpy.run_path(str(ROOT / "lib/app_inputs.py"))["app"]
         roles = app.selected_roles("core")
@@ -283,6 +356,70 @@ def check_layout(actual, stage, sources):
     require(actual.keys() == names | directories and
             {name for name, value in actual.items() if value == "directory"} == directories,
             "工作包投递范围不符")
+
+
+def noble_names():
+    tools = runpy.run_path(str(ROOT / "lib/noble_tools.py"))["LOCK"]
+    return deb_names(NOBLE_LOCK) | {f"tools/{tool.filename}": f"tools/{tool.filename}" for tool in tools.values()}
+
+
+def noble_record(identity, entries):
+    return {"format": "wsl-agent-kvm-noble-baseline-trial-v1", "approved": False, "publish": False,
+            "recipe": identity, "files": entries}
+
+
+def prepare_noble(job, cache):
+    PLAN["ordinary_user"]()
+    job, cache = job.absolute(), cache.absolute()
+    require(not job.is_relative_to(cache), "工作包不能写入输入目录")
+    identity, sources = trial_recipe("baseline", NOBLE)
+    runpy.run_path(str(ROOT / "lib/kvm_noble.py"))["verify"](cache)
+    targets = runpy.run_path(str(ROOT / "lib/targets.py"))
+    names = noble_names()
+    require(identity["cache"].keys() == names.keys() | {targets["NOBLE_BASE"]}, "Ubuntu 输入与锁不符")
+    with new_output(job) as (work, stage):
+        raw = work / "raw"
+        write_snapshot(cache, raw, identity["cache"], None)
+        base = stage / "base.tar.gz"
+        (raw / targets["NOBLE_BASE"]).rename(base)
+        inputs = stage / "payload/inputs"
+        for name, dest in names.items():
+            (inputs / dest).parent.mkdir(parents=True, exist_ok=True)
+            (raw / name).rename(inputs / dest)
+        runpy.run_path(str(ROOT / "lib/noble_tools.py"))["verified"](inputs / "tools")
+        stage_trial(stage, identity, sources, config("baseline", NOBLE))
+        meta = noble_record(identity, files(stage))
+        (stage / JOB).write_bytes(PLAN["encode"](meta))
+        digest = PLAN["digest"](meta)
+        check_noble(stage, digest)
+        return digest
+
+
+def check_noble(job, sha):
+    PLAN["ordinary_user"]()
+    job = job.absolute()
+    require(job.resolve(strict=True) == job and not job.stat().st_mode & 0o022, "工作包目录不安全")
+    meta = record(job / JOB, sha)
+    identity, sources = trial_recipe("baseline", NOBLE)
+    actual = files(job)
+    check_layout(actual, "baseline", sources, NOBLE)
+    require(PLAN["encode"](meta) == PLAN["encode"](noble_record(identity, actual))
+            and actual["mkosi.conf"] == identity["config"]
+            and actual["finalize.chroot"] == identity["sources"]["lib/mkosi-finalize.chroot"]
+            and (job / "payload/phase").read_bytes() == b"baseline\n", "Ubuntu 试验工作包内容不符")
+    trial_sources(job, identity, sources)
+    targets = runpy.run_path(str(ROOT / "lib/targets.py"))
+    names = noble_names()
+    inventory = identity["cache"]
+    require(inventory.keys() == names.keys() | {targets["NOBLE_BASE"]}
+            and actual["base.tar.gz"] == inventory[targets["NOBLE_BASE"]] == targets["NOBLE_SHA256"],
+            "Ubuntu 基础归档不符")
+    for name, dest in names.items():
+        require(actual["payload/inputs/" + dest] == inventory[name], "Ubuntu 锁定原件不符")
+    base = job / "base.tar.gz"
+    runpy.run_path(str(ROOT / "lib/base_audit.py"))["inspect_base"](base, targets["NOBLE_SHA256"], NOBLE)
+    runpy.run_path(str(ROOT / "lib/kvm_noble_audit.py"))["check_metadata"](base, "wsl")
+    return "baseline"
 
 
 def prepare(stage, output, *, baseline=None, baseline_sha=None, pins=None, bundle_source=None):
@@ -389,7 +526,7 @@ def main(argv):
             sub.add_argument("--archive-sha256", required=True)
             sub.add_argument("--runtime-sha256", required=True)
     args = parser.parse_args(argv)
-    require(args.distro == DISTRO, "Ubuntu 尚未接入 mkosi；不会退回 Debian 或自动启动 Docker")
+    require(args.distro == DISTRO, "Ubuntu 仅限 KVM 临时试构建，不接受正式工作包或结果")
     PLAN["ordinary_user"]()
     if args.action == "check":
         print("已核对工作包：", check(args.job, args.job_sha256))

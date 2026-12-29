@@ -14,6 +14,7 @@ import sys
 
 ROOT = Path(__file__).absolute().parents[1]
 CACHE = ROOT / ".tmp/debian13-agent-reproduce"
+NOBLE_CACHE = ROOT / ".tmp/ubuntu2404-agent-reproduce"
 SYSTEM = (
     "lib/native_inputs.py", "lib/native_plan.py", "lib/native_probe.py", "lib/native_probe_inner.py",
     "lib/system.lock", "lib/targets.py", "lib/base.sh", "lib/base_audit.py", "lib/baseline.py",
@@ -97,7 +98,7 @@ def directory(path):
 def bundle_directory(source, expected, cache):
     """独立来源只含两个固定提交的原件；与缓存分开打开，不接受其子目录。"""
     source = source.absolute()
-    require(source.anchor == "/" and not source.is_relative_to(cache.absolute()) and not source.is_relative_to(CACHE))
+    require(source.anchor == "/" and not any(source.is_relative_to(p) for p in (cache.absolute(), CACHE, NOBLE_CACHE)))
     with directory(source) as fd:
         require(set(os.listdir(fd)) == expected)
         yield fd
@@ -105,7 +106,7 @@ def bundle_directory(source, expected, cache):
 
 def copy_one(root, name, dest, budget, *, external_bundle=False):
     """限定缓存根下一层子目录；先以 O_PATH 排除设备、链接和管道，再打开同一对象。"""
-    require(re.fullmatch(r"(?:(?:system|apps|components)/)?[a-zA-Z0-9][a-zA-Z0-9.+_-]*", name))
+    require(re.fullmatch(r"(?:(?:system|apps|components|tools)/)?[a-zA-Z0-9][a-zA-Z0-9.+_-]*", name))
     if external_bundle:
         require(re.fullmatch(r"[0-9a-f]{40}\.bundle", name))
         budget = min(budget, BUNDLE_LIMIT)

@@ -61,6 +61,9 @@ FAILURES = {
 }
 
 
+TRIALS = {"core-trial": "debian-13", "noble-core-trial": "ubuntu-24.04"}
+
+
 def approved_source(*, kvm=False, process=False):
     e = os.environ
     revision = CI["checked"](e["GITHUB_SHA"], CI["REV"])
@@ -75,10 +78,10 @@ def approved_source(*, kvm=False, process=False):
         "KVM_PROCESS": "true" if process else "false", "PROBE_REVIEWED": "true",
     }
     stage = e.get("KVM_STAGE")
-    live = stage in ("baseline", "core-trial")
-    if ((process and not kvm) or stage not in (("api", "qemu", "baseline", "core-trial") if process else ("api",))
+    live = stage == "baseline" or stage in TRIALS
+    if ((process and not kvm) or stage not in (("api", "qemu", "baseline", *TRIALS) if process else ("api",))
             or not re.fullmatch("[0-9a-f]{64}" if live else "", e.get("KVM_JOB_SHA", ""))
-            or not all(re.fullmatch("[0-9a-f]{64}" if stage == "core-trial" else "", e.get(k, ""))
+            or not all(re.fullmatch("[0-9a-f]{64}" if stage in TRIALS else "", e.get(k, ""))
                        for k in ("KVM_ZINIT_SHA", "KVM_P10K_SHA"))
             or not all(e.get(k) == v for k, v in expected.items()) or os.geteuid() == 0
             or any(k.startswith("SEED_") for k in e) or os.path.lexists(ROOT / ".tmp")):
@@ -189,7 +192,7 @@ def kvm_process(source, *, qemu_dir=None, output=None, stage="baseline"):
                 rb"KVM_LIVE OK " + stage.encode() + rb" [1-9][0-9]{0,9} [0-9a-f]{64}\n", result.stderr):
             return result.stderr.decode("ascii").strip(), 0
         if result.returncode == 1 and re.fullmatch(
-                rb"KVM_LIVE ERROR (?:platform|media|recipe|version|workspace|summary|build|archive|write|internal|"
+                rb"KVM_LIVE ERROR (?:platform|media|recipe|version|workspace|base|summary|build|archive|write|internal|"
                 rb"shutdown|serial|timeout|identity|qemu_-?[0-9]{1,3}_"
                 rb"(?:return|fd|input|iso|cd|vga|serial|char|rom|kernel|initrd|bios|virtio|ram|kvm|other)_"
                 rb"(?:denied|eperm|missing|load|invalid|unsupported|lock|readonly|open|failed|other))\n", result.stderr):
@@ -279,22 +282,23 @@ def main():
             if process:
                 status, code = kvm_process(source)
                 print("KVM_PROCESS " + status, flush=True)
-                if code == 0 and os.environ["KVM_STAGE"] in ("qemu", "baseline", "core-trial"):
+                stage = os.environ["KVM_STAGE"]
+                if code == 0 and stage in ("qemu", "baseline", *TRIALS):
                     job_sha = os.environ.get("KVM_JOB_SHA", "")
                     expected = None
-                    if os.environ["KVM_STAGE"] == "core-trial":
+                    if stage in TRIALS:
                         expected = {role: os.environ[f"KVM_{role.upper()}_SHA"] for role in ("zinit", "p10k")}
                     os.environ.clear()
                     os.environ.update(PATH=PATH, LC_ALL="C.UTF-8")
                     module = runpy.run_path(str(ROOT / "lib/kvm_qemu.py"))
-                    return module["trial"](source, kvm_process, job_sha, expected)
+                    return module["trial"](source, kvm_process, job_sha, expected, distro=TRIALS.get(stage, "debian-13"))
                 return code
             return 0
         failure = probe()
     except (Exception, SystemExit):
         failure = "来源、输入或执行条件无法确认"
     if failure:
-        print("Debian 13 原生预检失败：" + failure, file=sys.stderr)
+        print("原生预检失败：" + failure, file=sys.stderr)
         return 1
     print("Debian 13 原生合成预检通过：私有传播、断网、受限能力、旧根分离、路径套接字隔离、"
           "关闭继承描述符、独立写区、子进程回收与挂载清理；未构建")

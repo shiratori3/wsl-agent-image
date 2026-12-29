@@ -127,6 +127,17 @@ class SnapshotTests(unittest.TestCase):
         self.leaf.parent.symlink_to("replaced")
         self.reject(self.inventory)
 
+    def test_noble_tools(self):
+        (self.root / "tools").mkdir(mode=0o700)
+        path = self.root / "tools/tool.tar.gz"
+        path.write_bytes(b"locked")
+        path.chmod(0o600)
+        with P.snapshot(self.root, {"tools/tool.tar.gz": hashlib.sha256(b"locked").hexdigest()}) as (fd, index):
+            self.assertEqual(index, {"tools/tool.tar.gz": (0, 6)})
+            self.assertEqual(os.pread(fd, 6, 0), b"locked")
+        self.reject({"tools/a.bundle": "0" * 64})
+        self.reject({"tools/sub/x": "0" * 64})
+
     def test_independent_bundles_share_seal(self):
         source = Path(self.enterContext(tempfile.TemporaryDirectory()))
         pins = {}
@@ -148,6 +159,8 @@ class SnapshotTests(unittest.TestCase):
         with patch.object(P, "MAX_BYTES", 86), self.assertRaises(ValueError), snapshot():
             self.fail()
         with patch.object(P, "CACHE", source), self.assertRaises(ValueError), snapshot():
+            self.fail()
+        with patch.object(P, "NOBLE_CACHE", source), self.assertRaises(ValueError), snapshot():
             self.fail()
         with patch.object(P, "CACHE", source), self.assertRaises(ValueError), snapshot(Path("/" + str(source))):
             self.fail()
