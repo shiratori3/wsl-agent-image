@@ -31,10 +31,15 @@ env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 TERM=dumb \
 # 显式复核两类标记；恢复阶段不修复或重新安装基线中的包。
 if [[ $phase == baseline ]]; then
   awk '$4=="manual" {print $1}' "$work/system.lock" | xargs -r apt-mark manual >/dev/null
-  if [[ -e /root/.ssh || -L /root/.ssh ]]; then rmdir -- /root/.ssh; fi
 else
   # mkosi 在 FinalizeScripts 前可能重新应用 systemd preset。
   systemctl --root=/ disable docker.service docker.socket containerd.service
+fi
+# 恢复阶段也可能再次生成骨架；只移除 root 自有的空目录，不跟随链接或删除任何内容。
+if [[ -e /root/.ssh || -L /root/.ssh ]]; then
+  [[ -d /root && ! -L /root && -d /root/.ssh && ! -L /root/.ssh &&
+     $(stat -c '%u:%g:%a' -- /root/.ssh) == 0:0:700 ]]
+  rmdir -- /root/.ssh
 fi
 export LC_ALL=C
 for mark in auto manual; do

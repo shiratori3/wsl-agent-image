@@ -6,6 +6,7 @@ import io
 import os
 from pathlib import Path
 import runpy
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -20,6 +21,36 @@ N = runpy.run_path(str(ROOT / "lib/native_inputs.py"))
 
 
 class RecipeTests(unittest.TestCase):
+    def test_empty_ssh_skeleton_both_phases(self):
+        script = (ROOT / "lib/mkosi-finalize.chroot").read_text()
+        guard = script.split("if [[ -e /root/.ssh", 1)
+        self.assertGreater(guard[0].rfind("\nfi\n"), guard[0].index("disable docker.service"))
+        # 仅执行针对临时目录的同一段守卫，不运行 chroot、mkosi 或系统安装。
+        code = "if [[ -e /root/.ssh" + guard[1].split("\nfi\n", 1)[0] + "\nfi\n"
+        code = code.replace("/root", '"$1"').replace("0:0:700", f"{os.getuid()}:{os.getgid()}:700")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ssh = root / ".ssh"
+
+            def run():
+                return subprocess.run(["/bin/bash", "-ec", code, "guard", tmp], env={"PATH": "/usr/bin:/bin"},
+                                      capture_output=True, timeout=5).returncode
+
+            self.assertEqual(run(), 0)
+            ssh.mkdir(mode=0o700)
+            (ssh / "fixture").write_bytes(b"keep")
+            self.assertNotEqual(run(), 0)
+            self.assertEqual((ssh / "fixture").read_bytes(), b"keep")
+            (ssh / "fixture").unlink()
+            ssh.chmod(0o755)
+            self.assertNotEqual(run(), 0)
+            ssh.chmod(0o700)
+            self.assertEqual(run(), 0)
+            self.assertFalse(ssh.exists())
+            ssh.symlink_to(root)
+            self.assertNotEqual(run(), 0)
+            self.assertTrue(ssh.is_symlink())
+
     def test_v26(self):
         config = configparser.ConfigParser()
         config.read_string(M.config("baseline").decode())
