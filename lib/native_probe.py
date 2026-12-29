@@ -12,7 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 CI = runpy.run_path(str(ROOT / "lib/seed_ci.py"))
 INNER = "lib/native_probe_inner.py"
-INNER_SHA256 = "916ee594cb62264e40e2650eaf5e4053464ae4a06dd8313c71f27810efe6a3af"
+INNER_SHA256 = "bf307fbfcebbf4b0b2b72de4d8c96cfb36f216dc7808cb63b0ca439df34e7630"
 PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
 # sudo 前后分别清空环境。受限的 timeout 监督整个 unshare 进程组，隔离内不启动构建程序。
 COMMAND = (
@@ -38,7 +38,10 @@ NETWORK_FAILURES = {
 FAILURES = {
     40: "身份、PID 或能力集合", 42: "挂载传播", 43: "私有暂存",
     44: "proc", 45: "tmpfs", 46: "devpts", 47: "设备节点", 48: "合成绑定",
-    49: "只读重挂", 50: "卸载或清理", 51: "探针异常", 124: "执行超时",
+    49: "只读重挂", 50: "卸载或清理", 51: "探针异常",
+    52: "合成子进程或回收", 53: "子命名空间", 54: "合成根挂载", 55: "旧根分离",
+    56: "文件描述符或降权", 57: "根视图或路径套接字", 58: "读写隔离", 59: "父视图或哨兵",
+    124: "执行超时",
 }
 
 
@@ -127,7 +130,8 @@ def main():
     if failure:
         print("Debian 13 原生预检失败：" + failure, file=sys.stderr)
         return 1
-    print("Debian 13 原生合成预检通过：私有传播、断网、受限能力、挂载与清理；未构建")
+    print("Debian 13 原生合成预检通过：私有传播、断网、受限能力、旧根分离、路径套接字隔离、"
+          "关闭继承描述符、独立写区、子进程回收与挂载清理；未构建")
     return 0
 
 

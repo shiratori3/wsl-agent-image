@@ -77,6 +77,20 @@ class NativeProbeTests(unittest.TestCase):
                                          env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"},
                                          close_fds=True, capture_output=True, timeout=45)
         self.assertIn("未构建", self.output.getvalue())
+        self.assertIn("旧根分离、路径套接字隔离、关闭继承描述符、独立写区、子进程回收与挂载清理",
+                      self.output.getvalue())
+        self.assertFalse(self.errors.getvalue())
+
+    def test_isolation_failures_never_report_success(self):
+        self.enterContext(patch.object(P, "approved_source", return_value=SOURCE))
+        for code in range(52, 60):
+            with self.subTest(code=code):
+                self.run.return_value = subprocess.CompletedProcess([], code, b"", b"")
+                self.assertEqual(P.probe(), P.FAILURES[code])
+                for out, err in ((OK, b""), (EMPTY_DUMP_OK, b""), (b"", b"secret")):
+                    self.run.return_value = subprocess.CompletedProcess([], code, out, err)
+                    self.assertEqual(P.probe(), "启动、信号或结果协议异常")
+        self.assertFalse(self.output.getvalue())
         self.assertFalse(self.errors.getvalue())
 
     def test_refuse_before_launch(self):

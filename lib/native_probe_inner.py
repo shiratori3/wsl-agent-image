@@ -191,6 +191,166 @@ class Linux:
         with open("source/sample", "r+b") as stream:
             stream.write(b"probe")
 
+    def isolate(self):
+        # 只在已经核验的私有 /tmp 中创建路径，不监听、不连接。
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
+            sock.bind("parent.sock")
+        sentinel = os.lstat("parent.sock")
+        check(stat.S_ISSOCK(sentinel.st_mode))
+        before = self.mounts()
+        namespaces = namespace_ids()
+        parent = os.stat("/")
+        result = child(lambda: self.supervise(namespaces, parent))
+        current = os.lstat("parent.sock")
+        check(stat.S_ISSOCK(current.st_mode) and os.path.samestat(current, sentinel))
+        check(self.mounts() == before and namespace_ids() == namespaces and os.path.samestat(os.stat("/"), parent))
+        os.unlink("parent.sock")
+        return result
+
+    def supervise(self, namespaces, parent):
+        try:
+            # NEWNS | NEWUTS | NEWPID；只有下一次 fork 的子进程进入新 PID 空间。
+            check(self.libc.unshare(0x00020000 | 0x04000000 | 0x20000000) == 0)
+            mnt, uts, pid = namespace_ids()
+            check(mnt != namespaces[0] and uts != namespaces[1] and pid == namespaces[2])
+            private_mounts(self.mounts())
+        except BaseException:
+            return 53
+        return child(lambda: self.inner(namespaces, parent))
+
+    def inner(self, namespaces, parent):
+        result = 53
+        try:
+            check(os.getpid() == 1 and os.uname().machine == "x86_64" and ctypes.sizeof(ctypes.c_void_p) == 8)
+            result = 54
+            self.mkdir("root")
+            self.mount("tmpfs", "root", "tmpfs", SAFE, "size=1m,nr_inodes=32,mode=0700")
+            os.chdir("root")
+            for path in ("old", "tmp", "proc", "input", "work"):
+                self.mkdir(path)
+            for path in ("input", "work"):
+                self.mount("tmpfs", path, "tmpfs", SAFE, "size=1m,nr_inodes=32,mode=0700")
+            with open("input/sample", "xb") as stream:
+                stream.write(b"probe")
+            self.mount("", "input", "", REMOUNT | BIND | RDONLY | SAFE, "")
+            self.mount("proc", "proc", "proc", RDONLY | SAFE, "")
+            result = 55
+            # Linux x86-64 的 pivot_root；分离后不保留旧根目录。
+            check(self.libc.syscall(155, b".", b"old") == 0)
+            os.chdir("/")
+            check(self.libc.umount2(b"/old", 2) == 0)  # MNT_DETACH
+            os.rmdir("/old")
+            self.mount("", "/", "", REMOUNT | BIND | RDONLY | SAFE, "")
+            result = 56
+            check(self.libc.close_range(0, ctypes.c_uint(-1), 0) == 0)
+            os.environ.clear()
+            check(self.libc.clearenv() == 0 and not os.environ)
+            header = (ctypes.c_uint32 * 2)(0x20080522, 0)  # Linux capability ABI v3，当前进程
+            check(self.libc.capset(header, (ctypes.c_uint32 * 6)()) == 0)
+            status = self.identity()
+            check(status["NoNewPrivs"].strip() == "1" and status["NSpid"].split() == ["1"])
+            check(all(int(status[k], 16) == 0 for k in ("CapEff", "CapPrm", "CapInh", "CapAmb")))
+            no_fds()
+            result = 57
+            check(all(a != b for a, b in zip(namespace_ids(), namespaces, strict=True)))
+            check(not os.path.samestat(os.stat("/"), parent))
+            check(os.path.samefile("/", ".") and os.path.samefile("/", "/proc/1/root"))
+            check([name for name in os.listdir("/proc") if name.isdecimal()] == ["1"])
+            check(os.listdir("/tmp") == [])
+            for name in ("/old", "/tmp/parent.sock", "/proc/1/root/tmp/parent.sock"):
+                try:
+                    os.lstat(name)
+                except FileNotFoundError as exc:
+                    check(exc.errno == errno.ENOENT)
+                else:
+                    raise ValueError
+            isolated_mounts(self.mounts())
+            result = 58
+            with open("/input/sample", "rb") as stream:
+                check(stream.read() == b"probe")
+            try:
+                with open("/input/sample", "r+b"):
+                    raise ValueError
+            except OSError as exc:
+                check(exc.errno == errno.EROFS)
+            space = os.statvfs("/work")
+            check(0 < space.f_blocks * space.f_frsize <= 1024**2 and 0 < space.f_files <= 32)
+            with open("/work/sample", "x+b") as stream:
+                stream.write(b"work")
+                stream.seek(0)
+                check(stream.read() == b"work")
+            result = 56
+            no_fds()
+            return 0
+        except BaseException:
+            return result
+
+
+def namespace_ids():
+    return tuple(os.readlink("/proc/self/ns/" + name) for name in ("mnt", "uts", "pid"))
+
+
+def no_fds():
+    # listdir 自身临时打开目录占用 0；返回后连这个描述符也必须关闭。
+    check(os.listdir("/proc/self/fd") == ["0"])
+    try:
+        fcntl.fcntl(0, fcntl.F_GETFD)
+    except OSError as exc:
+        check(exc.errno == errno.EBADF)
+    else:
+        raise ValueError
+
+
+def child(task):
+    # 子分支任何异常均直接终止，绝不回到外层挂载清理或握手路径。
+    try:
+        pid = os.fork()
+    except BaseException:
+        return 52
+    if pid == 0:
+        code = 52
+        try:
+            value = task()
+            if type(value) is int and (value == 0 or 52 <= value <= 58):
+                code = value
+        finally:
+            os._exit(code)
+    result = 52
+    try:
+        actual, status = os.waitpid(pid, 0)
+        if actual == pid and os.WIFEXITED(status):
+            value = os.WEXITSTATUS(status)
+            if value == 0 or 52 <= value <= 58:
+                result = value
+    except BaseException:
+        result = 52
+    # 监督进程异常死亡时外层 PID 1 还可能接管孙进程，必须回收后才可清理。
+    while True:
+        try:
+            os.waitpid(-1, 0)
+            result = 52
+        except ChildProcessError as exc:
+            if exc.errno == errno.ECHILD:
+                return result
+            os._exit(52)
+        except BaseException:
+            os._exit(52)
+
+
+def isolated_mounts(lines):
+    private_mounts(lines)
+    expected = {"/": ("tmpfs", "ro"), "/input": ("tmpfs", "ro"),
+                "/work": ("tmpfs", "rw"), "/proc": ("proc", "ro")}
+    devices = set()
+    for line in lines:
+        fields = line.split()
+        kind, mode = expected.pop(fields[4])
+        check(fields[3] == "/" and fields[fields.index("-") + 1] == kind)
+        options = set(fields[5].split(","))
+        check(options & {"ro", "rw"} == {mode} and {"nosuid", "nodev", "noexec"} <= options)
+        devices.add(fields[2])
+    check(not expected and len(devices) == 4)
+
 
 def private_mounts(lines):
     roots = 0
@@ -273,7 +433,10 @@ def probe(system):
         system.mount("", "media", "", REMOUNT | BIND | RDONLY | SAFE, "")
         system.readonly()
         system.verify()
-        result = 0
+        result = 59
+        code = system.isolate()
+        check(type(code) is int and (code == 0 or 52 <= code <= 59))
+        result = code
     except BaseException:
         pass
     finally:

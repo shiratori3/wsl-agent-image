@@ -24,6 +24,16 @@ V6 = "/proc/self/net/ipv6_route"
 HEADER = b"Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT     \n"
 REJECT = b"0" * 32 + b" 00 " + b"0" * 32 + b" 00 " + b"0" * 32 + b" ffffffff 00000001 00000000 00200200       lo\n"
 DONE = struct.pack("=IHHIIi", 20, 3, 2, 1, 1234, 0)
+PRIVATE = [
+    "20 10 0:21 / / ro,nosuid,nodev,noexec - tmpfs tmpfs rw",
+    "21 20 0:22 / /input ro,nosuid,nodev,noexec - tmpfs tmpfs rw",
+    "22 20 0:23 / /work rw,nosuid,nodev,noexec - tmpfs tmpfs rw",
+    "23 20 0:24 / /proc ro,nosuid,nodev,noexec - proc proc ro",
+]
+
+
+class ChildExit(BaseException):
+    """替代终止进程的系统调用。"""
 
 
 class Fake:
@@ -94,6 +104,10 @@ class Fake:
     def readonly(self):
         self.event("readonly")
 
+    def isolate(self):
+        self.event("isolate")
+        return 0
+
     def umount(self, target):
         self.detached.append(target)
         self.event("umount " + target)
@@ -110,6 +124,9 @@ class ProbeTests(unittest.TestCase):
         for name in ("ctypes", "os", "fcntl", "socket", "sys"):
             self.enterContext(patch.object(INNER, name, MagicMock()))
         INNER.ctypes.CDLL.side_effect = AssertionError
+        INNER.os.fork.side_effect = AssertionError
+        INNER.os.waitpid.side_effect = AssertionError
+        INNER.os._exit.side_effect = ChildExit
         self.enterContext(patch.object(INNER, "open", Mock(side_effect=AssertionError), create=True))
 
     def test_success(self):
@@ -126,6 +143,147 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(fake.remount, ("", "media", "", 4096 | 32 | 15, ""))
         self.assertEqual([e for e in fake.events if isinstance(e, tuple)], list(INNER.NODES))
         self.assertEqual(fake.events.count("verify"), 2)
+        self.assertEqual(fake.events[fake.events.index("isolate") - 2:fake.events.index("isolate") + 2],
+                         ["readonly", "verify", "isolate", "umount media"])
+
+    def test_child_failure_and_reaping(self):
+        os = INNER.os
+        os.fork.side_effect = None
+        os.fork.return_value = 0
+        for task, expected in ((Mock(side_effect=BaseException("secret")), 52), (Mock(return_value=57), 57),
+                               (Mock(return_value=True), 52), (Mock(return_value=0), 0)):
+            with self.assertRaises(ChildExit):
+                INNER.child(task)
+            os._exit.assert_called_with(expected)
+        os.waitpid.assert_not_called()
+        os.fork.return_value = 10
+        task = Mock(side_effect=AssertionError)
+        end = ChildProcessError(errno.ECHILD, "secret")
+        for first, exited, code, expected in (((10, 0), True, 0, 0), ((10, 0), True, 58, 58),
+                                               ((20, 0), True, 0, 52), ((10, 9), False, 0, 52),
+                                               ((10, 0), True, 44, 52), (OSError(), True, 0, 52)):
+            os.waitpid.side_effect = [first, end]
+            os.WIFEXITED.return_value = exited
+            os.WEXITSTATUS.return_value = code
+            self.assertEqual(INNER.child(task), expected)
+            self.assertEqual(os.waitpid.call_args_list[-2:], [call(10, 0), call(-1, 0)])
+        os.waitpid.side_effect = [(10, 0), (20, 0), end]
+        self.assertEqual(INNER.child(task), 52)
+        os.waitpid.side_effect = [(10, 0), OSError()]
+        with self.assertRaises(ChildExit):
+            INNER.child(task)
+        os._exit.assert_called_with(52)
+        task.assert_not_called()
+
+    def test_parent_sentinel_and_supervisor(self):
+        system = Mock()
+        system.mounts.return_value = [ROOT, PROC]
+        os = INNER.os
+        os.lstat.return_value.st_mode = stat.S_IFSOCK
+        os.path.samestat.return_value = True
+        with patch.object(INNER, "child", return_value=57) as child:
+            self.assertEqual(INNER.Linux.isolate(system), 57)
+            child.assert_called_once()
+            INNER.socket.socket.assert_called_once_with(INNER.socket.AF_UNIX, INNER.socket.SOCK_DGRAM)
+            local = INNER.socket.socket.return_value.__enter__.return_value
+            self.assertEqual(local.method_calls, [call.bind("parent.sock")])
+            os.unlink.assert_called_once_with("parent.sock")
+            system.mounts.side_effect = [[ROOT, PROC], [ROOT, PROC, TMP]]
+            with self.assertRaises(ValueError):
+                INNER.Linux.isolate(system)
+            system.mounts.side_effect = None
+            os.path.samestat.return_value = False
+            with self.assertRaises(ValueError):
+                INNER.Linux.isolate(system)
+        with patch.object(INNER, "child", return_value=0) as child:
+            outer = ("mnt", "uts", "pid")
+            system.libc.unshare.return_value = -1
+            self.assertEqual(INNER.Linux.supervise(system, outer, None), 53)
+            child.assert_not_called()
+            system.libc.unshare.return_value = 0
+            os.readlink.side_effect = [*outer, "new-mnt", "new-uts", "pid"]
+            self.assertEqual(INNER.Linux.supervise(system, outer, None), 53)
+            child.assert_not_called()
+            self.assertEqual(INNER.Linux.supervise(system, outer, None), 0)
+            system.libc.unshare.assert_called_with(0x24020000)
+            child.assert_called_once()
+
+    def test_mount_allowlist(self):
+        INNER.isolated_mounts(PRIVATE)
+        for lines in (PRIVATE[1:], PRIVATE + [TMP], PRIVATE + [PRIVATE[1]],
+                      [PRIVATE[0].replace(" ro,", " rw,"), *PRIVATE[1:]],
+                      [PRIVATE[0].replace("0:21", "0:22"), *PRIVATE[1:]],
+                      [PRIVATE[0].replace(" - ", " master:1 - "), *PRIVATE[1:]],
+                      [PRIVATE[0].replace("tmpfs", "ext4"), *PRIVATE[1:]],
+                      [PRIVATE[0].replace("nodev", "dev"), *PRIVATE[1:]]):
+            with self.assertRaises((KeyError, ValueError)):
+                INNER.isolated_mounts(lines)
+
+    def test_isolation_failure_no_handshake(self):
+        for code in (*range(52, 60), True, None, 1):
+            fake = Fake()
+            fake.isolate = Mock(return_value=code)
+            self.rejected(fake, code if type(code) is int and code >= 52 else 59)
+        fake = Fake()
+        fake.fail.update(("isolate", "umount proc"))
+        self.rejected(fake, 50)
+
+    def test_inner(self):
+        system = Mock()
+        system.mounts.return_value = PRIVATE
+        for name in ("syscall", "umount2", "close_range", "clearenv", "capset"):
+            getattr(system.libc, name).return_value = 0
+        system.identity.return_value = dict(NSpid="1", NoNewPrivs="1", CapEff="0", CapPrm="0", CapInh="0", CapAmb="0")
+        os = INNER.os
+        os.getpid.return_value = 1
+        os.uname.return_value.machine = "x86_64"
+        INNER.ctypes.sizeof.return_value = 8
+        os.environ = {"TEMP": "secret"}
+        os.readlink.side_effect = lambda path: "new:" + path
+        os.listdir.side_effect = lambda path: {"/proc/self/fd": ["0"], "/proc": ["1", "self"], "/tmp": []}[path]
+        os.path.samestat.return_value = False
+        os.path.samefile.return_value = True
+        os.lstat.side_effect = FileNotFoundError(errno.ENOENT, "secret")
+        os.statvfs.return_value = Mock(f_blocks=256, f_frsize=4096, f_files=32)
+        INNER.fcntl.fcntl.side_effect = OSError(errno.EBADF, "secret")
+
+        def run(reason=errno.EROFS):
+            INNER.open.side_effect = [io.BytesIO(), io.BytesIO(b"probe"), OSError(reason, "secret"), io.BytesIO()]
+            return INNER.Linux.inner(system, ("mnt", "uts", "pid"), None)
+
+        self.assertEqual(run(), 0)
+        self.assertEqual(os.environ, {})
+        self.assertEqual([c[0] for c in system.libc.method_calls], ["syscall", "umount2", "close_range", "clearenv", "capset"])
+        system.libc.syscall.assert_called_once_with(155, b".", b"old")
+        system.libc.umount2.assert_called_once_with(b"/old", 2)
+        system.libc.close_range.assert_called_once_with(0, INNER.ctypes.c_uint.return_value, 0)
+        INNER.ctypes.c_uint.assert_called_once_with(-1)
+        self.assertEqual(system.mount.call_args_list[-2:], [call("proc", "proc", "proc", 15, ""),
+                                                             call("", "/", "", 32 | 4096 | 15, "")])
+        self.assertEqual(INNER.fcntl.fcntl.call_count, 2)
+        for method, code in (("syscall", 55), ("umount2", 55), ("close_range", 56), ("capset", 56)):
+            with patch.object(system.libc, method, return_value=-1):
+                self.assertEqual(run(), code)
+        with patch.object(system, "mount", side_effect=OSError()):
+            self.assertEqual(run(), 54)
+        with patch.object(os, "listdir", return_value=["0", "1"]):
+            self.assertEqual(run(), 56)
+        with patch.object(INNER.fcntl, "fcntl", return_value=0):
+            self.assertEqual(run(), 56)
+        for key, value in (("CapEff", "1"), ("CapPrm", "1"), ("CapInh", "1"), ("NoNewPrivs", "0")):
+            with patch.dict(system.identity.return_value, {key: value}):
+                self.assertEqual(run(), 56)
+        with patch.object(os, "lstat", return_value=Mock()):
+            self.assertEqual(run(), 57)
+        with patch.object(os.path, "samefile", return_value=False):
+            self.assertEqual(run(), 57)
+        with patch.object(os, "readlink", side_effect=["mnt", "uts", "pid"]):
+            self.assertEqual(run(), 57)
+        with patch.object(system, "mounts", return_value=PRIVATE + [TMP]):
+            self.assertEqual(run(), 57)
+        with patch.object(os, "statvfs", return_value=Mock(f_blocks=257, f_frsize=4096, f_files=32)):
+            self.assertEqual(run(), 58)
+        self.assertEqual(run(errno.EACCES), 58)
 
     def rejected(self, fake, expected):
         logs = io.StringIO()
