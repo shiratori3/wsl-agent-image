@@ -1,7 +1,6 @@
 """普通用户从两个固定原仓生成 Core bundle；验签、对象审计和外部字节摘要缺一不可。"""
 
 import hashlib
-import json
 import os
 from pathlib import Path
 import re
@@ -17,6 +16,11 @@ MATERIALS = runpy.run_path(str(LIB / "kvm_materials.py"))
 SIGNERS = {
     "zinit": ("web-flow", "968479A1AFF927E37D1A566BB5690EEEBB952194"),
     "p10k": ("romkatv", "8B060F8B9EB395614A669F2A90ACE942EB90C3DD"),
+}
+# 独立核对的单钥二进制原件；账号公钥集合可能增删，不作为验签密钥环。
+KEY_PINS = {
+    "web-flow": (1150, "878730e9ece9143bb14d634d55aa56f0570876b00aa28cc310090fe7262f1122"),
+    "romkatv": (2267, "3e006c7a085977a1dc16d16827a1af0f40ac807c68ab63720b36eaf726ce0d57"),
 }
 TAG = "ff0311157d6b24fea21aa70699783f362b0f554f"
 # 避免 pack-objects 优先编排本地 refs/tags/* 指向的对象，远端仍只取已审标签。
@@ -58,22 +62,23 @@ def _git(repo, *args, data=b"", out=None):
 
 def _key(work, fetch, account, fingerprint):
     get = MATERIALS["_getter"](work, fetch)
-    path = get(f"https://api.github.com/users/{account}/gpg_keys", "keys.json", 2 << 20)
-    keys = json.loads(path.read_bytes(), object_pairs_hook=MATERIALS["_unique"])
-    matches = [key for key in keys if key["key_id"] == fingerprint[-16:]]
-    _require(len(matches) == 1 and matches[0]["can_sign"] is True)
-    asc = work / "signer.asc"
-    raw = matches[0]["raw_key"].encode("ascii")
-    _require(raw.startswith(b"-----BEGIN PGP PUBLIC KEY BLOCK-----") and len(raw) <= 256 << 10)
-    with asc.open("xb") as out:
-        out.write(raw)
+    size, digest = KEY_PINS[account]
+    asc = get(f"https://github.com/{account}.gpg", "all.asc", 2 << 20)
+    keys, ring = work / "all.gpg", work / "signer.gpg"
     gpg = ("/usr/bin/gpg", "--no-options", "--batch", "--no-autostart", "--no-auto-key-retrieve", "--no-tty")
-    rows = MATERIALS["_run"](work, *gpg, "--with-colons", "--show-keys", asc).splitlines()
-    _require(sum(line.startswith(b"pub:") for line in rows) == 1)
-    _require(next(line for line in rows if line.startswith(b"fpr:")).split(b":")[9] == fingerprint.encode())
-    ring = work / "signer.gpg"
-    MATERIALS["_run"](work, *gpg, "--output", ring, "--dearmor", asc)
-    return MATERIALS["_file"](ring, 256 << 10)
+    MATERIALS["_run"](work, *gpg, "--output", keys, "--dearmor", asc)
+    MATERIALS["_file"](keys, 2 << 20)
+    MATERIALS["_run"](work, *gpg, "--no-default-keyring", "--keyring", keys,
+                      "--output", ring, "--export", fingerprint)
+    MATERIALS["_check"](MATERIALS["_file"](ring, size), digest, size)
+    rows = MATERIALS["_run"](work, *gpg, "--with-colons", "--show-keys", ring).splitlines()
+    primary, = [i for i, row in enumerate(rows) if row.startswith(b"pub:")]
+    fields = rows[primary].split(b":")
+    # 小写 s 表示主钥本身能签名；只有子钥能签名时的大写 S 不够。
+    _require(fields[1] not in (b"i", b"r", b"e", b"d") and b"s" in fields[11] and b"D" not in fields[11])
+    fpr = rows[primary + 1].split(b":")
+    _require(fpr[0] == b"fpr" and fpr[9] == fingerprint.encode())
+    return ring
 
 
 def _object(repo, kind, oid):

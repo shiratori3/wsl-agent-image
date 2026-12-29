@@ -33,11 +33,18 @@ def require(condition):
 def fetch(url, path, limit):
     require(url.startswith("https://") and limit > 0)
     with path.open("xb") as stream:
-        subprocess.run(("/usr/bin/curl", "--disable", "--silent", "--fail", "--location", "--proto", "=https",
-                        "--proto-redir", "=https", "--max-redirs", "4", "--connect-timeout", "12",
-                        "--max-time", "240", "--max-filesize", str(limit), "--", url),
-                       stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.DEVNULL,
-                       cwd=path.parent, env=ENV, check=True, timeout=250)
+        try:
+            subprocess.run(("/usr/bin/curl", "--disable", "--silent", "--fail", "--location", "--proto", "=https",
+                            "--proto-redir", "=https", "--max-redirs", "4", "--connect-timeout", "12",
+                            "--max-time", "240", "--max-filesize", str(limit),
+                            "--write-out", "%{stderr}%{response_code}", "--", url),
+                           stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.PIPE,
+                           cwd=path.parent, env=ENV, check=True, timeout=250)
+        except subprocess.CalledProcessError as exc:
+            # 只记录退出码与三位 HTTP 状态；不回显远端正文、重定向地址或响应头。
+            status = exc.stderr.decode("ascii") if re.fullmatch(rb"[0-9]{3}", exc.stderr or b"") else "unknown"
+            print(f"KVM_QEMU fetch_rc={exc.returncode} http={status}", flush=True)
+            raise
     require(0 < path.stat().st_size <= limit)
 
 

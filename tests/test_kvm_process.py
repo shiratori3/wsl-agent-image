@@ -164,6 +164,16 @@ class ProcessTests(unittest.TestCase):
 
 
 class PackageTests(unittest.TestCase):
+    def test_download_diagnostics(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("subprocess.run") as run, patch("builtins.print") as log:
+            for index, (report, status) in enumerate(((b"403", "403"), (b"403\nsecret", "unknown"), (None, "unknown"))):
+                run.side_effect = subprocess.CalledProcessError(22, ["secret"], stderr=report)
+                with self.assertRaises(subprocess.CalledProcessError):
+                    Q.fetch("https://fixture", Path(tmp) / str(index), 256)
+                log.assert_called_with(f"KVM_QEMU fetch_rc=22 http={status}", flush=True)
+                self.assertIn("%{stderr}%{response_code}", run.call_args.args[0])
+                self.assertEqual(run.call_args.kwargs["env"], {"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
+
     def test_refuse_before_extract(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(subprocess, "run") as run, \
                 patch.object(Q, "packages", return_value={"qemu-system-x86": ("https://fixture", "0" * 64, "1")}), \

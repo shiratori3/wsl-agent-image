@@ -3,7 +3,6 @@
 import hashlib
 import importlib.util
 import io
-import json
 import os
 from pathlib import Path
 import runpy
@@ -35,6 +34,13 @@ class GitTests(unittest.TestCase):
         self.work, self.dest = self.root / "work", self.root / "dest"
         self.work.mkdir(mode=0o700)
         self.pins = {key: hashlib.sha256(bundle(spec["commit"])).hexdigest() for key, spec in UPSTREAM.items()}
+        self.exports = {account: account.encode() for account in G.KEY_PINS}
+        self.enterContext(patch.dict(G.KEY_PINS, {account: (len(data), hashlib.sha256(data).hexdigest())
+                                                   for account, data in self.exports.items()}))
+        self.capabilities = "scSC"
+        self.extra_pub = b""
+        self.wrong_fpr = False
+        self.shown = []
         self.process = self.enterContext(patch("subprocess.Popen", side_effect=AssertionError))
         self.inspect = Mock()
         self.enterContext(patch.dict(G.AUDIT, _inspect=self.inspect))
@@ -51,22 +57,33 @@ class GitTests(unittest.TestCase):
     def fetch(self, url, path, limit):
         self.requests.append(url)
         self.role = list(UPSTREAM)[len(self.requests) - 1]
-        account, key = G.SIGNERS[self.role]
-        self.assertEqual(url, f"https://api.github.com/users/{account}/gpg_keys")
+        account, _ = G.SIGNERS[self.role]
+        self.assertEqual(url, f"https://github.com/{account}.gpg")
         self.assertLessEqual(limit, 2 << 20)
-        path.write_text(json.dumps([{"key_id": key[-16:], "can_sign": True,
-                                     "raw_key": "-----BEGIN PGP PUBLIC KEY BLOCK-----\nfixture"}]))
+        path.write_bytes(b"armored public keys")
 
     def gpg(self, work, program, *args):
-        key = G.SIGNERS[self.role][1]
+        account, key = G.SIGNERS[self.role]
         if program == "/usr/bin/gpg":
             self.assertIn("--no-auto-key-retrieve", args)
             if "--show-keys" in args:
-                return f"pub:\nfpr:::::::::{key}:\n".encode()
-            self.assertIn("--dearmor", args)
-            args[args.index("--output") + 1].write_bytes(b"fixture")
+                self.assertEqual(args[-3:], ("--with-colons", "--show-keys", work / "signer.gpg"))
+                self.shown.append(account)
+                fingerprint = "0" * 40 if self.wrong_fpr else key
+                return (f"pub:-:2048:1:fixture:::::::{self.capabilities}:\nfpr:::::::::{fingerprint}:\n".encode()
+                        + self.extra_pub)
+            if "--export" in args:
+                self.assertIn("--no-default-keyring", args)
+                self.assertEqual(args[args.index("--keyring") + 1], work / "all.gpg")
+                self.assertEqual(args[-2:], ("--export", key))
+                args[args.index("--output") + 1].write_bytes(self.exports[account])
+            else:
+                self.assertEqual(args[-4:], ("--output", work / "all.gpg", "--dearmor", work / "all.asc"))
+                (work / "all.gpg").write_bytes(b"multiple keys")
             return b""
         self.assertEqual(program, "/usr/bin/gpgv")
+        self.assertEqual(args[args.index("--keyring") + 1], work / "signer.gpg")
+        self.assertEqual((work / "signer.gpg").read_bytes(), self.exports[account])
         self.assertEqual(args[-2].read_bytes(), SIGNATURE)
         self.payloads.append(args[-1].read_bytes())
         return self.status + f"[GNUPG:] VALIDSIG {key} 2026-01-01 1 0 4 0 1 8 00 {key}\n".encode()
@@ -119,6 +136,7 @@ class GitTests(unittest.TestCase):
 
     def test_two_sources(self):
         pins = G.prepare(self.work, self.fetch, self.dest, self.pins)
+        self.assertEqual(self.shown, ["web-flow", "romkatv"])
         expected = runpy.run_path(str(ROOT / "lib/native_inputs.py"))["bundles"]()
         self.assertEqual(pins.keys(), expected.keys())
         self.assertEqual(self.fetch_refs, [
@@ -181,10 +199,27 @@ class GitTests(unittest.TestCase):
         self.inspect.assert_not_called()
 
     def test_wrong_public_key(self):
-        def wrong(work, *args):
-            return b"pub:\nfpr:::::::::" + b"0" * 40 + b":\n"
-        with patch.dict(G.MATERIALS, _run=wrong):
-            self.reject()
+        self.wrong_fpr = True
+        self.reject()
+        self.assertEqual(self.shown, ["web-flow"])
+        self.git.assert_not_called()
+
+    def test_extra_primary(self):
+        self.extra_pub = b"pub:-:2048:1:extra:::::::scSC:\nfpr:::::::::" + b"A" * 40 + b":\n"
+        self.reject()
+        self.assertEqual(self.shown, ["web-flow"])
+        self.git.assert_not_called()
+
+    def test_subkey_signing_only(self):
+        self.capabilities = "cSC"
+        self.reject()
+        self.assertEqual(self.shown, ["web-flow"])
+        self.git.assert_not_called()
+
+    def test_changed_export_before_show(self):
+        self.exports["web-flow"] = b"x" * len(self.exports["web-flow"])
+        self.reject()
+        self.assertFalse(self.shown)
         self.git.assert_not_called()
 
     def test_wrong_signature_fingerprint(self):
