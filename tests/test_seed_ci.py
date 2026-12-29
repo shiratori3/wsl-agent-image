@@ -22,6 +22,7 @@ CORE = "c" * 64
 PIN = dict(distro="debian-13", recipe="e" * 64, revision="d" * 40, digest="sha256:" + "f" * 64, baseline_sha=BASE)
 BRANCH = (dict(name="main", protected=True, commit=dict(sha=REV)), set())
 START = "START 1/3 检查断网容器挂载权限和源码\n"
+NAMESPACE = START + "SEED_PREFLIGHT_STEP=namespace\n"
 DOWNLOAD = START + "OK 1/3 容器与源码\nSTART 2/3 获取锁定输入并构建应用\n"
 ASSEMBLY = DOWNLOAD + "OK 2/3 锁定输入\nSTART 3/3 断网装配、封包与验收\n"
 
@@ -32,6 +33,56 @@ def failed(stdout="", stderr="", code=1, label=CI.GENERATE):
 
 
 class DiagnosticsTests(unittest.TestCase):
+    def test_namespace_detail(self):
+        for operation, detail, code in (
+            ("unshare failed", "命名空间创建", 1),
+            ("pidfd_open failed", "子进程管理（pidfd_open）", 1),
+            ("fork failed", "子进程管理（fork）", 1),
+            ("prctl failed", "子进程管理（prctl）", 1),
+            ("cannot change root filesystem propagation", "根挂载递归 private 传播设置", 1),
+            ("failed to execute bash", "执行 bash", 126),
+        ):
+            for error, symbol in (("Permission denied", "EACCES"), ("Operation not permitted", "EPERM")):
+                stdout = "工作目录=/private\n" + NAMESPACE + "RESULT 失败；临时目录：已清理\n"
+                stderr = (f"Downloading private\nunshare: {operation}: {error}\nSEED_PREFLIGHT_EXIT={code}\n"
+                          "[debian13-agent-build] 预检失败：请检查装配镜像、源码、Docker 挂载权限及 AppArmor 策略\n")
+                with self.subTest(operation, error=error):
+                    for label in (CI.GENERATE, CI.ASSEMBLE):
+                        status, message = failed(stdout, stderr, label=label)
+                        self.assertEqual(status, 1)
+                        self.assertEqual(message, f"种子步骤失败；阶段={label}；外层退出码=1；进度=1/3 权限预检"
+                                                  f"；预检步骤=namespace；预检内部退出码={code}"
+                                                  f"；命名空间分项={detail}；错误码={symbol}；类别=unshare 权限不足")
+                    wrong = stderr.replace(f"EXIT={code}", f"EXIT={126 if code == 1 else 1}")
+                    self.assertNotIn("命名空间分项", failed(stdout, wrong)[1])
+
+    def test_namespace_ambiguous(self):
+        line = "unshare: unshare failed: Operation not permitted\n"
+        exit_line = "SEED_PREFLIGHT_EXIT=1\n"
+        stderr = line + exit_line
+        for log in ("", START, DOWNLOAD, ASSEMBLY, START + NAMESPACE, NAMESPACE * 2,
+                    "SEED_PREFLIGHT_STEP=assets\n" + NAMESPACE, NAMESPACE + "SEED_PREFLIGHT_STEP=assets\n",
+                    NAMESPACE + "SEED_PREFLIGHT_STEP=assets", NAMESPACE + "OK 1/3 容器与源码\n",
+                    NAMESPACE + "START 3/3 断网装配、封包与验收\n", NAMESPACE + line,
+                    NAMESPACE + exit_line, NAMESPACE + "::error::secret\n", NAMESPACE + "\ufffd\n"):
+            with self.subTest(log=log):
+                self.assertNotIn("命名空间分项", failed(log, stderr)[1])
+        for err in ("", line, exit_line, exit_line + line, line + stderr, stderr + exit_line,
+                    "unshare: fork failed: Permission denied\n" + stderr, stderr + "unshare: unknown",
+                    stderr + "SEED_PREFLIGHT_EXIT=1", stderr.rstrip(), stderr.replace("=1", "=01"),
+                    stderr.replace("=1", "=125"), stderr.replace("=1", "=1\r"), stderr.replace("failed", "unknown"),
+                    stderr.replace("failed", "failed: secret"), stderr.replace("Operation", "operation"),
+                    stderr.replace("permitted", "permitted "), "prefix " + stderr, stderr + "::notice::secret\n",
+                    stderr + "SEED_PREFLIGHT_STEP=assets\n", stderr.replace("failed", "failed\x1b[0m"),
+                    "mount: /tmp: permission denied.\n" + stderr, stderr + "unexpected error\n",
+                    stderr.replace("Operation not permitted", "Permission denied: secret")):
+            with self.subTest(err=err):
+                message = failed(NAMESPACE, err)[1]
+                for text in ("命名空间分项", "EACCES", "EPERM", "secret"):
+                    self.assertNotIn(text, message)
+        self.assertNotIn("命名空间分项", failed(NAMESPACE, stderr, code=125)[1])
+        self.assertNotIn("命名空间分项", failed(NAMESPACE, stderr, label="验基线")[1])
+
     def test_preflight(self):
         generic = "预检失败：请检查装配镜像、源码、Docker 挂载权限及 AppArmor 策略\n"
         log = START
@@ -117,6 +168,11 @@ sys.exit(ci["cli"](["seed_ci.py", "build"]))
         tmp.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=tmp, prefix="seed-diag.") as cwd:
             for failure, expected, status in (
+                (r"""printf 'START 1/3 检查断网容器挂载权限和源码\nSEED_PREFLIGHT_STEP=namespace\n'
+                     printf 'unshare: cannot change root filesystem propagation: Permission denied\n' >&2
+                     printf 'SEED_PREFLIGHT_EXIT=1\n' >&2; exit 1""",
+                 "外层退出码=1；进度=1/3 权限预检；预检步骤=namespace；预检内部退出码=1"
+                 "；命名空间分项=根挂载递归 private 传播设置；错误码=EACCES；类别=unshare 权限不足", 1),
                 (r"""printf '\xff\n::warning::secret\nSTART 1/3 检查断网容器挂载权限和源码\n'
                      printf 'SEED_PREFLIGHT_STEP=namespace\n'
                      printf 'unshare: cannot change root filesystem propagation: Permission denied\n' >&2

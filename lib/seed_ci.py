@@ -60,6 +60,43 @@ PROGRESS = (
     ("[debian13-agent-build] OK 收尾", "3/3 封包与验收"),
 )
 PREFLIGHT = ("namespace", "assets", "tmpfs", "proc", "mknod")
+UNSHARE = {
+    "unshare failed": ("命名空间创建", 1),
+    "pidfd_open failed": ("子进程管理（pidfd_open）", 1),
+    "fork failed": ("子进程管理（fork）", 1),
+    "prctl failed": ("子进程管理（prctl）", 1),
+    "cannot change root filesystem propagation": ("根挂载递归 private 传播设置", 1),
+    "failed to execute bash": ("执行 bash", 126),
+}
+PERMISSIONS = {"Permission denied": "EACCES", "Operation not permitted": "EPERM"}
+
+
+def namespace_detail(stdout, stderr):
+    # 只认可本项目预检调用的 util-linux 英文原句。两个流分别核对顺序，
+    # 不根据容器退出码、权限错误或通用的 AppArmor 排查提示反推具体操作。
+    if not stdout.endswith("\n") or not stderr.endswith("\n"):
+        return ""
+    for stream in (stdout, stderr):
+        if re.search(r"[\x00-\x08\x0b-\x1f\x7f\ufffd]|::", stream):
+            return ""
+    # 外层可能在预检前输出工作目录和拉取进度，之后打印清理结果及固定提示。
+    probe = PROGRESS[0][0] + "\nSEED_PREFLIGHT_STEP=namespace\n"
+    before, found, after = stdout.partition(probe)
+    if not found or (after and not re.fullmatch("RESULT 失败；[^\n]*\n", after)):
+        return ""
+    prefix, found, error = stderr.partition("unshare: ")
+    if not found:
+        return ""
+    error = error.removesuffix("[debian13-agent-build] 预检失败：请检查装配镜像、源码、Docker 挂载权限及 AppArmor 策略\n")
+    if ((prefix and not prefix.endswith("\n"))
+            or re.search(r"SEED_PREFLIGHT|unshare\s*:|(?:START|OK) [123]/3|permission denied|operation not permitted"
+                         r"|\[debian13-agent-build\] (?:START|OK)", before + after + prefix, re.I)):
+        return ""
+    for operation, (label, code) in UNSHARE.items():
+        for reason, symbol in PERMISSIONS.items():
+            if error == f"{operation}: {reason}\nSEED_PREFLIGHT_EXIT={code}\n":
+                return f"；命名空间分项={label}；错误码={symbol}"
+    return ""
 
 
 def progress(stdout, stderr):
@@ -130,6 +167,9 @@ def diagnostic(label, exc):
             if re.search(pattern, evidence, re.I | re.M):
                 category = name
                 break
+        if (label in (GENERATE, ASSEMBLE) and type(code) is int and code == 1
+                and category == "unshare 权限不足"):
+            result += namespace_detail(stdout, stderr)
     elif isinstance(exc, UnicodeError):
         category = "输出解码失败"
     elif isinstance(exc, FileNotFoundError):
