@@ -1,0 +1,54 @@
+#!/bin/bash
+# 仅供已审、无凭据、物理断网的临时客体内 mkosi v26 使用。不要在 Runner 或开发机执行。
+set -euo pipefail
+[[ $0 == /work/finalize && $# == 0 && $EUID == 0 && ${MKOSI_UID:-} == 0 &&
+   ${container:-} == mkosi && ${BUILDROOT:-} == / && ${WITH_NETWORK:-} == 0 &&
+   ${DISTRIBUTION:-} == debian && ${RELEASE:-} == trixie && ${DISTRIBUTION_ARCHITECTURE:-} == amd64 &&
+   -d /proc/1/root && ! / -ef /proc/1/root ]] || exit 71
+[[ $(cat /run/host/container-manager) == mkosi ]] || exit 72
+# BuildSources 本身不是只读保证。要求从只读介质直接绑定，不接受临时可写覆盖层。
+awk '$5=="/work/src/job" {n++; if ($6 ~ /(^|,)ro(,|$)/) ok++} END {exit !(n==1 && ok==1)}' /proc/self/mountinfo
+src=/work/src/job
+work=/tmp/debian13-agent-build
+inputs=/tmp/debian13-agent-inputs
+phase=$(cat "$src/phase")
+case "$phase" in
+  baseline) [[ -d $src/inputs/system ]] ;;
+  restore) [[ ! -e $src/inputs/system && -d $src/inputs/components ]] ;;
+  *) exit 73 ;;
+esac
+umask 022
+mkdir -m 0755 -- "$work"
+cp -R -- "$src/build/." "$work/"
+ln -sT -- "$src/inputs" "$inputs"
+# 不带入客体 DNS、代理、环境或 mkosi 控制变量。保留原 chroot、账号和系统锁守卫。
+if [[ $phase == baseline ]]; then : > "$work/build-resolv.conf"; fi
+cd /
+env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 TERM=dumb \
+  DEBIAN_FRONTEND=noninteractive SYSTEMD_OFFLINE=1 AGENT_DISTRO=debian-13 AGENT_PROFILE=core \
+  /bin/bash "$work/base.sh" --chroot "$phase"
+
+# 显式复核两类标记；恢复阶段不修复或重新安装基线中的包。
+if [[ $phase == baseline ]]; then
+  awk '$4=="manual" {print $1}' "$work/system.lock" | xargs -r apt-mark manual >/dev/null
+  if [[ -e /root/.ssh || -L /root/.ssh ]]; then rmdir -- /root/.ssh; fi
+else
+  # mkosi 在 FinalizeScripts 前可能重新应用 systemd preset。
+  systemctl --root=/ disable docker.service docker.socket containerd.service
+fi
+export LC_ALL=C
+for mark in auto manual; do
+  awk -v mark="$mark" '$4==mark {print $1}' "$work/system.lock" | sort > "$work/expected-$mark"
+  apt-mark "show$mark" | sort > "$work/installed-$mark"
+  diff -u "$work/expected-$mark" "$work/installed-$mark"
+done
+
+# 与仓库归档排除规则一致。不得用递归删除隐藏非空 SSH 骨架或账号材料。
+rm -f -- /etc/{shadow-,gshadow-,hostname,hosts} /var/lib/systemd/random-seed
+for dir in /var/log /var/cache/apt/archives; do
+  if [[ -e $dir || -L $dir ]]; then
+    [[ -d $dir && ! -L $dir ]]
+    find "$dir" -xdev -mindepth 1 -delete
+  fi
+done
+[[ -f /etc/machine-id && ! -s /etc/machine-id && ! -L /etc/machine-id ]]

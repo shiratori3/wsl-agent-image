@@ -1,13 +1,32 @@
-"""一次性非 root 进程：默认只核对设备和 API；显式选择 qemu 才创建暂停态空机。"""
+"""一次性非 root 进程：默认只核对设备和 API，空机与断网基线分别授权。"""
 
 import fcntl
 import grp
 import json
 import os
 from pathlib import Path
+import re
+import selectors
 import stat
 import subprocess
 import sys
+import time
+
+
+QEMU_ENV = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LD_LIBRARY_PATH": "./tools/usr/lib/x86_64-linux-gnu"}
+QEMU = (
+    "./tools/usr/bin/qemu-system-x86_64", "-no-user-config", "-nodefaults", "-no-reboot",
+    "-machine", "q35", "-accel", "kvm", "-cpu", "host", "-display", "none", "-nic", "none",
+    "-monitor", "none", "-qmp", "stdio", "-L", "./tools/usr/share/qemu",
+    "-bios", "./tools/usr/share/seabios/bios-256k.bin",
+    "-sandbox", "on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny",
+)
+CMDLINE = (
+    "boot=live live-media=/dev/sr0 nopersistence noeject console=tty0 panic=1 "
+    "systemd.mask=live-config.service systemd.getty_auto=no systemd.swap=no "
+    "systemd.mount-extra=/dev/disk/by-id/virtio-pilot-input:/mnt/pilot:ext4:ro,noload,nodev,nosuid,exec "
+    "systemd.run=/mnt/pilot/guest.sh systemd.run_success_action=poweroff systemd.run_failure_action=poweroff"
+)
 
 
 def check():
@@ -42,14 +61,8 @@ def paused_machine():
     # 只用管道收发固定 QMP 请求。没有网络、磁盘、管理端口或启动 vCPU 的命令。
     requests = ("qmp_capabilities", "query-kvm", "query-status", "quit")
     messages = b"".join(json.dumps({"execute": op, "id": op}).encode() + b"\n" for op in requests)
-    result = subprocess.run((
-        "./tools/usr/bin/qemu-system-x86_64", "-S", "-no-user-config", "-nodefaults", "-no-reboot",
-        "-machine", "q35", "-accel", "kvm", "-cpu", "host", "-m", "256M", "-smp", "1",
-        "-display", "none", "-nic", "none", "-monitor", "none", "-serial", "none", "-qmp", "stdio",
-        "-L", "./tools/usr/share/qemu", "-bios", "./tools/usr/share/seabios/bios-256k.bin",
-        "-sandbox", "on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny",
-    ), env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LD_LIBRARY_PATH": "./tools/usr/lib/x86_64-linux-gnu"},
-        input=messages, capture_output=True, close_fds=True, timeout=7)
+    result = subprocess.run(QEMU + ("-S", "-m", "256M", "-smp", "1", "-serial", "none"),
+                            env=QEMU_ENV, input=messages, capture_output=True, close_fds=True, timeout=7)
     if result.returncode == 127:
         return 39
     if result.returncode or result.stderr:
@@ -68,7 +81,90 @@ def paused_machine():
     return 0
 
 
+def live_command(fd):
+    return QEMU + (
+        "-m", "12G", "-smp", "4", "-device", "VGA,romfile=./tools/usr/share/seabios/vgabios-stdvga.bin",
+        "-serial", "file:/dev/stderr",
+        "-kernel", "kernel", "-initrd", "initrd", "-append", CMDLINE,
+        "-drive", "if=none,id=cd,file=live.iso,format=raw,media=cdrom,readonly=on",
+        "-device", "ide-cd,bus=ide.0,drive=cd",
+        "-drive", "if=none,id=src,file=input.raw,format=raw,readonly=on",
+        "-device", "virtio-blk-pci,drive=src,serial=pilot-input",
+        "-add-fd", f"fd={fd},set=1", "-drive", "if=none,id=out,file=/dev/fdset/1,format=raw",
+        "-device", "virtio-blk-pci,drive=out,serial=pilot-return",
+    )
+
+
+def live_result(result):
+    if result.returncode:
+        return "KVM_LIVE ERROR qemu"
+    events = [json.loads(line) for line in result.stdout.splitlines()]
+    replies = [m["return"] for m in events if "return" in m]
+    shutdown = [m["data"] for m in events if m.get("event") == "SHUTDOWN"]
+    if (any("error" in m for m in events) or replies != [{}, {"enabled": True, "present": True}]
+            or shutdown != [{"guest": True, "reason": "guest-shutdown"}]):
+        return "KVM_LIVE ERROR shutdown"
+    if not re.fullmatch(rb"KVM_LIVE (?:OK baseline [1-9][0-9]{0,9} [0-9a-f]{64}|ERROR (?:platform|media|recipe|version|workspace|summary|build|archive|write|internal))\n",
+                        result.stderr):
+        return "KVM_LIVE ERROR serial"
+    return result.stderr.decode("ascii").strip()
+
+
+def bounded_run(args, commands, fd):
+    # 分开限制 QMP 和客体串口；未通过协议检查的原文绝不发送至工作流。
+    deadline = time.monotonic() + 1440
+    with subprocess.Popen(args, env=QEMU_ENV, stdin=commands, pass_fds=(fd,),
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+        try:
+            data = [bytearray(), bytearray()]
+            with selectors.DefaultSelector() as selector:
+                selector.register(proc.stdout, selectors.EVENT_READ, (0, 65536))
+                selector.register(proc.stderr, selectors.EVENT_READ, (1, 4096))
+                while selector.get_map():
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        raise subprocess.TimeoutExpired(args, 1440)
+                    for key, _ in selector.select(left):
+                        index, limit = key.data
+                        chunk = os.read(key.fd, min(4096, limit + 1 - len(data[index])))
+                        if not chunk:
+                            selector.unregister(key.fileobj)
+                            continue
+                        data[index].extend(chunk)
+                        if len(data[index]) > limit:
+                            raise ValueError
+            code = proc.wait(timeout=max(0, deadline - time.monotonic()))
+            return subprocess.CompletedProcess(args, code, bytes(data[0]), bytes(data[1]))
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+
+def live():
+    disk = os.fstat(1)
+    if not stat.S_ISREG(disk.st_mode) or disk.st_size != 2 << 30 or disk.st_nlink != 1:
+        return "KVM_LIVE ERROR identity"
+    with os.fdopen(os.dup(1), "r+b", buffering=0) as output:
+        # 保留写端直到退出，持续接收 QMP 的关机事件；客体串口与控制管道不同。
+        read, write = os.pipe()
+        with os.fdopen(read, "rb") as commands, os.fdopen(write, "wb", buffering=0) as writer:
+            writer.write(b'{"execute":"qmp_capabilities"}\n{"execute":"query-kvm"}\n')
+            result = bounded_run(live_command(output.fileno()), commands, output.fileno())
+        os.fsync(output.fileno())
+    return live_result(result)
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["baseline"]:
+        try:
+            message = live() if check() == 0 else "KVM_LIVE ERROR identity"
+        except subprocess.TimeoutExpired:
+            message = "KVM_LIVE ERROR timeout"
+        except Exception:
+            message = "KVM_LIVE ERROR internal"
+        print(message, file=sys.stderr)
+        sys.exit(0 if message.startswith("KVM_LIVE OK ") else 1)
     try:
         rc = check()
         if rc == 0 and sys.argv[1:] == ["qemu"]:

@@ -19,11 +19,16 @@ on:
         type: boolean
         default: false
       kvm_stage:
-        description: API 检查后可选验签 QEMU 并检查暂停态空机，无客体磁盘，不执行客体
+        description: api 只查设备；qemu 验签后检查暂停态空机；baseline 再启动断网 Live，执行一次锁定 APT，不发布
         required: true
         type: choice
         default: api
-        options: [api, qemu]
+        options: [api, qemu, baseline]
+      job_sha256:
+        description: 仅 baseline 必填，独立制备并审过的 Debian 基线工作包 SHA-256
+        required: false
+        type: string
+        default: ''
       reviewed:
         description: 已审本提交的工作流和所选探针（含适用的固定身份切换命令），并获准执行
         required: true
@@ -43,16 +48,18 @@ jobs:
       github.workflow_sha == github.sha && github.run_attempt == '1' &&
       inputs.probe_debian13 != inputs.probe_kvm && inputs.reviewed &&
       (!inputs.kvm_process || inputs.probe_kvm) &&
-      (inputs.kvm_stage == 'api' || (inputs.kvm_stage == 'qemu' && inputs.kvm_process))
+      (inputs.kvm_stage == 'api' || (inputs.kvm_stage == 'qemu' && inputs.kvm_process) ||
+       (inputs.kvm_stage == 'baseline' && inputs.kvm_process && inputs.job_sha256 != ''))
     runs-on: ubuntu-24.04
     environment: seed-build
-    timeout-minutes: ${{ inputs.kvm_stage == 'qemu' && 10 || 3 }}
+    timeout-minutes: ${{ inputs.kvm_stage == 'baseline' && 60 || inputs.kvm_stage == 'qemu' && 10 || 3 }}
     concurrency: native-probe-debian-13
     env:
       PROBE_DEBIAN13: ${{ inputs.probe_debian13 }}
       PROBE_KVM: ${{ inputs.probe_kvm }}
       KVM_PROCESS: ${{ inputs.kvm_process }}
       KVM_STAGE: ${{ inputs.kvm_stage }}
+      KVM_JOB_SHA: ${{ inputs.job_sha256 }}
       PROBE_REVIEWED: ${{ inputs.reviewed }}
     steps:
       - name: 检出前精确核对来源
@@ -66,7 +73,11 @@ jobs:
           [[ "$PROBE_REVIEWED" == true ]]
           [[ "$PROBE_DEBIAN13:$PROBE_KVM" == true:false || "$PROBE_DEBIAN13:$PROBE_KVM" == false:true ]]
           [[ "$KVM_PROCESS" == false || ( "$KVM_PROCESS" == true && "$PROBE_KVM" == true ) ]]
-          [[ "$KVM_STAGE" == api || ( "$KVM_STAGE" == qemu && "$KVM_PROCESS" == true ) ]]
+          if [[ "$KVM_STAGE" == baseline ]]; then
+            [[ "$KVM_PROCESS" == true && "$KVM_JOB_SHA" =~ ^[0-9a-f]{64}$ ]]
+          else
+            [[ -z "$KVM_JOB_SHA" && ( "$KVM_STAGE" == api || ( "$KVM_STAGE" == qemu && "$KVM_PROCESS" == true ) ) ]]
+          fi
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.sha }}
