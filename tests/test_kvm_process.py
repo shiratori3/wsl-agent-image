@@ -91,6 +91,15 @@ class ProcessTests(unittest.TestCase):
             self.assertNotIn("secret", msg)
         self.assertEqual(self.run.call_count, 5)
 
+    def test_live_stage_binding(self):
+        for stage, reply, rc in (("baseline", "core", 1), ("core", "baseline", 1), ("core", "core", 0)):
+            message = f"KVM_LIVE OK {reply} 92 {'a'*64}\n".encode()
+            self.run.return_value = subprocess.CompletedProcess([], 0, None, message)
+            self.assertEqual(P.kvm_process(b"test", qemu_dir="/fixture", output=Mock(), stage=stage)[1], rc)
+            self.assertEqual(self.run.call_args.args[0][-1], stage)
+        with self.assertRaises(ValueError):
+            P.kvm_process(b"test", qemu_dir="/fixture", output=Mock(), stage="core-trial")
+
     def test_child(self):
         self.enterContext(patch.object(os, "getresuid", return_value=(60001,) * 3))
         self.enterContext(patch.object(os, "getresgid", return_value=(108,) * 3))

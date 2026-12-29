@@ -19,13 +19,23 @@ on:
         type: boolean
         default: false
       kvm_stage:
-        description: api 只查设备；qemu 验签后检查暂停态空机；baseline 再启动断网 Live，执行一次锁定 APT，不发布
+        description: api 查设备；qemu 验签空机；baseline 断网试建基线；core-trial 同次双客体临时交接，不批准、不发布
         required: true
         type: choice
         default: api
-        options: [api, qemu, baseline]
+        options: [api, qemu, baseline, core-trial]
       job_sha256:
-        description: 仅 baseline 必填，独立制备并审过的 Debian 基线工作包 SHA-256
+        description: baseline 和 core-trial 必填，独立制备并审过的 Debian 基线工作包 SHA-256
+        required: false
+        type: string
+        default: ''
+      zinit_sha256:
+        description: 仅 core-trial 必填，原仓独立验签复现的 zinit 规范化 bundle SHA-256
+        required: false
+        type: string
+        default: ''
+      p10k_sha256:
+        description: 仅 core-trial 必填，原仓独立验签复现的 p10k 规范化 bundle SHA-256
         required: false
         type: string
         default: ''
@@ -49,10 +59,11 @@ jobs:
       inputs.probe_debian13 != inputs.probe_kvm && inputs.reviewed &&
       (!inputs.kvm_process || inputs.probe_kvm) &&
       (inputs.kvm_stage == 'api' || (inputs.kvm_stage == 'qemu' && inputs.kvm_process) ||
-       (inputs.kvm_stage == 'baseline' && inputs.kvm_process && inputs.job_sha256 != ''))
+       ((inputs.kvm_stage == 'baseline' || inputs.kvm_stage == 'core-trial') &&
+        inputs.kvm_process && inputs.job_sha256 != ''))
     runs-on: ubuntu-24.04
     environment: seed-build
-    timeout-minutes: ${{ inputs.kvm_stage == 'baseline' && 60 || inputs.kvm_stage == 'qemu' && 10 || 3 }}
+    timeout-minutes: ${{ inputs.kvm_stage == 'core-trial' && 90 || inputs.kvm_stage == 'baseline' && 60 || inputs.kvm_stage == 'qemu' && 10 || 3 }}
     concurrency: native-probe-debian-13
     env:
       PROBE_DEBIAN13: ${{ inputs.probe_debian13 }}
@@ -60,6 +71,8 @@ jobs:
       KVM_PROCESS: ${{ inputs.kvm_process }}
       KVM_STAGE: ${{ inputs.kvm_stage }}
       KVM_JOB_SHA: ${{ inputs.job_sha256 }}
+      KVM_ZINIT_SHA: ${{ inputs.zinit_sha256 }}
+      KVM_P10K_SHA: ${{ inputs.p10k_sha256 }}
       PROBE_REVIEWED: ${{ inputs.reviewed }}
     steps:
       - name: 检出前精确核对来源
@@ -73,7 +86,12 @@ jobs:
           [[ "$PROBE_REVIEWED" == true ]]
           [[ "$PROBE_DEBIAN13:$PROBE_KVM" == true:false || "$PROBE_DEBIAN13:$PROBE_KVM" == false:true ]]
           [[ "$KVM_PROCESS" == false || ( "$KVM_PROCESS" == true && "$PROBE_KVM" == true ) ]]
-          if [[ "$KVM_STAGE" == baseline ]]; then
+          if [[ "$KVM_STAGE" == core-trial ]]; then
+            [[ "$KVM_ZINIT_SHA" =~ ^[0-9a-f]{64}$ && "$KVM_P10K_SHA" =~ ^[0-9a-f]{64}$ ]]
+          else
+            [[ -z "$KVM_ZINIT_SHA" && -z "$KVM_P10K_SHA" ]]
+          fi
+          if [[ "$KVM_STAGE" == baseline || "$KVM_STAGE" == core-trial ]]; then
             [[ "$KVM_PROCESS" == true && "$KVM_JOB_SHA" =~ ^[0-9a-f]{64}$ ]]
           else
             [[ -z "$KVM_JOB_SHA" && ( "$KVM_STAGE" == api || ( "$KVM_STAGE" == qemu && "$KVM_PROCESS" == true ) ) ]]

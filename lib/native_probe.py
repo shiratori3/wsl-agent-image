@@ -74,9 +74,12 @@ def approved_source(*, kvm=False, process=False):
         "PROBE_DEBIAN13": "false" if kvm else "true", "PROBE_KVM": "true" if kvm else "false",
         "KVM_PROCESS": "true" if process else "false", "PROBE_REVIEWED": "true",
     }
-    live = e.get("KVM_STAGE") == "baseline"
-    if ((process and not kvm) or e.get("KVM_STAGE") not in (("api", "qemu", "baseline") if process else ("api",))
+    stage = e.get("KVM_STAGE")
+    live = stage in ("baseline", "core-trial")
+    if ((process and not kvm) or stage not in (("api", "qemu", "baseline", "core-trial") if process else ("api",))
             or not re.fullmatch("[0-9a-f]{64}" if live else "", e.get("KVM_JOB_SHA", ""))
+            or not all(re.fullmatch("[0-9a-f]{64}" if stage == "core-trial" else "", e.get(k, ""))
+                       for k in ("KVM_ZINIT_SHA", "KVM_P10K_SHA"))
             or not all(e.get(k) == v for k, v in expected.items()) or os.geteuid() == 0
             or any(k.startswith("SEED_") for k in e) or os.path.lexists(ROOT / ".tmp")):
         raise ValueError
@@ -148,7 +151,7 @@ def qemu_version():
     return match[1].decode("ascii") if match and not result.returncode and not result.stderr else "unknown"
 
 
-def kvm_process(source, *, qemu_dir=None, output=None):
+def kvm_process(source, *, qemu_dir=None, output=None, stage="baseline"):
     try:
         before = os.lstat("/dev/kvm")
     except OSError:
@@ -172,17 +175,18 @@ def kvm_process(source, *, qemu_dir=None, output=None):
         return "group=kvm uid=occupied", 1
     prefix = "group=kvm mode=0660"
     if output is not None:
-        if qemu_dir is None:
+        if qemu_dir is None or stage not in ("baseline", "core"):
             raise ValueError
         # 标准输出只传递已新建的裸盘描述符，诊断管道与回传字节完全分开。
-        args = tuple("1500s" if arg == "10s" else arg for arg in KVM_COMMAND) + ("baseline",)
+        args = tuple("1500s" if arg == "10s" else arg for arg in KVM_COMMAND) + (stage,)
         result = subprocess.run(args, input=source, cwd=qemu_dir, env={"PATH": PATH, "LC_ALL": "C"},
                                 close_fds=True, stdout=output, stderr=subprocess.PIPE, timeout=1530)
         after = os.lstat("/dev/kvm")
         if (not os.path.samestat(before, after) or before.st_mode != after.st_mode or before.st_uid != after.st_uid
                 or before.st_gid != after.st_gid or before.st_rdev != after.st_rdev):
             return "device=changed", 1
-        if result.returncode == 0 and re.fullmatch(rb"KVM_LIVE OK baseline [1-9][0-9]{0,9} [0-9a-f]{64}\n", result.stderr):
+        if result.returncode == 0 and re.fullmatch(
+                rb"KVM_LIVE OK " + stage.encode() + rb" [1-9][0-9]{0,9} [0-9a-f]{64}\n", result.stderr):
             return result.stderr.decode("ascii").strip(), 0
         if result.returncode == 1 and re.fullmatch(
                 rb"KVM_LIVE ERROR (?:platform|media|recipe|version|workspace|summary|build|archive|write|internal|"
@@ -275,12 +279,15 @@ def main():
             if process:
                 status, code = kvm_process(source)
                 print("KVM_PROCESS " + status, flush=True)
-                if code == 0 and os.environ["KVM_STAGE"] in ("qemu", "baseline"):
+                if code == 0 and os.environ["KVM_STAGE"] in ("qemu", "baseline", "core-trial"):
                     job_sha = os.environ.get("KVM_JOB_SHA", "")
+                    expected = None
+                    if os.environ["KVM_STAGE"] == "core-trial":
+                        expected = {role: os.environ[f"KVM_{role.upper()}_SHA"] for role in ("zinit", "p10k")}
                     os.environ.clear()
                     os.environ.update(PATH=PATH, LC_ALL="C.UTF-8")
                     module = runpy.run_path(str(ROOT / "lib/kvm_qemu.py"))
-                    return module["trial"](source, kvm_process, job_sha)
+                    return module["trial"](source, kvm_process, job_sha, expected)
                 return code
             return 0
         failure = probe()

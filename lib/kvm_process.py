@@ -1,4 +1,4 @@
-"""一次性非 root 进程：默认只核对设备和 API，空机与断网基线分别授权。"""
+"""一次性非 root 进程：只按指定阶段核对设备、暂停态空机或一台断网客体。"""
 
 import fcntl
 import grp
@@ -99,7 +99,9 @@ def live_command(fd):
     )
 
 
-def live_result(result):
+def live_result(result, stage="baseline"):
+    if stage not in ("baseline", "core"):
+        raise ValueError
     if result.returncode:
         # 原文可能混有串口数据。只按固定命令中已有的参数名和固定错误分类，禁止捕获任意子串。
         error = result.stderr.lower()
@@ -121,7 +123,8 @@ def live_result(result):
     if (any("error" in m for m in events) or replies != [{}, {"enabled": True, "present": True}]
             or shutdown != [{"guest": True, "reason": "guest-shutdown"}]):
         return "KVM_LIVE ERROR shutdown"
-    if not re.fullmatch(rb"KVM_LIVE (?:OK baseline [1-9][0-9]{0,9} [0-9a-f]{64}|ERROR (?:platform|media|recipe|version|workspace|summary|build|archive|write|internal))\n",
+    if not re.fullmatch(rb"KVM_LIVE (?:OK " + stage.encode() + rb" [1-9][0-9]{0,9} [0-9a-f]{64}|"
+                        rb"ERROR (?:platform|media|recipe|version|workspace|summary|build|archive|write|internal))\n",
                         result.stderr):
         return "KVM_LIVE ERROR serial"
     return result.stderr.decode("ascii").strip()
@@ -158,7 +161,7 @@ def bounded_run(args, commands, fd):
                 proc.wait()
 
 
-def live():
+def live(stage):
     disk = os.fstat(1)
     if (not stat.S_ISREG(disk.st_mode) or disk.st_size != 2 << 30 or disk.st_nlink != 1
             or fcntl.fcntl(1, fcntl.F_GETFL) & os.O_ACCMODE != os.O_RDWR):
@@ -170,13 +173,13 @@ def live():
             writer.write(b'{"execute":"qmp_capabilities"}\n{"execute":"query-kvm"}\n')
             result = bounded_run(live_command(output.fileno()), commands, output.fileno())
         os.fsync(output.fileno())
-    return live_result(result)
+    return live_result(result, stage)
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["baseline"]:
+    if sys.argv[1:] in (["baseline"], ["core"]):
         try:
-            message = live() if check() == 0 else "KVM_LIVE ERROR identity"
+            message = live(sys.argv[1]) if check() == 0 else "KVM_LIVE ERROR identity"
         except subprocess.TimeoutExpired:
             message = "KVM_LIVE ERROR timeout"
         except Exception:

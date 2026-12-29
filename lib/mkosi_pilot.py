@@ -82,18 +82,21 @@ def extract_runtime(tar, dest):
     require(BUILD["sha"]("".join(sorted(rows)).encode()) == RUNTIME_TREE, "运行树与 mkosi v26 上游提交不符")
 
 
-def media(tree, dest):
+def media(tree, dest, *, size=None):
     # 在新建普通文件上离线填充 ext4。不调用 mount、loop、sudo 或任何客体程序。
+    if size is None:
+        size = MEDIA_SIZE
+    require(size in (MEDIA_SIZE, 2 << 30), "未知只读盘规格")
     with dest.open("xb") as out:
         os.fchmod(out.fileno(), 0o600)
-        out.truncate(MEDIA_SIZE)
+        out.truncate(size)
     subprocess.run(
         ["/usr/sbin/mke2fs", "-q", "-t", "ext4", "-O", "^has_journal", "-E", "no_copy_xattrs", "-m", "0",
          "-L", "WSL-PILOT", "-d", tree, dest],
         cwd=tree.parent, env={"PATH": "/usr/sbin:/usr/bin", "HOME": str(tree.parent), "LC_ALL": "C"},
         stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=180,
     )
-    require(BUILD["ordinary"](dest).st_size == MEDIA_SIZE, "只读介质大小异常")
+    require(BUILD["ordinary"](dest).st_size == size, "只读介质大小异常")
     dest.chmod(0o400)
 
 

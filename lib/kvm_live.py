@@ -1,12 +1,15 @@
-"""仅由受保护的 KVM 预检在临时 Runner 上调用。只验收并销毁基线，不登记为可复用种子。"""
+"""仅供受保护的临时 Runner：基线或双客体试构建，绝不登记为可复用种子。"""
 
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import os
 from pathlib import Path
-import resource
+import re
 import runpy
 import shutil
 import subprocess
+import sys
+import tempfile
 
 
 LIB = Path(__file__).resolve().parent
@@ -16,6 +19,8 @@ INPUTS = runpy.run_path(str(LIB / "native_inputs.py"))
 MATERIALS = runpy.run_path(str(LIB / "kvm_materials.py"))
 KERNEL = "6.12.117+deb13-amd64"
 SIZE = PILOT["RETURN_SIZE"]
+CORE_MEDIA = 2 << 30
+BOOT = ("kernel", "initrd", "live.iso")
 
 
 def require(ok):
@@ -92,16 +97,22 @@ def media(work, fetch, job_sha):
         require(BUILD["prepare"]("baseline", job) == job_sha and BUILD["check"](job, job_sha) == "baseline")
     finally:
         plan["CACHE"] = previous
-    shutil.copyfile(LIB / "kvm-live-guest.sh", tree / "guest.sh")
-    (tree / "guest.sh").chmod(0o755)
-    PILOT["media"](tree, work / "input.raw")
-    (work / "input.raw").chmod(0o444)
-    subprocess.run(("/usr/sbin/e2fsck", "-fn", work / "input.raw"), env={"PATH": "/usr/sbin:/usr/bin"},
-                   stdin=subprocess.DEVNULL, capture_output=True, timeout=90, check=True)
+    seal_media(work, PILOT["MEDIA_SIZE"])
     print(f"KVM_LIVE job_sha256={job_sha} mkosi_tree={PILOT['RUNTIME_TREE']}", flush=True)
 
 
-def audit(work, size, digest):
+def seal_media(work, size):
+    tree = work / "tree"
+    shutil.copyfile(LIB / "kvm-live-guest.sh", tree / "guest.sh")
+    (tree / "guest.sh").chmod(0o755)
+    PILOT["media"](tree, work / "input.raw", size=size)
+    (work / "input.raw").chmod(0o444)
+    subprocess.run(("/usr/sbin/e2fsck", "-fn", work / "input.raw"), env={"PATH": "/usr/sbin:/usr/bin"},
+                   stdin=subprocess.DEVNULL, capture_output=True, timeout=90, check=True)
+
+
+def audit(work, size, digest, stage="baseline"):
+    require(stage in ("baseline", "core"))
     BUILD["pin"](digest)
     require(0 < size < SIZE)
     raw = work / "return.raw"
@@ -116,38 +127,132 @@ def audit(work, size, digest):
         PILOT["zero_tail"](src)
     archive.chmod(0o400)
     require(file_sha(archive) == digest)
-    # 仅作非特权只读检验。归档不解包、不执行；客体的自报摘要不作为下一阶段的批准。
-    resource.setrlimit(resource.RLIMIT_AS, (3 << 30, 3 << 30))
-    BUILD["verify_archive"]("baseline", archive, digest)
-    print("KVM_LIVE archive=verified approved=0 publish=0", flush=True)
+    # 资源上限只作用于只读审计子进程，绝不能传给下一台 12 GiB 客体。
+    print(f"KVM_LIVE audit={stage}", flush=True)
+    rc = subprocess.run(("/usr/bin/prlimit", "--as=3221225472", "--cpu=240", "--core=0", "--",
+                         "/usr/bin/python3", "-IBS", LIB / "kvm_live.py", "--audit", stage, digest),
+                        env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"}, cwd=work,
+                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        timeout=300).returncode
+    print(f"KVM_LIVE audit_rc={rc} stage={stage}", flush=True)
+    require(rc == 0 and file_sha(archive) == digest)
+    print(f"KVM_LIVE archive=verified approved=0 publish=0 stage={stage}", flush=True)
+    return archive
 
 
-def baseline(work, fetch, source, launch, job_sha):
-    BUILD["pin"](job_sha)
+def capacity(work):
     require(os.geteuid() != 0 and shutil.disk_usage(work).free >= 14 << 30 and len(os.sched_getaffinity(0)) >= 4)
     mem = next(line for line in Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemAvailable:"))
     require(int(mem.split()[1]) >= 13 << 20)
     rom = work / "tools/usr/share/seabios/vgabios-stdvga.bin"
     require(rom.resolve(strict=True).is_relative_to(work / "tools") and rom.is_file())
-    media(work, fetch, job_sha)
-    immutable = ("kernel", "initrd", "live.iso", "input.raw")
+
+
+def run_vm(work, source, launch, stage):
+    require(stage in ("baseline", "core"))
+    capacity(work)
+    immutable = (*BOOT, "input.raw")
     hashes = {name: file_sha(work / name) for name in immutable}
     require(hashes["live.iso"] == MATERIALS["ISO_SHA256"])
-    print(f"KVM_LIVE iso={hashes['live.iso']} input={hashes['input.raw']}", flush=True)
+    print(f"KVM_LIVE stage={stage} iso={hashes['live.iso']} input={hashes['input.raw']}", flush=True)
     with (work / "return.raw").open("x+b") as output:
         os.fchmod(output.fileno(), 0o600)
         output.truncate(SIZE)
         work.chmod(0o711)
         try:
-            status, code = launch(source, qemu_dir=work, output=output)
+            status, code = launch(source, qemu_dir=work, output=output, stage=stage)
         finally:
             work.chmod(0o700)
     print(f"KVM_LIVE runner_rc={code} {status}", flush=True)
     require(hashes == {name: file_sha(work / name) for name in immutable})
     print("KVM_LIVE readonly=verified", flush=True)
-    if code:
-        return 1
-    print("KVM_LIVE qemu_rc=0 kvm=enabled shutdown=guest-shutdown", flush=True)
+    require(code == 0 and re.fullmatch(rf"KVM_LIVE OK {stage} [1-9][0-9]{{0,9}} [0-9a-f]{{64}}", status))
+    print(f"KVM_LIVE qemu_rc=0 kvm=enabled shutdown=guest-shutdown stage={stage}", flush=True)
     _, _, _, size, digest = status.split()
-    audit(work, int(size), digest)
+    archive = audit(work, int(size), digest, stage)
+    return archive, digest
+
+
+def core_sources(work, fetch, expected):
+    git = runpy.run_path(str(LIB / "kvm_git.py"))
+    core = runpy.run_path(str(LIB / "kvm_core.py"))
+    scratch, bundles, cache = (work / name for name in ("git", "bundles", "core-cache"))
+    scratch.mkdir(mode=0o700)
+    cache.mkdir(mode=0o700)
+    print("KVM_CORE verify=git", flush=True)
+    pins = git["prepare"](scratch, fetch, bundles, expected)
+    for role, spec in git["AUDIT"]["UPSTREAM"].items():
+        name = spec["commit"] + ".bundle"
+        require(file_sha(bundles / name) == pins["apps/" + name] == expected[role])
+        print(f"KVM_CORE git={role} signed=1 complete=1 sha256={expected[role]}", flush=True)
+    print("KVM_CORE verify=inputs", flush=True)
+    core["locked_inputs"](cache, fetch)
+    print("KVM_CORE inputs=18 verified=1", flush=True)
+    return cache, bundles, pins
+
+
+def verify_base_disk(work, digest):
+    # 回读的是宿主刚创建的只读输入盘，不解析客体的可写盘，也不挂载文件系统。
+    with tempfile.TemporaryFile(dir=work) as copy:
+        subprocess.run(("/usr/bin/prlimit", f"--fsize={SIZE}", "--core=0", "--",
+                        "/usr/sbin/debugfs", "-R", "cat /job/base.tar.gz", work / "input.raw"),
+                       cwd=work, env={"PATH": "/usr/sbin:/usr/bin", "LC_ALL": "C"},
+                       stdin=subprocess.DEVNULL, stdout=copy, stderr=subprocess.DEVNULL, timeout=120, check=True)
+        copy.seek(0)
+        require(hashlib.file_digest(copy, "sha256").hexdigest() == digest)
+
+
+def handoff(work, archive, digest, sources):
+    require(archive == work / "candidate.tar.gz" and file_sha(archive) == digest)
+    # 不复用客体可写盘、进程、工作树或内存。仅复制已核验的启动文件和 A 的归档原字节。
+    b = work / "second"
+    b.mkdir(mode=0o700)
+    for name in BOOT:
+        shutil.copy(work / name, b / name)
+        require(file_sha(b / name) == file_sha(work / name))
+    shutil.copytree(work / "tools", b / "tools", symlinks=True)
+    tree = b / "tree"
+    tree.mkdir(mode=0o700)
+    shutil.copytree(work / "tree/tools", tree / "tools")
+    core = runpy.run_path(str(LIB / "kvm_core.py"))
+    print("KVM_CORE prepare=restore", flush=True)
+    job = tree / "job"
+    # 仅在单线程制备期间丢弃下游打包工具的非协议输出，包括继承的 Git 诊断。
+    with os.fdopen(os.dup(1), "wb") as out, os.fdopen(os.dup(2), "wb") as err, open(os.devnull, "wb") as null:
+        try:
+            os.dup2(null.fileno(), 1)
+            os.dup2(null.fileno(), 2)
+            job_sha = core["prepare"](job, archive, digest, *sources)
+        finally:
+            try:
+                sys.stdout.flush()
+                sys.stderr.flush()
+            finally:
+                os.dup2(out.fileno(), 1)
+                os.dup2(err.fileno(), 2)
+    require(file_sha(job / "base.tar.gz") == digest == file_sha(archive))
+    print("KVM_CORE verify=media", flush=True)
+    seal_media(b, CORE_MEDIA)
+    verify_base_disk(b, digest)
+    print(f"KVM_CORE base_sha256={digest} trial_job_sha256={job_sha} approved=0 publish=0", flush=True)
+    return b
+
+
+def baseline(work, fetch, source, launch, job_sha, expected=None):
+    BUILD["pin"](job_sha)
+    capacity(work)
+    sources = core_sources(work, fetch, expected) if expected is not None else None
+    media(work, fetch, job_sha)
+    archive, digest = run_vm(work, source, launch, "baseline")
+    if sources is not None:
+        b = handoff(work, archive, digest, sources)
+        run_vm(b, source, launch, "core")
+        require(file_sha(archive) == digest)
+        print("KVM_CORE handoff=verified approved=0 publish=0", flush=True)
     return 0
+
+
+if __name__ == "__main__":
+    require(os.geteuid() != 0 and len(sys.argv) == 4 and sys.argv[1] == "--audit"
+            and sys.argv[2] in ("baseline", "core"))
+    BUILD["verify_archive"](sys.argv[2], Path.cwd() / "candidate.tar.gz", BUILD["pin"](sys.argv[3]))

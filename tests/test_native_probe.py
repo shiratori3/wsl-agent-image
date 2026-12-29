@@ -90,6 +90,21 @@ class NativeProbeTests(unittest.TestCase):
         self.run.assert_not_called()
         self.assertFalse(self.output.getvalue())
 
+    def test_core_trial_requires_both_external_pins(self):
+        os.environ.update(PROBE_DEBIAN13="false", PROBE_KVM="true", KVM_STAGE="core-trial", KVM_PROCESS="true",
+                          KVM_JOB_SHA="c"*64, KVM_ZINIT_SHA="a"*64, KVM_P10K_SHA="b"*64)
+        for change in ({"KVM_ZINIT_SHA": ""}, {"KVM_P10K_SHA": "B"*64}, {"KVM_STAGE": "baseline"},
+                       {"KVM_JOB_SHA": ""}, {"KVM_STAGE": "core"}, {"KVM_PROCESS": "false"}):
+            with patch.dict(os.environ, change):
+                self.assertEqual(P.main(), 1)
+        self.git.assert_not_called()
+        trial = Mock(return_value=0)
+        with patch.object(P, "kvm_report", return_value="test"), patch.object(P, "kvm_process", return_value=("ok", 0)), \
+                patch.object(P.runpy, "run_path", return_value={"trial": trial}):
+            self.assertEqual(P.main(), 0)
+        self.assertEqual(trial.call_args.args[-2:], ("c"*64, {"zinit": "a"*64, "p10k": "b"*64}))
+        self.assertEqual(set(os.environ), {"PATH", "LC_ALL"})
+
     def test_kvm_only(self):
         os.environ.update(PROBE_DEBIAN13="false", PROBE_KVM="true")
         info = Mock(st_mode=stat.S_IFCHR, st_rdev=os.makedev(10, 232))

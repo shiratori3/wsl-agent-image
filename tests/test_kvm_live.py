@@ -8,7 +8,7 @@ import runpy
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,11 +23,16 @@ class LiveTests(unittest.TestCase):
                    {"event": "SHUTDOWN", "data": {"guest": True, "reason": "guest-shutdown"}}]
         ok = b"KVM_LIVE OK baseline 7 " + b"a" * 64 + b"\n"
 
-        def result(messages, report=ok, rc=0):
+        def result(messages, report=ok, rc=0, stage="baseline"):
             return K["live_result"](subprocess.CompletedProcess([], rc, b"\n".join(json.dumps(m).encode()
-                                                                                   for m in messages), report))
+                                                                                   for m in messages), report), stage)
 
         self.assertEqual(result(replies), ok.decode().strip())
+        core = ok.replace(b"baseline", b"core")
+        self.assertEqual(result(replies, core, stage="core"), core.decode().strip())
+        self.assertEqual(result(replies, stage="core"), "KVM_LIVE ERROR serial")
+        with self.assertRaises(ValueError):
+            result(replies, stage=".*")
         for raw in (b"", ok + ok, b"::error::secret\n", ok.replace(b"baseline", b"core")):
             self.assertEqual(result(replies, raw), "KVM_LIVE ERROR serial")
         self.assertEqual(result(replies, rc=1), "KVM_LIVE ERROR qemu_1_other_other")
@@ -69,7 +74,7 @@ class LiveTests(unittest.TestCase):
 
     def test_audit(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(LIVE["audit"].__globals__, SIZE=32), \
-                patch("resource.setrlimit"), patch.dict(LIVE["BUILD"], verify_archive=lambda *a: None):
+                patch("subprocess.run") as child:
             work = Path(tmp)
             raw = work / "return.raw"
             raw.write_bytes(b"abc" + bytes(29))
@@ -79,11 +84,79 @@ class LiveTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     LIVE["audit"](work, size, sha)
                 (work / "candidate.tar.gz").unlink(missing_ok=True)
+            child.assert_not_called()
+            child.return_value.returncode = 0
             LIVE["audit"](work, 3, digest)
             self.assertEqual((work / "candidate.tar.gz").read_bytes(), b"abc")
+            cmd = child.call_args.args[0]
+            self.assertEqual(cmd[0], "/usr/bin/prlimit")
+            self.assertIn("--as=3221225472", cmd)
+            self.assertEqual(cmd[-3:], ("--audit", "baseline", digest))
+            self.assertEqual(child.call_args.kwargs["stderr"], subprocess.DEVNULL)
+            (work / "candidate.tar.gz").unlink()
+            child.return_value.returncode = 1
+            with self.assertRaises(ValueError):
+                LIVE["audit"](work, 3, digest, "core")
+            self.assertEqual(child.call_args.args[0][-3:], ("--audit", "core", digest))
+            (work / "candidate.tar.gz").unlink()
+            raw.write_bytes(b"abc" + bytes(28) + b"x")
+            with self.assertRaises(ValueError):
+                LIVE["audit"](work, 3, digest)
+            self.assertEqual(child.call_count, 2)
+
+    def test_serial_handoff(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = Path(tmp)
+            b = a / "second"
+            b.mkdir()
+            for d in (a, b):
+                for leaf in (*LIVE["BOOT"], "input.raw"):
+                    (d / leaf).write_bytes(b"iso")
+                    (d / leaf).chmod(0o444)
+            first = hashlib.sha256(b"baseline").hexdigest()
+            events = []
+
+            def launch(source, *, qemu_dir, output, stage):
+                events.append(("launch", stage))
+                self.assertEqual(qemu_dir, a if stage == "baseline" else b)
+                self.assertEqual(output.read(), bytes(32))
+                output.seek(0)
+                output.write(stage.encode())
+                digest = hashlib.sha256(stage.encode()).hexdigest()
+                return f"KVM_LIVE OK {stage} {len(stage)} {digest}", 0
+
+            def child(cmd, **kwargs):
+                events.append(("audit", cmd[-2]))
+                return subprocess.CompletedProcess(cmd, 0)
+
+            def handoff(work, archive, digest, sources):
+                self.assertEqual((work, archive.read_bytes(), digest, sources), (a, b"baseline", first, "inputs"))
+                self.assertEqual(archive.stat().st_mode & 0o777, 0o400)
+                events.append(("handoff", "readonly"))
+                return b
+
+            with patch.dict(LIVE["baseline"].__globals__, capacity=Mock(), media=Mock(), SIZE=32,
+                            core_sources=Mock(return_value="inputs"), handoff=handoff), \
+                    patch.dict(LIVE["MATERIALS"], ISO_SHA256=hashlib.sha256(b"iso").hexdigest()), \
+                    patch("subprocess.run", side_effect=child):
+                self.assertEqual(LIVE["baseline"](a, None, b"source", launch, "a"*64, {}), 0)
+            self.assertEqual(events, [("launch", "baseline"), ("audit", "baseline"), ("handoff", "readonly"),
+                                      ("launch", "core"), ("audit", "core")])
+
+    def test_no_second_on_failure_or_baseline_only(self):
+        handoff = Mock(side_effect=AssertionError)
+        with patch.dict(LIVE["baseline"].__globals__, capacity=Mock(), media=Mock(), core_sources=Mock(),
+                        run_vm=Mock(side_effect=ValueError), handoff=handoff):
+            with self.assertRaises(ValueError):
+                LIVE["baseline"](None, None, None, None, "a"*64, {})
+        with patch.dict(LIVE["baseline"].__globals__, capacity=Mock(), media=Mock(), handoff=handoff,
+                        core_sources=Mock(side_effect=AssertionError), run_vm=Mock(return_value=(None, None))):
+            self.assertEqual(LIVE["baseline"](None, None, None, None, "a"*64), 0)
+        handoff.assert_not_called()
 
     def test_gate(self):
         with patch.dict(os.environ, GITHUB_SHA="a" * 40), patch("subprocess.run", side_effect=AssertionError):
-            for stage, sha in (("baseline", ""), ("baseline", "A" * 64), ("api", "a" * 64), ("core", "a" * 64)):
+            for stage, sha in (("baseline", ""), ("baseline", "A" * 64), ("api", "a" * 64), ("core", "a" * 64),
+                               ("core-trial", "a" * 64)):
                 with patch.dict(os.environ, KVM_STAGE=stage, KVM_JOB_SHA=sha), self.assertRaises(ValueError):
                     P["approved_source"](kvm=True, process=True)
