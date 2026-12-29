@@ -1,5 +1,6 @@
 """只在内存替身中检查探针，不创建真实系统适配器，不调用任何特权入口。"""
 
+from contextlib import redirect_stderr, redirect_stdout
 import errno
 import importlib.util
 import io
@@ -18,6 +19,10 @@ ROOT = "10 1 8:1 / / rw - ext4 /dev/fake rw"
 PROC = "12 10 0:7 / /proc rw,nosuid,nodev,noexec - proc proc rw"
 TMP = "11 10 0:9 / /tmp rw,nosuid,nodev,noexec - tmpfs tmpfs rw,size=4096k"
 ORDER = ["/tmp", "proc", "run", "dev", "dev/pts", "dev/shm", "media"]
+V4 = "/proc/self/net/route"
+V6 = "/proc/self/net/ipv6_route"
+HEADER = b"Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT     \n"
+REJECT = b"0" * 32 + b" 00 " + b"0" * 32 + b" 00 " + b"0" * 32 + b" ffffffff 00000001 00000000 00200200       lo\n"
 
 
 class Fake:
@@ -122,10 +127,14 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(fake.events.count("verify"), 2)
 
     def rejected(self, fake, expected):
-        self.assertEqual(INNER.main(fake, fake.write), expected)
+        logs = io.StringIO()
+        with redirect_stdout(logs), redirect_stderr(logs):
+            result = INNER.main(fake, fake.write)
+        self.assertEqual(logs.getvalue(), "")
+        self.assertEqual(result, expected)
         self.assertEqual(fake.writes, [])
         self.assertEqual(fake.detached, [m[1] for m in reversed(fake.attached)])
-        if expected <= 42:
+        if expected <= 42 or expected >= 60:
             self.assertFalse(fake.attached)
         if expected <= 43:
             self.assertNotIn("mkdir proc", fake.events)
@@ -136,10 +145,10 @@ class ProbeTests(unittest.TestCase):
             fake = Fake()
             fake.status[key] = value
             self.rejected(fake, 40)
-        for flags in (0, 1, 9):
+        for flags, code in ((0, 73), (1, 73), (9, 74), (-1, 72), (None, 72), (0x10008, 72)):
             fake = Fake()
             fake.flags = flags
-            self.rejected(fake, 41)
+            self.rejected(fake, code)
         for lines in ([], ["broken"], [ROOT], [ROOT, PROC.replace("- proc", "- tmpfs")],
                       [ROOT, ROOT, PROC], [ROOT.replace(" - ", " unbindable - "), PROC],
                       *([ROOT, PROC, TMP.replace(" - ", f" {kind}:2 - ")] for kind in ("shared", "master", "propagate_from"))):
@@ -186,19 +195,99 @@ class ProbeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             INNER.Linux.tmp_device(None)
 
-    def test_network_and_readonly(self):
+    def setup_network(self):
         INNER.socket.if_nameindex.return_value = [(1, "lo")]
         INNER.fcntl.ioctl.return_value = struct.pack("16sH22x", b"lo", 8)
-        routes = {"/proc/self/net/route": "Iface Destination\n",
-                  "/proc/self/net/ipv6_route": "0 0 0 0 0 0 0 0 00200200 lo\n"}
-        INNER.open.side_effect = lambda name, **kw: io.StringIO(routes[name])
-        self.assertEqual(INNER.Linux.network(None), 8)
-        for path in routes:
-            with patch.dict(routes, {path: routes[path] + "0 0 0 0 0 0 0 0 00000001 lo\n"}), self.assertRaises(ValueError):
-                INNER.Linux.network(None)
-        INNER.socket.if_nameindex.return_value.append((2, "eth0"))
-        with self.assertRaises(ValueError):
-            INNER.Linux.network(None)
+        self.routes = {V4: HEADER, V6: REJECT}
+
+        def read(name, mode):
+            self.assertEqual(mode, "rb")
+            item = self.routes[name]
+            if isinstance(item, Exception):
+                raise item
+            return io.BytesIO(item) if isinstance(item, bytes) else item
+
+        INNER.open.side_effect = read
+
+    def network_failure(self, code):
+        fake = Fake()
+        fake.network = lambda: INNER.Linux.network(None)
+        fake.mounts = Mock(side_effect=AssertionError)
+        self.rejected(fake, code)
+        fake.mounts.assert_not_called()
+        self.assertEqual(fake.events, ["identity"])
+
+    def test_interface_enumeration(self):
+        self.setup_network()
+        for entries in ([], [(2, "private")], [(1, "lo"), (2, "lo")], [(1, "lo"), (1, "extra")],
+                        [(0, "lo")], [(True, "lo")], [(1, "lo", "extra")], [None], None):
+            INNER.socket.if_nameindex.return_value = entries
+            self.network_failure(61)
+        INNER.socket.if_nameindex.return_value = [(1, "lo"), (2, "private::warning::")]
+        self.network_failure(62)
+        INNER.open.assert_not_called()
+        INNER.socket.socket.assert_not_called()
+
+    def test_routes(self):
+        self.setup_network()
+        for bad in (b"", b"Iface_GARBAGE\n", HEADER.rstrip(), HEADER.replace(b"Mask", b"secret"), HEADER + b"\n"):
+            self.routes[V4] = bad
+            self.network_failure(65 if bad == HEADER + b"\n" else 64)
+        self.routes[V4] = HEADER + b"private\n"
+        self.network_failure(65)
+        self.assertTrue(all(call.args[0] == V4 for call in INNER.open.call_args_list))
+        self.routes[V4] = HEADER
+        for bad in (b"\n", REJECT[:-1], REJECT[1:], REJECT.replace(b" 00 ", b" 81 "),
+                    REJECT.replace(b"00200200", b"00_00200"), REJECT.replace(b"00200200", b"-1"),
+                    REJECT.replace(b"lo", b"\xff"), REJECT.replace(b"lo", b"lo extra")):
+            self.routes[V6] = bad
+            self.network_failure(67)
+        self.routes[V6] = REJECT.replace(b"lo", b"private")
+        self.network_failure(68)
+        self.routes[V6] = REJECT + REJECT.replace(b"00200200", b"00000001")
+        self.network_failure(69)
+        INNER.socket.socket.assert_not_called()
+
+    def test_read_errors(self):
+        self.setup_network()
+        for reason, offset in ((errno.EIO, 0), (errno.EPERM, 20), (errno.EACCES, 20)):
+            error = OSError(reason, "secret::error::")
+            for obj, method, code in ((INNER.socket, "if_nameindex", 60), (INNER.socket, "socket", 70),
+                                      (INNER.fcntl, "ioctl", 71)):
+                with patch.object(obj, method, side_effect=error):
+                    self.network_failure(code + offset)
+            for name, code in ((V4, 63), (V6, 66)):
+                with patch.dict(self.routes, {name: error}):
+                    self.network_failure(code + offset)
+        for path in (V4, V6):
+            stream = MagicMock()
+            stream.__enter__.return_value = stream
+            stream.readline.return_value = HEADER
+            stream.read.side_effect = stream.__iter__.side_effect = FileNotFoundError(errno.ENOENT, "secret")
+            with patch.dict(self.routes, {path: stream}):
+                self.network_failure(63 if path == V4 else 66)
+        self.routes[V6] = FileNotFoundError()
+        self.network_failure(66)
+        with patch.object(INNER.socket, "if_nameindex", side_effect=RuntimeError("secret")):
+            self.network_failure(60)
+
+    def test_flags_and_network_success(self):
+        self.setup_network()
+        for bad in (b"", b"lo", b"lo" + bytes(39), struct.pack("16sH22x", b"not-lo", 8), None):
+            with patch.object(INNER.fcntl, "ioctl", return_value=bad):
+                self.network_failure(72)
+        for flags, code in ((0, 73), (9, 74)):
+            with patch.object(INNER.fcntl, "ioctl", return_value=struct.pack("16sH22x", b"lo", flags)):
+                self.network_failure(code)
+        for routes in (b"", REJECT * 3, FileNotFoundError(errno.ENOENT, "secret")):
+            self.routes[V6] = routes
+            self.assertEqual(INNER.Linux.network(None), 8)
+        INNER.socket.socket.assert_called_with(INNER.socket.AF_UNIX, INNER.socket.SOCK_DGRAM)
+        local = INNER.socket.socket.return_value.__enter__.return_value
+        INNER.fcntl.ioctl.assert_called_with(local, 0x8913, struct.pack("16s24x", b"lo"))
+        self.assertEqual(local.method_calls, [])
+
+    def test_readonly(self):
         INNER.os.ST_RDONLY, INNER.os.ST_NOSUID, INNER.os.ST_NODEV, INNER.os.ST_NOEXEC = 1, 2, 4, 8
         INNER.os.statvfs.return_value.f_flag = 15
         INNER.open.side_effect = [OSError(errno.EROFS, ""), io.BytesIO()]

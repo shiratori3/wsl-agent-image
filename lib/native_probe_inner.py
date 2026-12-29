@@ -1,9 +1,11 @@
 """仅供外层在新命名空间中从标准输入执行。无参数、无宿主文件写入，仅成功时握手。"""
 
+from contextlib import contextmanager
 import ctypes
 import errno
 import fcntl
 import os
+import re
 import socket
 import stat
 import struct
@@ -20,6 +22,54 @@ NODES = (("null", 1, 3), ("zero", 1, 5), ("full", 1, 7), ("random", 1, 8),
 def check(ok):
     if not ok:
         raise ValueError
+
+
+class NetworkError(Exception):
+    """仅携带固定的断网检查失败码。"""
+
+
+@contextmanager
+def network_operation(code):
+    try:
+        yield
+    except NetworkError:
+        raise
+    except OSError as exc:
+        denied = exc.errno in (errno.EACCES, errno.EPERM)
+        raise NetworkError(code + 20 if denied else code) from None
+    except Exception:
+        raise NetworkError(code) from None
+
+
+def network_check(ok, code):
+    if not ok:
+        raise NetworkError(code)
+
+
+def check_routes():
+    with network_operation(63):
+        with open("/proc/self/net/route", "rb") as stream:
+            header = stream.readline()
+            expected = b"Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT"
+            network_check(re.fullmatch(rb"[A-Za-z \t]+\n", header) and header.split() == expected.split(), 64)
+            network_check(stream.read() == b"", 65)
+    with network_operation(66):
+        try:
+            stream = open("/proc/self/net/ipv6_route", "rb")
+        except FileNotFoundError as exc:
+            if exc.errno == errno.ENOENT:
+                return  # 只允许打开时内核未提供 IPv6 表，不能忽略后续读取失败。
+            raise
+        with stream:
+            for line in stream:
+                fields = line.split()
+                widths = (32, 2, 32, 2, 32, 8, 8, 8, 8)
+                network_check(re.fullmatch(rb"[!-~ \t]+\n", line) and len(fields) == 10 and
+                              all(len(value) == width and re.fullmatch(rb"[0-9a-fA-F]+", value)
+                                  for value, width in zip(fields[:9], widths, strict=True)) and
+                              int(fields[1], 16) <= 128 and int(fields[3], 16) <= 128, 67)
+                network_check(fields[9] == b"lo", 68)
+                network_check(int(fields[8], 16) & 0x200, 69)  # 仅允许 RTF_REJECT。
 
 
 class Linux:
@@ -47,21 +97,21 @@ class Linux:
 
     def network(self):
         # 不依赖继承的 sysfs 视图；只在本地未连接套接字上查询当前网络空间的接口标志。
-        names = [name for _, name in socket.if_nameindex()]
-        check(names == ["lo"])
-        with open("/proc/self/net/route", encoding="ascii") as stream:
-            check(next(stream).startswith("Iface") and not stream.read().strip())
-        try:
-            with open("/proc/self/net/ipv6_route", encoding="ascii") as stream:
-                for line in stream:
-                    fields = line.split()
-                    # 空网络空间仍可能列出内核的 IPv6 拒绝路由（RTF_REJECT）。
-                    check(len(fields) == 10 and fields[9] == "lo" and int(fields[8], 16) & 0x200)
-        except FileNotFoundError:
-            pass  # 内核未启用 IPv6；其他读取失败不放行。
-        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
-            flags = fcntl.ioctl(sock, 0x8913, struct.pack("16s24x", b"lo"))  # SIOCGIFFLAGS
-        return struct.unpack_from("H", flags, 16)[0]
+        with network_operation(60):
+            interfaces = socket.if_nameindex()
+        network_check(type(interfaces) is list and all(
+            type(item) is tuple and len(item) == 2 and type(item[0]) is int and item[0] > 0
+            and type(item[1]) is str and item[1] for item in interfaces), 61)
+        names = {name for _, name in interfaces}
+        network_check("lo" in names and len(names) == len(interfaces) == len({i for i, _ in interfaces}), 61)
+        network_check(names == {"lo"}, 62)
+        check_routes()
+        with network_operation(70):
+            with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
+                with network_operation(71):
+                    reply = fcntl.ioctl(sock, 0x8913, struct.pack("16s24x", b"lo"))  # SIOCGIFFLAGS
+        network_check(type(reply) is bytes and len(reply) == 40 and reply[:16] == struct.pack("16s", b"lo"), 72)
+        return struct.unpack_from("H", reply, 16)[0]
 
     def mounts(self):
         with open("/proc/self/mountinfo", encoding="ascii", errors="surrogateescape") as stream:
@@ -140,8 +190,15 @@ def probe(system):
         for key in ("CapEff", "CapPrm", "CapBnd", "CapInh", "CapAmb"):
             check(int(status[key], 16) == (0 if key in ("CapInh", "CapAmb") else CAPS))
         result = 41
-        flags = system.network()
-        check(flags & 0x8 and not flags & 0x1)  # IFF_LOOPBACK 且未设置 IFF_UP
+        try:
+            flags = system.network()
+            network_check(type(flags) is int and 0 <= flags <= 0xffff, 72)
+            network_check(flags & 0x8, 73)  # IFF_LOOPBACK
+            network_check(not flags & 0x1, 74)  # 禁止 IFF_UP
+        except NetworkError as exc:
+            code, = exc.args
+            check(type(code) is int and (60 <= code <= 74 or code in (80, 83, 86, 90, 91)))
+            return code
         result = 42
         initial = system.mounts()
         private_mounts(initial)

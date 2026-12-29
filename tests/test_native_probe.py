@@ -138,3 +138,22 @@ class NativeProbeTests(unittest.TestCase):
         self.view.side_effect = [b"before", b"before", b"before", b"after"]
         self.assertEqual(P.probe(), "外层超时，无法确认清理")
         self.assertEqual(P.probe(), "外层超时，父挂载视图变化")
+
+    def test_network_codes_require_clean_streams_and_unchanged_parent(self):
+        self.enterContext(patch.object(P, "approved_source", return_value=SOURCE))
+        self.assertEqual(set(P.NETWORK_FAILURES), {41, *range(60, 75), 80, 83, 86, 90, 91})
+        self.assertTrue(P.NETWORK_FAILURES.keys().isdisjoint(P.FAILURES))
+        for code, label in P.NETWORK_FAILURES.items():
+            with self.subTest(code=code):
+                self.run.return_value = subprocess.CompletedProcess([], code, b"", b"")
+                self.assertEqual(P.probe(), f"断网检查（{code}）：{label}；父挂载视图未变")
+                self.assertEqual(P.main(), 1)
+        for code, out, err in ((61, OK, b""), (69, b"", b"::error::secret"), (71, b"\xffsecret", b""),
+                               (79, b"", b""), (-9, b"", b"")):
+            self.run.return_value = subprocess.CompletedProcess([], code, out, err)
+            self.assertEqual(P.probe(), "启动、信号或结果协议异常")
+        self.run.return_value = subprocess.CompletedProcess([], 65, b"", b"")
+        self.view.side_effect = [b"before", b"after"]
+        self.assertEqual(P.probe(), "父挂载视图变化")
+        self.assertFalse(self.output.getvalue())
+        self.assertNotRegex(self.errors.getvalue(), r"secret|::|Traceback|/proc|/sys|[0-9]+\.[0-9]+\.")

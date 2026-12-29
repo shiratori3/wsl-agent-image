@@ -12,7 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 CI = runpy.run_path(str(ROOT / "lib/seed_ci.py"))
 INNER = "lib/native_probe_inner.py"
-INNER_SHA256 = "27e950ac2ac7c0260f08e96e4ef8be18ea84846b40efb7b2827d1dd1d0bbc507"
+INNER_SHA256 = "b94c17540cbba4f2f383eb429aa203da3b9373051cdcff1e7f536a1c76640d53"
 PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
 # sudo 前后分别清空环境。受限的 timeout 监督整个 unshare 进程组，隔离内不启动构建程序。
 COMMAND = (
@@ -23,8 +23,17 @@ COMMAND = (
     "/usr/bin/unshare", "--mount", "--propagation", "private", "--pid", "--ipc", "--net",
     "--fork", "--kill-child", "--mount-proc", "--", "/usr/bin/python3", "-IBS", "-",
 )
+NETWORK_FAILURES = {
+    41: "检查异常", 60: "接口枚举失败", 61: "接口集合缺失或异常", 62: "存在额外接口",
+    63: "IPv4 路由表读取失败", 64: "IPv4 路由表头异常", 65: "IPv4 路由表有记录",
+    66: "IPv6 路由表读取失败", 67: "IPv6 路由记录格式异常", 68: "IPv6 路由不属于回环接口",
+    69: "IPv6 路由未标记为拒绝", 70: "本地查询套接字创建失败", 71: "接口标志查询失败",
+    72: "接口标志响应异常", 73: "缺少回环标志", 74: "回环接口已启用",
+    80: "接口枚举被拒绝", 83: "IPv4 路由表读取被拒绝", 86: "IPv6 路由表读取被拒绝",
+    90: "本地查询套接字创建被拒绝", 91: "接口标志查询被拒绝",
+}
 FAILURES = {
-    40: "身份、PID 或能力集合", 41: "断网", 42: "挂载传播", 43: "私有暂存",
+    40: "身份、PID 或能力集合", 42: "挂载传播", 43: "私有暂存",
     44: "proc", 45: "tmpfs", 46: "devpts", 47: "设备节点", 48: "合成绑定",
     49: "只读重挂", 50: "卸载或清理", 51: "探针异常", 124: "执行超时",
 }
@@ -84,6 +93,9 @@ def probe():
     if result.returncode == 0 and result.stdout == b"NATIVE_PROBE_OK\n" and not result.stderr:
         return None
     if not result.stdout:
+        if not result.stderr and result.returncode in NETWORK_FAILURES:
+            code = result.returncode
+            return f"断网检查（{code}）：{NETWORK_FAILURES[code]}；父挂载视图未变"
         if not result.stderr and result.returncode in FAILURES:
             return FAILURES[result.returncode]
         # 只匹配本命令可能出现的固定原句。其他启动错误和子进程输出一律不转发。
