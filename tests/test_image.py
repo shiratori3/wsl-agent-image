@@ -38,10 +38,11 @@ class ImageTests(unittest.TestCase):
 
     def fixture(self, image):
         self.distro = image.DISTRO
+        self.profile = image.PROFILE
         self.root = self.base / "rootfs"
         self.out = self.base / ("out" if self.distro == "debian-13" else image.SLUG)
         self.archive = self.out / image.SPEC["archive"]
-        self.put(image.MARKER, image.SLUG + "-v1\n")
+        self.put(image.MARKER, image.MARKER_TEXT)
         self.put("usr/lib/os-release", 'ID={id}\nVERSION_ID="{version}"\nVERSION_CODENAME={codename}\n'.format(**image.SPEC))
         (self.root / "etc/os-release").symlink_to("../usr/lib/os-release")
         packages = ["dpkg", "libatomic1"]
@@ -70,6 +71,9 @@ class ImageTests(unittest.TestCase):
             data = source.read_bytes()
             if source.parent == IMAGE.parent / "assets/base" and name != image.WSLG_RESTART:
                 data = image.TEAM["runtime"](data)
+            if name == image.WINDOWS_BIND and not image.FULL:
+                data = data.replace(f"{image.SLUG}-v1".encode(), image.MARKER_TEXT.strip().encode())
+                data = data.replace("；已改密的 agent 可运行 just -g recover windows rebind 系统目录".encode(), b"")
             (self.root / name).write_bytes(data)
         for name, target in image.WINDOWS_LINKS.items():
             (self.root / name).symlink_to(target)
@@ -85,12 +89,34 @@ class ImageTests(unittest.TestCase):
         for path, source in {
             "etc/resolv.conf": "base/resolv.conf",
             "etc/wsl.conf": "base/wsl.conf",
-            "home/agent/.paseo/config.json": "apps/paseo.json",
-            "home/agent/.config/magpie/settings.json": "apps/magpie-settings.json",
             image.MISE_CONFIG: "apps/mise.toml",
             **{path: "apps/" + source for path, source in image.PACKAGE_SOURCES.items()},
         }.items():
             self.put(path, (IMAGE.parent / "assets" / source).read_text())
+        if image.FULL:
+            self.service_fixture(image)
+        else:
+            self.paseo_tree = ""
+            for name, target in image.LEAN_LINKS.items():
+                link = self.root / name
+                link.parent.mkdir(parents=True, exist_ok=True)
+                link.symlink_to(target)
+        for name, (data, mode, _) in image.TEAM_FILES.items():
+            self.put(name, data)
+            (self.root / name).chmod(mode)
+        (self.root / "usr/local/share" / image.SLUG).chmod(0o755)
+        for name, target in image.SKILL_LINKS.items():
+            self.put(target.lstrip("/") + "/SKILL.md", "fixture")
+            (self.root / target.lstrip("/") / "SKILL.md").chmod(0o644)
+            link = self.root / name
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(target)
+        version = tomllib.loads((self.root / image.MISE_CONFIG).read_text())["tools"]["node"]
+        node = image.AGENT + f".local/share/mise/installs/node/{version}/bin/node"
+        self.put(node, "fixture")
+        (self.root / node).chmod(0o755)
+
+    def service_fixture(self, image):
         for name in image.MODEL_FILES:
             self.put(image.MODEL_ROOT + "0123456789ab/" + name, "fixture")
         self.put(image.BETTER_PASEO_MANIFEST, json.dumps({
@@ -112,20 +138,6 @@ class ImageTests(unittest.TestCase):
                 "name": spec["name"], "version": spec["version"], "license": "MIT",
             }))
         self.put(image.MAGPIE_CONFIG, json.dumps({"plugins": entries}))
-        for name, (data, mode, _) in image.TEAM_FILES.items():
-            self.put(name, data)
-            (self.root / name).chmod(mode)
-        (self.root / "usr/local/share" / image.SLUG).chmod(0o755)
-        for name, target in image.SKILL_LINKS.items():
-            self.put(target.lstrip("/") + "/SKILL.md", "fixture")
-            (self.root / target.lstrip("/") / "SKILL.md").chmod(0o644)
-            link = self.root / name
-            link.parent.mkdir(parents=True, exist_ok=True)
-            link.symlink_to(target)
-        version = tomllib.loads((self.root / image.MISE_CONFIG).read_text())["tools"]["node"]
-        node = image.AGENT + f".local/share/mise/installs/node/{version}/bin/node"
-        self.put(node, "fixture")
-        (self.root / node).chmod(0o755)
 
     def put(self, target, value):
         path = self.root / target
@@ -144,6 +156,7 @@ import hashlib, sys, importlib.util
 spec = importlib.util.spec_from_file_location("image", sys.argv.pop(1))
 image = importlib.util.module_from_spec(spec)
 image.DISTRO = sys.argv.pop(1)
+image.PROFILE = sys.argv.pop(1)
 spec.loader.exec_module(image)
 image.BETTER_PASEO_TREE = sys.argv.pop(1)
 image.TEAM_FILES = {k: (b, mode, 0) for k, (b, mode, _) in image.TEAM_FILES.items()}
@@ -155,8 +168,9 @@ image.TOOL_FILES = {k: (hashlib.sha256(b'fixture\\n').hexdigest(), mode)
 image.OPTIONAL_FILES = {k: hashlib.sha256(k.encode()).hexdigest() for k in image.OPTIONAL_FILES}
 sys.exit(image.main())
 """
-        return subprocess.run([sys.executable, "-B", "-c", fixture, str(IMAGE), self.distro, self.paseo_tree, args[0],
-                               "--distro", self.distro, *map(str, args[1:])],
+        profile = [] if self.profile == "full" else ["--profile", self.profile]
+        return subprocess.run([sys.executable, "-B", "-c", fixture, str(IMAGE), self.distro, self.profile,
+                               self.paseo_tree, args[0], "--distro", self.distro, *profile, *map(str, args[1:])],
                               env={**os.environ, "TAR_OPTIONS": f"--owner={owner} --group=0"},
                               text=True, capture_output=True, timeout=10)
 

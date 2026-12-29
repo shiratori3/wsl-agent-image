@@ -1,0 +1,92 @@
+name: 私有系统基线与 Core
+
+on:
+  workflow_dispatch:
+    inputs:
+      distro:
+        description: 本次仅构建一个发行版
+        required: true
+        type: choice
+        default: debian-13
+        options: [debian-13, ubuntu-24.04]
+      reviewed:
+        description: 已审核此提交的构建材料、来源、摘要与许可，允许所选操作
+        required: true
+        type: boolean
+        default: false
+      initialize:
+        description: 仅当该产品尚无受保护的基线记录时，允许首次冷构建
+        type: boolean
+        default: false
+      publish:
+        description: 申请独立审批后发布到预建私有 GHCR 包（默认只试构建）
+        type: boolean
+        default: false
+
+# 不给公开仓的工作流授予私有包访问权，避免 fork 间接取得读取能力。
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  seed:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'shiratori3/wsl-agent-image' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.workflow_ref == 'shiratori3/wsl-agent-image/.github/workflows/seed.yml@refs/heads/main' &&
+      github.workflow_sha == github.sha && github.run_attempt == '1' &&
+      inputs.reviewed && (inputs.distro == 'debian-13' || inputs.distro == 'ubuntu-24.04')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    concurrency: seed-${{ inputs.distro }}
+    # 两个环境均只允许 main；发布环境必须启用必需审查者、禁止自审与绕过。
+    environment: ${{ inputs.publish && 'seed-publish' || 'seed-build' }}
+    env:
+      SEED_DISTRO: ${{ inputs.distro }}
+      SEED_REVIEWED: ${{ inputs.reviewed }}
+      SEED_INITIALIZE: ${{ inputs.initialize }}
+      SEED_PUBLISH: ${{ inputs.publish }}
+    steps:
+      # Actions 表达式的字符串比较忽略大小写。先用 Bash 精确校验，再检出与注入包凭据。
+      - name: 精确核对来源及目标
+        shell: bash
+        run: |
+          [[ "$GITHUB_REPOSITORY" == shiratori3/wsl-agent-image ]]
+          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_REF_PROTECTED" == true ]]
+          [[ "$GITHUB_WORKFLOW_REF" == shiratori3/wsl-agent-image/.github/workflows/seed.yml@refs/heads/main ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_WORKFLOW_SHA" == "$GITHUB_SHA" ]]
+          [[ "$SEED_DISTRO" == debian-13 || "$SEED_DISTRO" == ubuntu-24.04 ]]
+          [[ "$SEED_REVIEWED" == true && "$SEED_INITIALIZE" =~ ^(true|false)$ && "$SEED_PUBLISH" =~ ^(true|false)$ ]]
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: 核对来源、权限、审批与配方，按需提取已批准基线
+        id: prepare
+        env:
+          SEED_API_TOKEN: ${{ github.token }}
+          SEED_READ_TOKEN: >-
+            ${{ (inputs.publish ||
+                 (inputs.distro == 'debian-13' && vars.SEED_DEBIAN_PIN != '') ||
+                 (inputs.distro == 'ubuntu-24.04' && vars.SEED_UBUNTU_PIN != ''))
+                && secrets.SEED_READ_TOKEN || '' }}
+          SEED_PACKAGE_ID: ${{ vars.SEED_PACKAGE_ID }}
+          SEED_DEBIAN_PIN: ${{ vars.SEED_DEBIAN_PIN }}
+          SEED_UBUNTU_PIN: ${{ vars.SEED_UBUNTU_PIN }}
+        run: python3 -IB lib/seed_ci.py prepare
+      - name: 无凭据构建并验收
+        id: build
+        env:
+          SEED_BASELINE: ${{ steps.prepare.outputs.baseline }}
+        run: python3 -IB lib/seed_ci.py build
+      - name: 复核后发布私有种子
+        if: ${{ success() && inputs.publish == true && inputs.reviewed == true }}
+        env:
+          SEED_API_TOKEN: ${{ github.token }}
+          SEED_WRITE_TOKEN: ${{ secrets.SEED_WRITE_TOKEN }}
+          SEED_PACKAGE_ID: ${{ vars.SEED_PACKAGE_ID }}
+          SEED_PREPARED_ID: ${{ steps.prepare.outputs.package_id }}
+          SEED_BASELINE: ${{ steps.build.outputs.baseline }}
+          SEED_CORE: ${{ steps.build.outputs.core }}
+        run: python3 -IB lib/seed_ci.py publish

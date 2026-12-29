@@ -212,6 +212,7 @@ main "$@"
         result = self.shell(
             r'''
 AGENT_DISTRO=$7
+if [[ $6 == lean ]]; then AGENT_PROFILE=core; fi
 source "$1"
 root=$2
 inputs=$3
@@ -253,6 +254,10 @@ env() {
        "$(printf '%s\n' "assets/base/$OS_ID.sources" assets/base/policy-rc.d base.sh build-resolv.conf | LC_ALL=C sort)" ]]
   else
     [[ -f "$root$BUILD/provision-apps.sh" && -f "$root$BUILD/assets/apps/fixture" ]]
+    if [[ $mode == lean ]]; then
+      cmp "$project/lib/profiles.py" "$root$BUILD/lib/profiles.py"
+      cmp "$project/assets/lean/fixture" "$root$BUILD/assets/lean/fixture"
+    fi
     if [[ $AGENT_DISTRO == ubuntu-24.04 && ( $phase == audit-noble || $phase == locked ) ]]; then
       cmp "$project/lib/system.ubuntu-24.04.lock" "$root$BUILD/system.ubuntu-24.04.lock"
       cmp "$project/lib/noble_tools.py" "$root$BUILD/lib/noble_tools.py"
@@ -332,6 +337,15 @@ in_namespace "$root" "$inputs" "$4" "${@:8}"
         (self.project / "lib/system.lock").write_text("Debian fixture\n")
         result, _ = self.namespace("ok", "locked")
         self.assert_ok(result)
+
+    def test_lean_namespace_stages_plan_and_templates(self):
+        (self.project / "lib/system.lock").write_text("Debian fixture\n")
+        (self.project / "lib/profiles.py").write_text("fixture\n")
+        (self.project / "assets/lean").mkdir()
+        (self.project / "assets/lean/fixture").write_text("fixture\n")
+        result, _ = self.namespace("lean", "locked")
+        self.assert_ok(result)
+        self.assertIn("AGENT_PROFILE=core", result.stdout.splitlines())
 
     def test_ubuntu_locked_namespace_rejects_application_residue(self):
         (self.project / "lib/system.ubuntu-24.04.lock").write_text("Ubuntu fixture\n")

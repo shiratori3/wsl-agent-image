@@ -4,6 +4,12 @@
 
 [首页](../README.md) · [首次登录](#首次登录与用户配置) · [常用命令](#实例常用命令) · [网络与软件源](#网络默认值与修改位置) · [共享服务](#应用与共享服务) · [选装组件](#可选组件与实例配置) · [内存额度](#应用组内存与交换额度) · [恢复 WSLg](#手动恢复-wslg-图形窗口)
 
+## 档位与实例命令
+
+除本节及明确说明外，本文配置中心、服务、凭据、历史、恢复和内存命令均针对 **Full**，不适用于 `core` 或 `agent` 精简档。档位由构建时选择，10 件或 17 件只表示 Windows 附件规格。各档都保留首次设置 `root`、`agent` 密码、Windows 命令绑定、Shell 和通用语言工具；系统 Docker 不自启，`agent` 不加入 docker 组。
+
+精简档使用独立的 `just -g` 入口；以普通 `agent` 运行 `just -g list` 查看本版命令，`just -g init` 继续首次设置，`just -g setup` 配置可选项。`agent` 档另带独立 OpenCode、RTK 和离线 Codex 选装；`core` 不带这些组件。精简档不带 Paseo、Magpie、Mihomo、共享服务、官方模板历史或统一服务凭据；具体流程以随包精简说明为准。更多选材及构建边界见[架构](../ARCHITECTURE.md#系统基线与应用配置的边界)，选项 `5` 的差异见[精简档升级](maintainers/UPGRADE.md#精简档升级)。
+
 ## Better Paseo
 
 新建母版预装并默认启用 Paseo 的 `roundreddot/better-paseo` 1.11.0，保留 Magpie 的 Qoder、Trae CN、WorkBuddy 和商汤小浣熊社区插件。Better Paseo 是非沙箱代码，可访问会话和工作区，默认联网查更新、获取站点图标，翻译可能向外部发送文本。详见[来源、构建、权限与许可](../assets/apps/README.md#better-paseo)。不会改动构建机的应用，也不会携带供应商登录态。

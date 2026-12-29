@@ -22,6 +22,8 @@ die() {
 }
 
 export AGENT_DISTRO=${AGENT_DISTRO-debian-13}
+export AGENT_PROFILE=${AGENT_PROFILE-full}
+case "$AGENT_PROFILE" in full|agent|core) ;; *) die "未知配置：$AGENT_PROFILE" ;; esac
 case "$AGENT_DISTRO" in
   debian-13)
     OS_ID=debian OS_VERSION=13 OS_SUITE=trixie IMAGE_NAME=debian13-agent SYSTEM_LOCK=system.lock
@@ -43,12 +45,12 @@ check_system_lock() {
 }
 
 is_locked_phase() {
-  [[ $1 == locked || $1 == audit-noble ]]
+  [[ $1 == locked || $1 == audit-noble || $1 == baseline || $1 == restore ]]
 }
 
 check_system_inputs() {
   if is_locked_phase "$1"; then check_system_lock "$BUILD"; fi
-  if [[ $OS_ID == ubuntu ]]; then
+  if [[ $OS_ID == ubuntu && $1 != restore ]]; then
     [[ -f "$BUILD/lib/noble_tools.py" ]] || die '缺少 Ubuntu 工具安装模块 noble_tools.py'
     [[ -d "$INPUTS/tools" ]] || die "缺少 Ubuntu 工具输入：$INPUTS/tools"
   fi
@@ -76,14 +78,14 @@ finish_namespace() {
 check_phase() {
   if [[ $OS_ID == ubuntu ]]; then
     if (( $# != 1 )) || ! is_locked_phase "$1"; then
-      die 'Ubuntu 24.04 仅允许 locked 或 audit-noble 阶段'
+      die 'Ubuntu 24.04 仅允许 locked 或 audit-noble、baseline、restore 阶段'
     fi
     return
   fi
   if [[ $# == 1 && $1 == audit-noble ]]; then
     die 'audit-noble 仅限 Ubuntu 24.04'
   fi
-  (( $# == 0 )) || [[ $# == 1 && ( "$1" == system || "$1" == apps || "$1" == locked ) ]] ||
+  (( $# == 0 )) || [[ $# == 1 && ( "$1" == system || "$1" == apps || "$1" == locked || "$1" == baseline || "$1" == restore ) ]] ||
     die "未知构建阶段: $*"
 }
 
@@ -111,14 +113,24 @@ in_namespace() {
   if is_locked_phase "$phase"; then
     install -m 0644 -- "$project/lib/$SYSTEM_LOCK" "$work/$SYSTEM_LOCK"
   fi
-  if [[ "$phase" == system ]]; then
+  if [[ $phase != system ]]; then mkdir -m 0755 -- "$media"; fi
+  if [[ $phase == system || $phase == baseline ]]; then
     install -Dm0644 -t "$work/assets/base" -- "$project/assets/base/"{"$OS_ID.sources",policy-rc.d}
+    if [[ $OS_ID == ubuntu ]]; then
+      install -Dm0644 -- "$project/lib/noble_tools.py" "$work/lib/noble_tools.py"
+    fi
   else
-    mkdir -m 0755 -- "$media"
     install -m 0644 -- "$project/lib/provision-apps.sh" "$work/provision-apps.sh"
-    cp -R -- "$project/assets/base" "$project/assets/apps" "$project/assets/setup" "$work/assets/"
+    if [[ $AGENT_PROFILE == full ]]; then
+      cp -R -- "$project/assets/base" "$project/assets/apps" "$project/assets/setup" "$work/assets/"
+    else
+      cp -R -- "$project/assets/." "$work/assets/"
+    fi
     check_local_assets "$work/assets"
     install -D -m 0644 -- "$project/lib/team.py" "$work/lib/team.py"
+    if [[ $AGENT_PROFILE != full || -f $project/lib/profiles.py ]]; then
+      install -m 0644 -- "$project/lib/profiles.py" "$work/lib/profiles.py"
+    fi
     install -m 0644 -- "$project/lib/official_history.py" "$work/lib/official_history.py"
     install -m 0644 -- "$project/components.lock.json" "$work/components.lock.json"
     if [[ $OS_ID == ubuntu ]]; then
@@ -127,7 +139,7 @@ in_namespace() {
       python3 -I -B "$project/lib/targets.py" stage "$work"
     fi
   fi
-  if [[ "$phase" != apps ]]; then
+  if [[ $phase != apps && $phase != restore ]]; then
     install -m 0644 -- /etc/resolv.conf "$work/build-resolv.conf"
   fi
   for var in HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy; do
@@ -155,7 +167,7 @@ in_namespace() {
   fi
 
   env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 TERM=dumb \
-    DEBIAN_FRONTEND=noninteractive SYSTEMD_OFFLINE=1 AGENT_DISTRO="$AGENT_DISTRO" \
+    DEBIAN_FRONTEND=noninteractive SYSTEMD_OFFLINE=1 AGENT_DISTRO="$AGENT_DISTRO" AGENT_PROFILE="$AGENT_PROFILE" \
     DEBIAN13_AGENT_DOCKER_SOURCE="${DEBIAN13_AGENT_DOCKER_SOURCE:-aliyun}" "${proxy_env[@]}" \
     chroot -- "$root" /bin/bash "$BUILD/base.sh" --chroot "${@:4}"
 
@@ -372,9 +384,11 @@ install_agent() {
   install -o agent -g agent -m 0644 -- "$assets/zshrc" /home/agent/.zshrc
   install -o agent -g agent -m 0644 -- "$assets/p10k.zsh" /home/agent/.p10k.zsh
   install -o agent -g agent -m 0644 -- "$assets/tmux.conf" /home/agent/.tmux.conf
-  install -D -m 0755 -- "$assets/$IMAGE_NAME-help" "/usr/local/bin/$IMAGE_NAME-help"
-  install -D -o root -g root -m 0755 -- "$assets/$IMAGE_NAME-init" "/usr/local/sbin/$IMAGE_NAME-init"
-  install -D -o root -g root -m 0755 -- "$assets/$IMAGE_NAME-terminal" "/usr/local/bin/$IMAGE_NAME-terminal"
+  if [[ $AGENT_PROFILE == full ]]; then
+    install -D -m 0755 -- "$assets/$IMAGE_NAME-help" "/usr/local/bin/$IMAGE_NAME-help"
+    install -D -o root -g root -m 0755 -- "$assets/$IMAGE_NAME-init" "/usr/local/sbin/$IMAGE_NAME-init"
+    install -D -o root -g root -m 0755 -- "$assets/$IMAGE_NAME-terminal" "/usr/local/bin/$IMAGE_NAME-terminal"
+  fi
   install -D -o root -g root -m 0755 -- "$assets/wslg-restart" /usr/local/bin/wslg-restart
   install_terminal_hooks /etc
 }
@@ -397,6 +411,17 @@ install_windows_links() {
   done
 }
 
+install_windows_binding() {
+  local source=$1 target=$2
+  install -D -o root -g root -m 0755 -- "$source" "$target"
+  if [[ $AGENT_PROFILE != full ]]; then
+    # Ubuntu 在进入 chroot 前已完成发行版展开；只改安装副本的标记。
+    grep -Fq -- "$IMAGE_NAME-v1" "$target" || die 'Windows 绑定程序缺少产品标记'
+    sed -i -e "s/$IMAGE_NAME-v1/$IMAGE_NAME-v1-$AGENT_PROFILE/g" \
+      -e 's/；已改密的 agent 可运行 just -g recover windows rebind 系统目录//' "$target"
+  fi
+}
+
 prepare_wsl() {
   local assets=$BUILD/assets/base
   # WSL 注入自身的 /init；不用基础归档可能带的发行版 OOBE 账号创建入口。
@@ -404,7 +429,7 @@ prepare_wsl() {
   install -m 0644 -- "$assets/wsl.conf" /etc/wsl.conf
   [[ ! -L /etc/$IMAGE_NAME-windows-root && ! -e /etc/$IMAGE_NAME-windows-root ]] ||
     die '母版不应包含 Windows 目录绑定'
-  install -D -o root -g root -m 0755 -- "$assets/$IMAGE_NAME-bind-windows" "/usr/local/sbin/$IMAGE_NAME-bind-windows"
+  install_windows_binding "$assets/$IMAGE_NAME-bind-windows" "/usr/local/sbin/$IMAGE_NAME-bind-windows"
   install_windows_links /usr/local/bin
   install -m 0644 -- "$assets/dnsmasq.conf" "/etc/$IMAGE_NAME-dnsmasq.conf"
   install -D -m 0644 -- "$assets/$DNS_UNIT" "/etc/systemd/system/$DNS_UNIT"
@@ -453,7 +478,9 @@ prepare_image_identity() {
 write_image_identity() {
   local etc=$1 dbus=$2
   prepare_image_identity "$etc" "$dbus"
-  printf '%s-v1\n' "$IMAGE_NAME" > "$BUILD/image-marker"
+  local suffix=''
+  if [[ $AGENT_PROFILE != full ]]; then suffix=-$AGENT_PROFILE; fi
+  printf '%s-v1%s\n' "$IMAGE_NAME" "$suffix" > "$BUILD/image-marker"
   install -m 0644 -- "$BUILD/image-marker" "$etc/$IMAGE_NAME-image"
 }
 
@@ -463,7 +490,12 @@ in_chroot() {
   log 'START 基础系统'
   check_base /etc/os-release
   check_system_inputs "$phase"
-  if [[ "$phase" == apps ]]; then
+  if [[ $phase == apps || $phase == restore ]]; then
+    if [[ $phase == restore ]]; then
+      [[ ! -e $INPUTS/system && ! -L $INPUTS/system ]] || die '恢复基线不应包含系统安装输入'
+      verify_locked_system "$BUILD/$SYSTEM_LOCK"
+      log 'OK restore：系统锁复核通过，未提供系统安装输入，跳过 apt-get'
+    fi
     check_system_packages
   else
     block_service_starts "$policy"
@@ -483,9 +515,10 @@ in_chroot() {
       install_system_packages
       install_docker_packages
     fi
-    if [[ "$phase" == system ]]; then
+    if [[ $phase == system || $phase == baseline ]]; then
       # 在发布缓存前确认本轮安装完整，避免后续构建反复命中不可用的系统层。
       check_system_packages
+      if [[ $OS_ID == ubuntu ]]; then trap - EXIT; fi
       restore_service_policy "$policy"
       finish_system_layer /etc /var/lib
       log 'OK 基础系统'

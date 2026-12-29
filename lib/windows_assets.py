@@ -142,7 +142,7 @@ def prepare(cache, output, offline=False, *, distro="debian-13"):
         publish(stage, output)
 
 
-def verify(delivery, *, complete=True, distro="debian-13"):
+def verify(delivery, *, complete=True, distro="debian-13", profile="full"):
     data, assets = manifest(distro)
     directory(delivery)
     directory(delivery / "files")
@@ -153,8 +153,8 @@ def verify(delivery, *, complete=True, distro="debian-13"):
     actual = {p.name for p in delivery.iterdir() if p.name != "files"}
     actual.update("files/" + p.name for p in (delivery / "files").iterdir())
     require(actual == required, "交付目录文件集合不匹配：" + "、".join(sorted(actual ^ required)))
-    if distro == "ubuntu-24.04":
-        image = runpy.run_path(str(PROJECT / "image.py"), init_globals={"DISTRO": distro})
+    if distro == "ubuntu-24.04" or profile != "full":
+        image = runpy.run_path(str(PROJECT / "image.py"), init_globals={"DISTRO": distro, "PROFILE": profile})
         expected = image["delivery_files"]()
     else:
         expected = {name: read(PROJECT / name) for name in (PACKAGES["SCRIPT"], PACKAGES["MANIFEST"])}
@@ -162,7 +162,7 @@ def verify(delivery, *, complete=True, distro="debian-13"):
     expected[PACKAGES["BAT"]] = read(PROJECT / PACKAGES["BAT"])
     for name, content in expected.items():
         require(read(delivery / name) == content, f"交付文件与源码不符：{name}")
-    payload = PACKAGES["UPGRADE"]["bound"](read(delivery / PACKAGES["SCRIPT"]), distro)
+    payload = PACKAGES["UPGRADE"]["bound"](read(delivery / PACKAGES["SCRIPT"]), distro, profile)
     require(read(delivery / PACKAGES["PAYLOAD"]) == payload, "升级附件与源码绑定不匹配")
     sums = "".join(f"{sha(delivery / name)}  {name}\n" for name in base)
     require(read(delivery / PACKAGES["SUMS"]) == sums.encode(), "交付 SHA-256 清单不匹配")
@@ -172,12 +172,12 @@ def verify(delivery, *, complete=True, distro="debian-13"):
             print(f"OK {name} SHA-256={digest}")
 
 
-def attach(source, delivery, *, distro="debian-13"):
+def attach(source, delivery, *, distro="debian-13", profile="full"):
     # 只在未发布的 staging 内补件。复验全部内容后才由外层发布。
     directory(source)
     data, assets = manifest(distro)
     require({p.name for p in source.iterdir()} == assets.keys(), "附件目录文件集合不匹配")
-    verify(delivery, complete=False, distro=distro)
+    verify(delivery, complete=False, distro=distro, profile=profile)
     with tempfile.TemporaryDirectory(dir=delivery.parent, prefix=".attach-") as tmp:
         for name, (digest, _) in assets.items():
             check(source / name, digest, data, distro)
@@ -188,7 +188,7 @@ def attach(source, delivery, *, distro="debian-13"):
                 target = delivery / "files" / name
                 created[target] = (Path(tmp) / name).stat()
                 publish(Path(tmp) / name, target)
-            verify(delivery, distro=distro)
+            verify(delivery, distro=distro, profile=profile)
         except BaseException:
             for target, before in created.items():
                 if os.path.lexists(target) and os.path.samestat(before, target.lstat()):
@@ -208,6 +208,8 @@ def main():
     copy.add_argument("--delivery", required=True, type=Path)
     audit = commands.add_parser("verify", help="离线复核完整交付目录；RootFS 内部另用 image.py verify")
     audit.add_argument("delivery", type=Path)
+    for command in (copy, audit):
+        command.add_argument("--profile", choices=("core", "agent", "full"), default="full")
     for command in (fetch, copy, audit):
         command.add_argument("--distro", choices=("debian-13", "ubuntu-24.04"), default="debian-13")
     args = parser.parse_args()
@@ -217,9 +219,9 @@ def main():
         if args.mode == "prepare":
             prepare(args.cache, args.output, args.offline, distro=args.distro)
         elif args.mode == "attach":
-            attach(args.source, args.delivery, distro=args.distro)
+            attach(args.source, args.delivery, distro=args.distro, profile=args.profile)
         else:
-            verify(args.delivery, distro=args.distro)
+            verify(args.delivery, distro=args.distro, profile=args.profile)
         print("OK Windows 附件")
     except (OSError, ValueError, KeyError, TypeError, EOFError, subprocess.CalledProcessError,
             zipfile.BadZipFile, KeyboardInterrupt) as exc:

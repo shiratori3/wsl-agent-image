@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import io
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -305,6 +306,45 @@ main "$@"
                 self.assertEqual(self.pipeline(args=args).returncode, 2)
         self.assertFalse((self.root / "log").exists())
 
+    def test_no_baseline_under_writable_caches(self):
+        for suffix in ("", "-windows", "-root", "-root-windows"):
+            cache = self.project / ".tmp" / ("debian13-agent-reproduce" + suffix)
+            cache.mkdir(parents=True)
+            result = self.pipeline(args=["--build-baseline", cache / "layer"])
+            self.assertIn("可写下载缓存必须隔离", result.stderr)
+            self.assertFalse((self.root / "log").exists())
+
+    def test_lean_assembly_only_receives_baseline_offline(self):
+        # 替身仅走宿主预检，不执行容器内的归档恢复；真实解包另由基线往返测试覆盖。
+        layer = runpy.run_path(str(self.project / "lib/baseline.py"))
+        raw = layer["manifest"]("debian-13", "a" * 64)
+        digest = hashlib.sha256(raw).hexdigest()
+        baseline = self.root / "sealed"
+        baseline.mkdir()
+        (baseline / "baseline.json").write_bytes(raw)
+        (baseline / "system.tar.gz").touch()
+        args = ["--profile", "agent", "--baseline", baseline, "--baseline-sha256", digest,
+                "--reproduce-full", self.root / "delivery", "--windows-offline"]
+        for suffix in ("", "-windows"):
+            cache = self.project / ".tmp" / ("debian13-agent-reproduce" + suffix)
+            cache.mkdir(parents=True)
+            moved = baseline.rename(cache / "sealed")
+            result = self.pipeline(args=[*args[:3], moved, *args[4:]])
+            self.assertIn("可写下载缓存必须隔离", result.stderr)
+            self.assertFalse((self.root / "log").exists())
+            moved.rename(baseline)
+        result = self.pipeline(args=args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        preflight, windows, inputs, assembly = (self.root / "log").read_text().split("\nrun ")
+        for command in (preflight, windows, inputs):
+            self.assertNotIn(str(baseline), command)
+        self.assertIn("lib/profiles.py", inputs)
+        self.assertTrue(inputs.endswith("debian-13 agent apps"))
+        self.assertIn("--network none", assembly)
+        self.assertIn(f"src={baseline},dst=/baseline,readonly", assembly)
+        self.assertIn(f"agent {digest} --reproduce-full", assembly)
+        self.assertEqual((self.root / "log.steps").read_text().splitlines(), ["pack", "attach", "verify", "chown"])
+
     def check_sources(self, run, sources, extra_mounts):
         self.assertIn("--workdir /repo ", run)
         self.assertEqual(run.count("--mount type=bind,"), len(sources) + extra_mounts)
@@ -430,7 +470,8 @@ main "$@"
         self.assertIn("/linux,dst=/work,readonly", assembly)
         self.assertIn("/assets/windows,dst=/windows,readonly", assembly)
         self.assertNotIn("dst=/cache", assembly)
-        self.assertIn('lib/windows_assets.py attach --source /windows --delivery "$delivery" --distro "$4"', assembly)
+        self.assertIn('target=(--distro "$6" --profile "$3")', assembly)
+        self.assertIn('lib/windows_assets.py attach --source /windows --delivery "$delivery" "${target[@]}"', assembly)
         self.assertEqual((self.root / "log.steps").read_text().splitlines(), ["pack", "attach", "verify", "chown"])
         self.assertTrue((self.root / "new output/files/attached").exists())
         self.assertIn("RESULT 成功；临时目录：已清理", result.stdout)

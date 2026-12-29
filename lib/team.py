@@ -13,6 +13,11 @@ import tarfile
 
 
 BASE = Path(__file__).resolve().parents[1]
+PROFILE = (os.environ.get("AGENT_PROFILE", "full") if __name__ == "__main__"
+           else globals().get("PROFILE", "full"))
+LEAN = PROFILE != "full"
+if LEAN:
+    PLAN = runpy.run_path(str(BASE / "lib/profiles.py"))["plan"](PROFILE)
 DISTRO = (os.environ["AGENT_DISTRO"] if __name__ == "__main__"
           else globals().get("DISTRO", "debian-13"))
 if DISTRO == "debian-13":
@@ -36,12 +41,12 @@ LOCK = BASE / "components.lock.json"
 HOME = "home/agent/"
 SOURCE = HOME + ".local/share/chezmoi/"
 LIB = f"usr/local/lib/{SLUG}/"
-TARGETS = runpy.run_path(str(SETUP / "managed.py"))["TARGETS"]
+TARGETS = {} if LEAN else runpy.run_path(str(SETUP / "managed.py"))["TARGETS"]
 CHEZ = "usr/local/bin/chezmoi"
 LICENSE = "usr/local/share/doc/chezmoi/LICENSE"
 OPTIONAL = f"usr/local/share/{SLUG}/optional/"
 SKILL_LOCK = ASSETS / "apps/magpie-skills.lock.json"
-SKILLS = {name: spec for name, spec in sorted(json.loads(SKILL_LOCK.read_bytes())["skills"].items())
+SKILLS = {} if LEAN else {name: spec for name, spec in sorted(json.loads(SKILL_LOCK.read_bytes())["skills"].items())
           if spec["bundle"] is True}
 SKILL_ROOT = HOME + ".config/magpie/library/skills/"
 OPENCODE_SKILLS = HOME + ".config/opencode/skills/"
@@ -54,6 +59,8 @@ def skill_links():
 
 
 def skill_payload(inputs):
+    if LEAN:
+        return {}
     directory = inputs / "magpie-skills"
     if directory.is_symlink():
         raise ValueError(f"拒绝链接目录：{directory}")
@@ -107,7 +114,7 @@ def templates():
     return data
 
 
-HISTORY = runpy.run_path(str(BASE / "lib/official_history.py"), init_globals={"DISTRO": DISTRO})
+HISTORY = None if LEAN else runpy.run_path(str(BASE / "lib/official_history.py"), init_globals={"DISTRO": DISTRO})
 BUNDLE = f"usr/local/share/{SLUG}/official.bundle"
 
 
@@ -144,6 +151,9 @@ def versions(section="versions"):
 
 
 def payload():
+    if LEAN:
+        build = runpy.run_path(str(ASSETS / "lean/build.py"))["build"]
+        return build(PLAN, SLUG, runtime, LOCK)
     items = {}
     defaults = {}
     # 与用户全局配方同源，登录时只信任这份不受用户恢复操作影响的系统副本。
@@ -202,6 +212,13 @@ def payload():
 def optional_hashes():
     lock = json.loads(LOCK.read_bytes())
     packages = lock["packages"]
+    if LEAN:
+        if "codex" not in PLAN["packages"]:
+            return {}
+        codex = packages["codex"]
+        return {OPTIONAL + "codex": codex["sha256"],
+                **{OPTIONAL + "licenses/" + name: codex["licenses"][name]["sha256"]
+                   for name in ("codex.LICENSE", "codex.NOTICE")}}
     hashes = {
         "codex": packages["codex"]["sha256"],
         "mihomo": packages["mihomo"]["sha256"],
@@ -262,8 +279,10 @@ def installation(inputs):
 def check_instance_navigation():
     # 在副本首次登录前，用镜像自己的 just 检查全局查找、层级参数及帮助；
     # 不以 root 加载用户配方，也不执行 show 或任何初始化动作。
-    for args, expected in (([], "just -g list"), (["passwd", "magpie"], "just -g passwd magpie show"),
-                           (["memory"], "just -g memory status")):
+    checks = (([], "just -g list"), (["list"], "just -g setup")) if LEAN else (
+        ([], "just -g list"), (["passwd", "magpie"], "just -g passwd magpie show"),
+        (["memory"], "just -g memory status"))
+    for args, expected in checks:
         result = subprocess.run(
             ["/usr/bin/just", "--no-dotenv", "-g", *args], user=1000, group=1000, extra_groups=(),
             cwd="/home/agent", env={"PATH": "/usr/bin:/bin", "HOME": "/home/agent", "LANG": "C.UTF-8"},
@@ -271,6 +290,16 @@ def check_instance_navigation():
         )
         if expected not in result.stdout:
             raise RuntimeError("镜像内 just 未显示预期的实例命令导航")
+
+
+def replace_base_template(name, target, data):
+    # 只允许精简档从本次 staging 已安装的公共入口去掉完整档专属的加载阶段。
+    if (not LEAN or name != HOME + ".zshrc" or target.stat().st_nlink != 1
+            or target.read_bytes() != (ASSETS / "base/zshrc").read_bytes()):
+        raise ValueError(f"已有文件与模板冲突：{target}")
+    target.unlink()
+    with target.open("xb") as stream:
+        stream.write(data)
 
 
 def install():
@@ -298,8 +327,10 @@ def install():
             with data.open("rb") as src, target.open("xb") as dst:
                 shutil.copyfileobj(src, dst, 1024 * 1024)
         elif os.path.lexists(target):
-            if target.is_symlink() or not target.is_file() or target.read_bytes() != data:
+            if target.is_symlink() or not target.is_file():
                 raise ValueError(f"已有文件与模板冲突：{target}")
+            if target.read_bytes() != data:
+                replace_base_template(name, target, data)
         else:
             with target.open("xb") as stream:
                 stream.write(data)

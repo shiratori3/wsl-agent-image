@@ -73,8 +73,21 @@ source_mounts() {
 
 reproduce() {
   set -euo pipefail
-  local project=$1 output=$2 mode=$3 windows=${4:-} image=python:3.13.18-trixie
+  local project=$1 output=$2 mode=$3 windows=${4:-}
+  # 与已验双发行版构建机上的 Python 3.13.18 镜像一致，不随标签漂移。
+  local image=python:3.13.18-trixie@sha256:4ca8423dfe2f83e052f303093f7276642b5a493bec8dbb9bf57df3630ef4e115
   local distro=$5 product=$6 base_name=$7 base_sha=$8
+  local profile=${9:-full} baseline=${10:-} baseline_sha=${11:-} inputs_mode=all
+  local -a baseline_mount=()
+  if [[ $mode == --build-baseline ]]; then
+    inputs_mode=system
+  elif [[ -n $baseline ]]; then
+    # 不向联网容器提供基线。装配时再次按外部摘要校验私有快照。
+    [[ -d $baseline && $baseline != *,* && $baseline == "$(realpath -e -- "$baseline")" &&
+       $baseline_sha =~ ^[0-9a-f]{64}$ ]] || die '需要普通基线目录和独立的 SHA-256'
+    baseline_mount=(--mount "type=bind,src=$baseline,dst=/baseline,readonly")
+    inputs_mode=apps
+  fi
   # 带编译器的完整镜像只供无特权应用构建；断网装配使用已核对的精简镜像。
   local assembly=mirror.gcr.io/library/python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
   local tmp uid gid parent label
@@ -101,6 +114,16 @@ reproduce() {
   trap 'exit 143' TERM
   parent=$(realpath -e -- "$(dirname -- "$output")")
   output=$parent/$(basename -- "$output")
+  # 即使没有显式挂载 /baseline，也不能让联网容器从任一缓存路径看到基线。
+  local layer_path=$baseline cache_root
+  if [[ $mode == --build-baseline ]]; then layer_path=$output; fi
+  if [[ -n $layer_path ]]; then
+    for cache_root in "$tmp"/{debian13,ubuntu2404}-agent-reproduce{,-root}{,-windows}; do
+      cache_root=$(realpath -m -- "$cache_root")
+      [[ $layer_path != "$cache_root" && $layer_path != "$cache_root/"* &&
+         $cache_root != "$layer_path/"* ]] || die '锁定基线与可写下载缓存必须隔离'
+    done
+  fi
   [[ ! -e "$output" && ! -L "$output" ]] || die "不覆盖已有输出：$output"
   command -v docker >/dev/null || die '需要本地 Linux amd64 Docker'
   mkdir -p -- "$tmp"
@@ -130,6 +153,9 @@ reproduce() {
   local -a plugin_sources=() linux_sources=() windows_sources=()
   source_mounts plugin_sources "$project" lib/app_inputs.py assets/apps/{provision.py,magpie-plugins.lock.json}
   linux_sources=("${plugin_sources[@]}")
+  if [[ $profile != full && $inputs_mode != system ]]; then
+    source_mounts linux_sources "$project" lib/profiles.py
+  fi
   source_mounts linux_sources "$project" components.lock.json prepare_components.py prepare_skills.py \
     assets/apps/magpie-skills.lock.json lib/{reproduce.py,targets.py,noble_tools.py,system.lock,system.ubuntu-24.04.lock} \
     lib/app-locks/{dsh,paseo}/{package.json,package-lock.json}
@@ -159,6 +185,7 @@ reproduce() {
   source_mounts offline "$project" assets docs files lib build.sh components.lock.json image.py \
     prepare_components.py prepare_skills.py update_packages.py Prepare-WSL.bat Prepare-WSL.ps1
   printf '模式=版本复现 参数=%s 输出=%s 构建环境=%s 装配环境=%s 容器标签=%s\n' "$mode" "$output" "$image" "$assembly" "$label"
+  printf '输入阶段=%s 应用配置=%s\n' "$inputs_mode" "$profile"
   printf '工作目录=%s 暂存目录=%s 下载缓存=%s\n' "$repro_work" "$repro_stage" "$repro_cache"
   printf 'START 1/3 检查断网容器挂载权限和源码\n'
   docker run "${common[@]}" "${offline[@]}" \
@@ -167,12 +194,12 @@ reproduce() {
         bash build.sh --distro "$1" --check-target >/dev/null
       fi
       source lib/base.sh
-      check_local_assets assets
+      if [[ "$2" != system ]]; then check_local_assets assets; fi
       mount -t tmpfs tmpfs /tmp
       mkdir /tmp/proc
       mount -t proc proc /tmp/proc
       mknod /tmp/null c 1 3
-    ' preflight "$distro" || die '预检失败：请检查装配镜像、源码、Docker 挂载权限及 AppArmor 策略'
+    ' preflight "$distro" "$inputs_mode" || die '预检失败：请检查装配镜像、源码、Docker 挂载权限及 AppArmor 策略'
   printf 'OK 1/3 容器与源码\nSTART 2/3 获取锁定输入并构建应用\n'
   local -a restricted=("${common[@]}" --user "$builder" --cap-drop ALL --security-opt no-new-privileges
     -e HOME=/tmp "${proxy[@]}")
@@ -200,46 +227,58 @@ reproduce() {
   docker run "${restricted[@]}" "${linux_sources[@]}" \
     --mount "type=bind,src=$repro_cache,dst=/cache" --mount "type=bind,src=$linux_work,dst=/work" \
     "$image" python3 -I -B lib/reproduce.py \
-    "$base_name" "$base_sha" "$distro"
+    "$base_name" "$base_sha" "$distro" "$profile" "$inputs_mode"
   same_reproduction_work || die "工作目录身份不符：$repro_work"
-  printf 'START 断网构建 Better Paseo 并核验运行时\n'
-  record_reproduction_child "$linux_work/better-paseo"
-  local -a isolated=("${common[@]}" --user "$builder" --cap-drop ALL --security-opt no-new-privileges --network none
-    "${plugin_sources[@]}")
-  docker run "${isolated[@]}" --mount "type=bind,src=$linux_work/better-paseo,dst=/work" \
-    "$image" python3 -I -B lib/app_inputs.py compile-plugin
-  same_reproduction_work || die "工作目录身份不符：$repro_work"
-  docker run "${isolated[@]}" --mount "type=bind,src=$linux_work,dst=/work" \
-    "$image" python3 -I -B lib/app_inputs.py finish
-  printf 'OK Better Paseo 运行时与应用清单\n'
+  if [[ $inputs_mode != system && $profile == full ]]; then
+    printf 'START 断网构建 Better Paseo 并核验运行时\n'
+    record_reproduction_child "$linux_work/better-paseo"
+    local -a isolated=("${common[@]}" --user "$builder" --cap-drop ALL --security-opt no-new-privileges --network none
+      "${plugin_sources[@]}")
+    docker run "${isolated[@]}" --mount "type=bind,src=$linux_work/better-paseo,dst=/work" \
+      "$image" python3 -I -B lib/app_inputs.py compile-plugin
+    same_reproduction_work || die "工作目录身份不符：$repro_work"
+    docker run "${isolated[@]}" --mount "type=bind,src=$linux_work,dst=/work" \
+      "$image" python3 -I -B lib/app_inputs.py finish
+    printf 'OK Better Paseo 运行时与应用清单\n'
+  fi
   printf 'OK 2/3 锁定输入\nSTART 3/3 断网装配、封包与验收\n'
   same_reproduction_work || die "工作目录身份不符：$repro_work"
   same_reproduction_dir "$repro_stage" "$repro_stage_fd" || die "暂存目录身份不符：$repro_stage"
-  docker run "${common[@]}" "${offline[@]}" \
+  docker run "${common[@]}" "${offline[@]}" "${baseline_mount[@]}" \
     --mount "type=bind,src=$linux_work,dst=/work,readonly" "${assets_mount[@]}" \
     --mount "type=bind,src=$repro_stage,dst=/out" \
     "$assembly" bash -ec '
-      delivery=/out/$5
+      delivery=/out/$7
       cleanup_output() { rm -rf --one-file-system -- "$delivery"; }
       trap cleanup_output EXIT
       trap "exit 129" HUP
       trap "exit 130" INT
       trap "exit 143" TERM
-      bash build.sh --distro "$4" --locked-system --base /work/base.wsl --base-sha256 "$1" \
-        --inputs /work/inputs --rootfs /tmp/rootfs
-      python3 -I -B image.py pack --distro "$4" --rootfs /tmp/rootfs --output "$delivery" --version 1.1
-      if [[ $3 == --reproduce-full ]]; then
-        echo "START Windows 附件装配"
-        python3 -I -B lib/windows_assets.py attach --source /windows --delivery "$delivery" --distro "$4"
-        echo "OK Windows 附件装配"
+      base=(--base /work/base.wsl --base-sha256 "$1")
+      if [[ $5 == --build-baseline ]]; then
+        bash build.sh --distro "$6" --locked-baseline "${base[@]}" --inputs /work/inputs --rootfs "$delivery"
+      else
+        if [[ -n "$4" ]]; then base=(--baseline /baseline --baseline-sha256 "$4"); fi
+        target=(--distro "$6" --profile "$3")
+        bash build.sh "${target[@]}" "${base[@]}" --locked-system --inputs /work/inputs --rootfs /tmp/rootfs
+        python3 -I -B image.py pack "${target[@]}" --rootfs /tmp/rootfs --output "$delivery" --version 1.1
+        if [[ $5 == --reproduce-full ]]; then
+          echo "START Windows 附件装配"
+          python3 -I -B lib/windows_assets.py attach --source /windows --delivery "$delivery" "${target[@]}"
+          echo "OK Windows 附件装配"
+        fi
+        python3 -I -B image.py verify "${target[@]}" "$delivery/files/$7.tar.gz"
       fi
-      python3 -I -B image.py verify --distro "$4" "$delivery/files/$5.tar.gz"
       chown -R "$2" "$delivery"
       trap - EXIT
-    ' build "$base_sha" "$uid:$gid" "$mode" "$distro" "$product"
+    ' build "$base_sha" "$uid:$gid" "$profile" "$baseline_sha" "$mode" "$distro" "$product"
   same_reproduction_work || die "工作目录身份不符，未发布：$repro_work"
   same_reproduction_dir "$repro_stage" "$repro_stage_fd" || die "暂存目录身份不符，未发布：$repro_stage"
   mv -nT -- "$repro_stage/$product" "$output"
   [[ ! -e "$repro_stage/$product" ]] || die "输出已被占用，未覆盖：$output"
-  printf 'OK 3/3 %s/files/%s.tar.gz\n' "$output" "$product"
+  if [[ $mode == --build-baseline ]]; then
+    printf 'OK 3/3 已生成独立系统基线：%s\n' "$output"
+  else
+    printf 'OK 3/3 %s/files/%s.tar.gz\n' "$output" "$product"
+  fi
 }

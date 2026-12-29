@@ -4,6 +4,7 @@ import os
 import platform
 import pwd
 import re
+import runpy
 import shutil
 import stat
 import subprocess
@@ -98,8 +99,26 @@ def check(condition, message):
         raise ValueError(message)
 
 
-def snapshot(source, stage):
+def selected_roles(profile):
+    # 旧版完整装配环境只挂载应用脚本和插件锁。
+    profiles = ASSETS.parents[1] / "lib/profiles.py"
+    if profile == "full" and not profiles.exists():
+        return set(FILES.values())
+    roles = runpy.run_path(str(profiles))["plan"](profile)["roles"]
+    check(roles <= set(FILES.values()), "所选应用缺少制品声明")
+    return roles
+
+
+def license_roles(roles):
+    selected = set(LICENSE_ROLES) & roles
+    if "npm-apps" in roles:
+        selected.update(("paseo", "dsh"))
+    return selected
+
+
+def snapshot(source, stage, roles=None):
     """校验实际供装配使用的副本，避免在校验后重新打开外部输入。"""
+    files = {name: role for name, role in FILES.items() if roles is None or role in roles}
     manifest = source / "SHA256SUMS"
     check(manifest.is_file() and not manifest.is_symlink(), "缺少普通文件 SHA256SUMS")
     entries = {}
@@ -108,14 +127,14 @@ def snapshot(source, stage):
         m = re.fullmatch(r"([a-f0-9]{64}) [ *]([A-Za-z0-9._-]+)", line)
         check(m, "SHA256SUMS 包含无效行")
         digest, name = m.groups()
-        check(name in FILES and name not in entries, f"SHA256SUMS 包含多余或重复项：{name}")
+        check(name in files and name not in entries, f"SHA256SUMS 包含多余或重复项：{name}")
         entries[name] = digest
-    missing = [name for name in FILES if name not in entries or not (source / name).is_file()]
+    missing = [name for name in files if name not in entries or not (source / name).is_file()]
     check(not missing, f"缺少必需输入：{', '.join(missing)}")
-    for name, role in FILES.items():
+    for name, role in files.items():
         if role in UPSTREAM_SHA256:
             check(entries[name] == UPSTREAM_SHA256[role], f"SHA256SUMS 与固定上游制品不符：{name}")
-    for name, role in FILES.items():
+    for name, role in files.items():
         fd = os.open(source / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as src, (stage / role).open("xb") as dst:
             check(stat.S_ISREG(os.fstat(src.fileno()).st_mode), f"输入不是普通文件：{name}")
@@ -265,11 +284,13 @@ def prepare_magpie_plugins(source, stage):
     (stage / "magpie-plugins.json").write_text(json.dumps({"plugins": entries}, indent=2) + "\n")
 
 
-def prepare(raw, stage):
+def prepare(raw, stage, roles=None):
+    if roles is None:
+        roles = selected_roles("full")
     for role in ("node", "node-dsh", "pnpm", "uv", "rtk", "opencode", "gitstatusd", "npm-apps", "models", "licenses", "better-paseo"):
-        unpack(raw / role, stage / role)
+        if role in roles:
+            unpack(raw / role, stage / role)
     node = node_tree(stage / "node", NODE)
-    node_dsh = node_tree(stage / "node-dsh", NODE_DSH)
     with zipfile.ZipFile(raw / "bun") as archive:
         with archive.open("bun-linux-x64-baseline/bun") as src, (stage / "bun").open("xb") as out:
             shutil.copyfileobj(src, out)
@@ -282,6 +303,20 @@ def prepare(raw, stage):
     shutil.copyfile(unique_member(stage / "gitstatusd", "gitstatusd-linux-x86_64"), gitstatus)
     gitstatus.chmod(0o755)
 
+    notes = stage / "licenses"
+    required = {f"{name}.txt" for name in license_roles(roles)}
+    required.update(("gitstatus-v1.5.4-source.tar.gz", LIBGIT2_SOURCE))
+    if "npm-apps" not in roles:
+        only_entries(notes, required)
+    for name in required:
+        require_file(notes / name)
+    check(digest(notes / LIBGIT2_SOURCE) == LIBGIT2_SHA256,
+          "gitstatusd 对应的 libgit2 源码归档校验失败")
+    shutil.copyfile(raw / "SHA256SUMS", notes / "SHA256SUMS")
+    if "npm-apps" not in roles:
+        return node, None
+
+    node_dsh = node_tree(stage / "node-dsh", NODE_DSH)
     npm = stage / "npm-apps"
     only_entries(npm, ("paseo", "dsh"))
     for app in ("paseo", "dsh"):
@@ -312,71 +347,74 @@ def prepare(raw, stage):
     only_entries(models / "licenses", ("MiniLM-MIT.txt",))
     for name, expected in MODEL_SHA256.items():
         check(digest(models / name) == expected, f"AstrLink Guard 固定修订校验失败：{name}")
-    for role in LICENSE_ROLES:
-        require_file(stage / "licenses" / f"{role}.txt")
-    require_file(stage / "licenses/gitstatus-v1.5.4-source.tar.gz")
-    check(digest(stage / "licenses" / LIBGIT2_SOURCE) == LIBGIT2_SHA256,
-          "gitstatusd 对应的 libgit2 源码归档校验失败")
-    shutil.copyfile(raw / "SHA256SUMS", stage / "licenses/SHA256SUMS")
     check_better_paseo(stage / "better-paseo")
     prepare_magpie_plugins(raw / "magpie-plugins", stage)
     return node, node_dsh
 
 
-def publish(raw, stage, runtimes, uid, gid):
+def destinations(raw, stage, runtimes, roles=None):
+    if roles is None:
+        roles = selected_roles("full")
     npm_home = HOME / ".local/share/pnpm"
     bindir = HOME / ".local/bin"
     libdir = HOME / ".local/lib"
-    destinations = []
+    entries = []
 
     def place(source, target, mode=None):
-        destinations.append((source, target, mode))
+        entries.append((source, target, mode))
 
-    for unit in ("paseo.service", "magpie-windows-web.service"):
-        place(ASSETS / unit, UNITS / unit, 0o644)
-        place(Path("..") / unit, UNITS / "default.target.wants" / unit, "link")
-    place(ASSETS / "paseo.json", HOME / ".paseo/config.json", 0o600)
-    place(stage / "better-paseo", BETTER_PASEO_DIR)
-    for command in ("paseo-password", "magpie-password", "magpie-open"):
-        place(ASSETS / command, bindir / command, 0o755)
-    place(ASSETS / "bridge.py", libdir / "magpie-windows-web/bridge.py", 0o755)
-    place(ASSETS / "magpie-settings.json", MAGPIE / "settings.json", 0o600)
-    place(stage / "magpie-plugins.json", MAGPIE / "plugins.json", 0o600)
-    place(stage / "magpie-plugins", HOME / MAGPIE_PLUGINS["directory"])
-    place(stage / "models", HOME / ".local/share/magpie/models/astrlink-guard" / MODEL_REV)
+    node, node_dsh = runtimes
+    if "npm-apps" in roles:
+        for unit in ("paseo.service", "magpie-windows-web.service"):
+            place(ASSETS / unit, UNITS / unit, 0o644)
+            place(Path("..") / unit, UNITS / "default.target.wants" / unit, "link")
+        place(ASSETS / "paseo.json", HOME / ".paseo/config.json", 0o600)
+        place(stage / "better-paseo", BETTER_PASEO_DIR)
+        for command in ("paseo-password", "magpie-password", "magpie-open"):
+            place(ASSETS / command, bindir / command, 0o755)
+        place(ASSETS / "bridge.py", libdir / "magpie-windows-web/bridge.py", 0o755)
+        place(ASSETS / "magpie-settings.json", MAGPIE / "settings.json", 0o600)
+        place(stage / "magpie-plugins.json", MAGPIE / "plugins.json", 0o600)
+        place(stage / "magpie-plugins", HOME / MAGPIE_PLUGINS["directory"])
+        place(stage / "models", HOME / ".local/share/magpie/models/astrlink-guard" / MODEL_REV)
+        place(node_dsh, libdir / "dsh/node")
+        place(stage / "npm-apps", npm_home / "debian13-agent-apps")
+        place(Path("../debian13-agent-apps/paseo/node_modules/.bin/paseo"), npm_home / "bin/paseo", "link")
+        place(ASSETS / "dsh", bindir / "dsh", 0o755)
+        place(raw / "magpie", bindir / "magpie", 0o755)
     place(ASSETS / "mise.toml", HOME / ".config/mise/config.toml", 0o644)
     # 仅为副本预置公开包源，不把构建机的认证状态或代理带入镜像。
     place(ASSETS / "npmrc", HOME / ".npmrc", 0o600)
     place(ASSETS / "bunfig.toml", HOME / ".bunfig.toml", 0o600)
     place(ASSETS / "uv.toml", HOME / ".config/uv/uv.toml", 0o600)
     place(ASSETS / "pip.conf", HOME / ".config/pip/pip.conf", 0o600)
-    node, node_dsh = runtimes
     place(node, MISE / "installs/node" / NODE)
-    place(node_dsh, libdir / "dsh/node")
     pnpm = unique_member(stage / "pnpm", "pnpm")
     place(pnpm.parent, MISE / "installs/pnpm" / PNPM)
     for name in ("node", "npm", "npx", "pnpm"):
         place(Path("../../../bin/mise"), MISE / "shims" / name, "link")
-    place(stage / "npm-apps", npm_home / "debian13-agent-apps")
-    place(Path("../debian13-agent-apps/paseo/node_modules/.bin/paseo"), npm_home / "bin/paseo", "link")
-    place(ASSETS / "dsh", bindir / "dsh", 0o755)
-    for name in ("mise", "magpie"):
-        place(raw / name, bindir / name, 0o755)
+    place(raw / "mise", bindir / "mise", 0o755)
     place(stage / "bun", bindir / "bun", 0o755)
     place(Path("bun"), bindir / "bunx", "link")
-    place(unique_member(stage / "opencode", "opencode"), bindir / "opencode", 0o755)
+    if "opencode" in roles:
+        place(unique_member(stage / "opencode", "opencode"), bindir / "opencode", 0o755)
     for name in ("uv", "uvx"):
         place(unique_member(stage / "uv", name), bindir / name, 0o755)
-    rtk_dir = HOME / ".local/libexec/rtk"
-    for name, mode in (("rtk", 0o755), ("LICENSE", 0o644), ("LICENSE-ENGINE", 0o644)):
-        place(unique_member(stage / "rtk", name), rtk_dir / name, mode)
-    place(Path("../libexec/rtk/rtk"), bindir / "rtk", "link")
+    if "rtk" in roles:
+        rtk_dir = HOME / ".local/libexec/rtk"
+        for name, mode in (("rtk", 0o755), ("LICENSE", 0o644), ("LICENSE-ENGINE", 0o644)):
+            place(unique_member(stage / "rtk", name), rtk_dir / name, mode)
+        place(Path("../libexec/rtk/rtk"), bindir / "rtk", "link")
     place(stage / "zinit.git", ZINIT / "zinit.git")
     place(stage / P10K, ZINIT / "plugins" / P10K)
     place(stage / "licenses", HOME / ".local/share/doc/debian13-agent-apps")
+    return entries
 
+
+def publish(raw, stage, runtimes, uid, gid, roles=None):
+    entries = destinations(raw, stage, runtimes, roles)
     private = {HOME / ".paseo", MAGPIE}
-    for _, target, _ in destinations:
+    for _, target, _ in entries:
         check(not os.path.lexists(target), f"镜像目标已存在：{target}")
         for parent in target.parents:
             check(not parent.is_symlink() and (not parent.exists() or parent.is_dir()),
@@ -394,7 +432,7 @@ def publish(raw, stage, runtimes, uid, gid):
 
     old_mask = os.umask(0o022)
     try:
-        for source, target, mode in destinations:
+        for source, target, mode in entries:
             parents(target.parent)
             if mode == "link":
                 target.symlink_to(source)
@@ -429,10 +467,12 @@ def check_target(distro):
 
 def main(source):
     distro = os.environ.get("AGENT_DISTRO", "debian-13")
-    print(f"模式：{distro} amd64 离线应用装配；输入：{source}；目标：{HOME}", flush=True)
+    profile = os.environ.get("AGENT_PROFILE", "full")
+    print(f"模式：{distro} {profile} amd64 离线应用装配；输入：{source}；目标：{HOME}", flush=True)
     temp = None
     error = None
     try:
+        roles = selected_roles(profile)
         account = check_target(distro)
         check(tomllib.loads((ASSETS / "mise.toml").read_text())["tools"] == {"node": NODE, "pnpm": PNPM},
               "程序版本与 mise.toml 不一致")
@@ -440,15 +480,15 @@ def main(source):
         print(f"START 1/3 校验完整输入；workspace={temp}", flush=True)
         raw = temp / "raw"
         raw.mkdir()
-        snapshot(source, raw)
+        snapshot(source, raw, roles)
         print("OK 1/3 已校验全部 SHA256", flush=True)
         print("START 2/3 离线装配应用", flush=True)
         stage = temp / "stage"
         stage.mkdir()
-        runtimes = prepare(raw, stage)
+        runtimes = prepare(raw, stage, roles)
         print("OK 2/3 应用与许可证已就绪", flush=True)
-        print("START 3/3 安装至镜像和离线启用服务", flush=True)
-        publish(raw, stage, runtimes, account.pw_uid, account.pw_gid)
+        print("START 3/3 安装所选应用至镜像", flush=True)
+        publish(raw, stage, runtimes, account.pw_uid, account.pw_gid, roles)
         print("OK 3/3 未运行应用或 systemd 服务", flush=True)
     except (OSError, ValueError, tarfile.TarError, zipfile.BadZipFile, subprocess.CalledProcessError, KeyError) as exc:
         error = str(exc)

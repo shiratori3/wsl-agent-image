@@ -1,0 +1,9 @@
+Debian 13 Agent · @PROFILE@
+  just -g list               查看常用命令
+  just -g init               继续首次登录设置
+  just -g setup              选择可选配置（可跳过）
+  just -g setup windows 7890 在新 Zsh 中使用 Windows NAT 代理，端口按需替换
+  just -g setup none         关闭镜像代理；已有环境变量优先
+  just -g wslg-check         检查图形环境；wslg-restart --apply 将断开所有发行版图形窗口
+  passwd                     修改当前账号密码
+  chezmoi、mise、pnpm、bun、uv 已安装；个人 Zsh 设置可写入 ~/.config/zsh/99.local.sh

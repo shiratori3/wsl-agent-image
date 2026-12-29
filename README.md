@@ -30,6 +30,8 @@ Windows 安装、WSL 导入、首次初始化、服务自启、Zed 连接、浏�
 
 ## 包含什么
 
+构建支持 `core`、`agent`、`full` 三种应用档位，省略 `--profile` 时保持 `full`。以下表格描述 **Full**；Core 和 Agent 的范围、系统 Docker 默认行为及基线信任边界见[系统基线与应用配置](ARCHITECTURE.md#系统基线与应用配置的边界)。10 件基础包与 17 件完整包仅区分 Windows 附件，不选择档位。
+
 | 层次 | 内置或默认启用 | 需要另行操作 |
 | --- | --- | --- |
 | 系统 | systemd、Docker CE、Zsh、tmux、just、chezmoi | 首次设置 `root` 与日常账号 `agent` 的密码 |
@@ -68,7 +70,7 @@ flowchart LR
 3. 关闭屏幕共享，双击 `Prepare-WSL.bat`。它用系统 Windows PowerShell 5.1 启动向导，无需预先提升整个窗口。
 4. 选 `1` 查看状态，或直接选 `2` 准备 WSL。在 Dashboard 中选择对应的 RootFS、上表实例名和独立空目录。
 5. 导入后回向导选 `3 → 1`，完成 Windows 命令绑定、改密和首次配置。不要从 Dashboard 首次启动。
-6. 在实例内运行 `just -g services` 核对服务。进入 Linux 项目目录后运行 `opencode`。
+6. Full 在实例内运行 `just -g services` 核对服务，再按需运行 `opencode`；精简档按随包说明检查命令，不存在 Full 的共享服务。
 
 以后选 `3 → 2` 打开 Windows Terminal，`3 → 3` 启动 Zed。`4` 只准备所选便携工具。
 如已存在同名实例，不要覆盖或重复导入。换名测试副本不能用固定指向默认实例的 `3` 或 `Start-Zed.cmd`。
@@ -119,6 +121,8 @@ bash build.sh --distro debian-13 --reproduce "$OUT"
 
 Ubuntu 请同时更换目标和输出名称，见 [Ubuntu 基础包](BUILD.md#ubuntu-基础包)。
 
+选择精简档或复用锁定系统基线时，按[基线和 Profile 接口](BUILD.md#锁定系统基线)指定发行版、档位及独立可信摘要；无参示例仍构建 Full。按档位选择应用输入，不以未选组件齐备作为构建前提。
+
 - **基础包（10 件）**：RootFS、向导、升级附件、清单和四份说明；不需要实际的 Zed ZIP，也不附带 Windows 安装附件。
 - **完整包（17 件）**：六件官方附件可自动获取。**本项目不提供预制 Zed 便携 ZIP。**
   请先确认有权重封装，按目标[自行制作第七件附件](BUILD.md#自行制作同版-zed-便携包)，独立核验成员和整包 SHA-256。
@@ -137,7 +141,7 @@ Ubuntu 请同时更换目标和输出名称，见 [Ubuntu 基础包](BUILD.md#ub
 | APT | Debian 使用 USTC；Ubuntu 使用 Ubuntu 官方归档与安全源 |
 | 用户工具 | npm、pnpm、Bun 使用 npmmirror；[mise 下载 Node](assets/base/zsh/20.mise.sh) 使用 `https://npmmirror.com/mirrors/node`；pip、uv 使用清华 TUNA |
 | Docker CE 软件源 | 锁定构建使用官方源；Debian 滚动构建默认阿里云，可指定 `official`。这不是 Docker Hub 代理 |
-| 本机界面 | Paseo `localhost:6768`、Magpie Web `localhost:3431`；本地 MCP 网关端口 `3426` |
+| 本机界面（Full） | Paseo `localhost:6768`、Magpie Web `localhost:3431`；本地 MCP 网关端口 `3426` |
 
 实例默认没有代理订阅。构建阶段的 npm 锁使用官方 registry，不跟随实例里的镜像配置。
 访问内网域名或安装私有依赖前，先核对[网络默认值与修改位置](docs/INSTANCE.md#网络默认值与修改位置)。

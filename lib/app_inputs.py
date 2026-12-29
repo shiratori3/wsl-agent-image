@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import uuid
 
@@ -142,7 +143,12 @@ def finish(inputs):
     directory = _checkout(inputs.parent / "better-paseo")
     app.check_better_paseo(directory)
     _pack(directory, inputs / NAMES["better-paseo"])
-    sums = "".join(f"{app.digest(inputs / name)}  {name}\n" for name in sorted(app.FILES))
+    _manifest(inputs, app.selected_roles("full"))
+
+
+def _manifest(inputs, roles):
+    sums = "".join(f"{app.digest(inputs / name)}  {name}\n" for name in sorted(app.FILES)
+                   if app.FILES[name] in roles)
     (inputs / "SHA256SUMS").write_text(sums, encoding="ascii")
 
 
@@ -195,32 +201,44 @@ def _bundle(work, cache, output, env, url, commit):
             copy.replace(bundle)
 
 
-def _licenses(work, cache, obtain):
+def _licenses(work, cache, obtain, inputs, roles):
     notes = work / "licenses"
     notes.mkdir()
     notices = {}
+    selected = app.license_roles(roles)
     for role, (path, digest) in NOTICES.items():
+        if role.removesuffix("-apache") not in selected:
+            continue
         notices[role] = obtain(cache, f"license-{role}-{digest}.txt", f"https://raw.githubusercontent.com/{path}", digest)
     apache = notices.pop("uv-apache")
     for role, source in notices.items():
         shutil.copyfile(source, notes / f"{role}.txt")
     with (notes / "uv.txt").open("ab") as out:
         out.write(apache.read_bytes())
-    with (notes / "node.txt").open("xb") as out:
-        for version in (app.NODE, app.NODE_DSH):
-            out.write((work / f"node-v{version}-linux-x64/LICENSE").read_bytes())
-    dsh = work / "npm-apps/dsh/node_modules/@deepseek-ai/dsh/LICENSE"
-    app.check(app.digest(dsh) == DSH_LICENSE_SHA256,
-              "DSH 包内许可与固定源码许可不一致")
-    shutil.copyfile(dsh, notes / "dsh.txt")
+    if "npm-apps" in roles:
+        with (notes / "node.txt").open("xb") as out:
+            for version in (app.NODE, app.NODE_DSH):
+                out.write((work / f"node-v{version}-linux-x64/LICENSE").read_bytes())
+        dsh = work / "npm-apps/dsh/node_modules/@deepseek-ai/dsh/LICENSE"
+        app.check(app.digest(dsh) == DSH_LICENSE_SHA256,
+                  "DSH 包内许可与固定源码许可不一致")
+        shutil.copyfile(dsh, notes / "dsh.txt")
+    else:
+        # 精简档位不运行 npm，只从已校验的主 Node 归档读取许可。
+        with tarfile.open(inputs / NAMES["node"], "r:xz") as archive:
+            member = archive.getmember(f"node-v{app.NODE}-linux-x64/LICENSE")
+            app.check(member.isfile() and member.size, "Node 归档缺少许可")
+            with archive.extractfile(member) as src, (notes / "node.txt").open("xb") as dst:
+                shutil.copyfileobj(src, dst)
     for name, (path, digest) in SOURCES.items():
         shutil.copyfile(obtain(cache, name, f"https://github.com/romkatv/{path}", digest), notes / name)
     return notes
 
 
-def build(inputs: Path, cache: Path, obtain):
+def build(inputs: Path, cache: Path, obtain, profile="full"):
     """调用方提供尚无应用制品的输入目录、独立缓存和按 SHA-256 校验的下载函数。"""
     inputs, cache = inputs.resolve(), cache.resolve()
+    roles = app.selected_roles(profile)
     with tempfile.TemporaryDirectory(dir=inputs) as tmp:
         work = Path(tmp)
         (work / "home").mkdir()
@@ -228,19 +246,25 @@ def build(inputs: Path, cache: Path, obtain):
         env.update(HOME=str(work / "home"), PATH="/usr/bin:/bin", GIT_CONFIG_GLOBAL="/dev/null",
                    GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0", LANG="C.UTF-8")
         for role, digest in app.UPSTREAM_SHA256.items():
+            if role not in roles:
+                continue
             name = NAMES[role]
             shutil.copyfile(obtain(cache, name, URLS[role], digest), inputs / name)
-        plugin = obtain(cache, BETTER_SOURCE + ".tar.gz", BETTER_URL, BETTER_SHA256)
-        _npm(work, inputs, cache, env, plugin)
+        if "npm-apps" in roles:
+            plugin = obtain(cache, BETTER_SOURCE + ".tar.gz", BETTER_URL, BETTER_SHA256)
+            _npm(work, inputs, cache, env, plugin)
         for role, commit in app.COMMITS.items():
             _bundle(work, cache, inputs / NAMES[role], env, f"https://github.com/{REPOS[role]}.git", commit)
-        for name, digest in app.MODEL_SHA256.items():
-            target = work / "model" / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            url = f"{MODEL}/{MODEL_PATHS.get(name, name)}"
-            shutil.copyfile(obtain(cache, f"astrlink-{digest}-{target.name}", url, digest), target)
-        _pack(work / "model", inputs / NAMES["models"])
-        _pack(_licenses(work, cache, obtain), inputs / NAMES["licenses"])
+        if "models" in roles:
+            for name, digest in app.MODEL_SHA256.items():
+                target = work / "model" / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                url = f"{MODEL}/{MODEL_PATHS.get(name, name)}"
+                shutil.copyfile(obtain(cache, f"astrlink-{digest}-{target.name}", url, digest), target)
+            _pack(work / "model", inputs / NAMES["models"])
+        _pack(_licenses(work, cache, obtain, inputs, roles), inputs / NAMES["licenses"])
+        if "better-paseo" not in roles:
+            _manifest(inputs, roles)
 
 
 if __name__ == "__main__":

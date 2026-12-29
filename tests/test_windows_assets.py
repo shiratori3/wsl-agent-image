@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import re
 import runpy
 import shutil
 import tempfile
@@ -52,6 +53,48 @@ def snapshot(root):
 
 
 class DeliveryLayoutTests(unittest.TestCase):
+    def test_lean_delivery_and_document_links(self):
+        tmp = PROJECT / ".tmp"
+        tmp.mkdir(exist_ok=True)
+        for distro in ("debian-13", "ubuntu-24.04"):
+            for profile in ("core", "agent"):
+                selection = dict(distro=distro, profile=profile)
+                with self.subTest(**selection), tempfile.TemporaryDirectory(dir=tmp) as folder:
+                    image = runpy.run_path(str(PROJECT / "image.py"),
+                                           init_globals={"DISTRO": distro, "PROFILE": profile})
+                    root = Path(folder) / "delivery"
+                    (root / "files").mkdir(parents=True)
+                    (root / image["SPEC"]["archive"]).write_bytes(b"rootfs")
+                    image["write_delivery"](root)
+                    assets.verify(root, complete=False, **selection)
+                    self.assertEqual(len(snapshot(root)), 10)
+                    script = (root / SCRIPT).read_text(encoding="utf-8-sig")
+                    self.assertIn(image["MARKER_TEXT"].strip() + r"\n", script)
+                    self.assertIn("5 个精简系统组件", script)
+                    self.assertNotIn("13 个专属系统组件", script)
+                    docs = {root / name: (root / name).read_text() for name in DOCS}
+                    for path, text in docs.items():
+                        self.assertIn(f"`{profile}`", text)
+                        self.assertIn(image["SPEC"]["archive"].replace("/", "\\"), text)
+                        self.assertNotRegex(text, r"\{\{|\}\}")
+                        for link in re.findall(r"\]\(([^)]+)\)", text):
+                            name, _, anchor = link.partition("#")
+                            target = (path.parent / name).resolve()
+                            self.assertIn(target, docs)
+                            if anchor:
+                                headings = re.findall(r"^#{1,6} +(.+)$", docs[target], re.M)
+                                self.assertIn(anchor, {h.lower().replace(" ", "-") for h in headings})
+                    self.assertEqual("just -g setup codex" in docs[root / DOCS[1]], profile == "agent")
+                    source = Path(folder) / "windows"
+                    source.mkdir()
+                    for name in assets.manifest(distro)[1]:
+                        (source / name).write_bytes(b"attachment")
+                    with patch.object(assets, "check"):
+                        assets.attach(source, root, **selection)
+                        self.assertEqual(len(snapshot(root)), 17)
+                        with self.assertRaises(ValueError):
+                            assets.verify(root, distro=distro)
+
     def test_exact_files_for_both_products(self):
         tmp = PROJECT / ".tmp"
         tmp.mkdir(exist_ok=True)

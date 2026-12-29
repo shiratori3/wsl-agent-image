@@ -6,6 +6,12 @@
 
 本文说明测试会读写哪些数据，不授予操作权限。自动化维护仍须遵守 [AGENTS.md](../../AGENTS.md#母版与交付边界) 的范围和分项授权要求，尤其不能把导入许可视为注销许可。
 
+测试按发行版和 `core`、`agent`、`full` 分别记录；10 件或 17 件是附件规格，不代表档位。`image.py verify` 须传与归档一致的 `--distro` 和 `--profile`，省略档位为 Full。锁定基线的可信摘要、配方失效及调用见[构建指南](../../BUILD.md#锁定系统基线)；静态核验不代替实际构建或实机验收。
+
+受限无特权归档路径的[接口和边界](../../BUILD.md#受限无特权归档路径)单独记录：验证种子独立摘要、同产品与 Core 身份、只读缓存和输出档位，发布后另用匹配目标及档位的 `image.py verify`。Full 还须用独立可信的清单摘要执行 `verify-runtime`；核对普通账号、Linux x86_64、Landlock ABI ≥ 6 和 `libseccomp.so.2` 条件，隔离失败不得裸跑。Core、Agent 不接受运行层。运行层校验与归档校验分别记录，不能凭同目录清单建立信任。
+
+这些是静态检查，不执行 chroot 中 `just` 动态导航或 WSL，不能报告为 Docker 动态验收、WSL 服务或完整流程实机通过；普通账号输出须使用可信私有父目录。
+
 ## 开发验证
 
 在源码根目录运行，Shell 语法检查按实际改动选择。完整测试会写入临时目录，部分用例会创建临时 Git 仓库和合成提交。不能创建仓库时不要运行全量发现；只检查目标可用[首页的两条静态检查命令](../../README.md#本地检查与预览)。验证实例命令解析时请将 `just`（Debian 13 为 1.40）放入 `PATH`，否则跳过该项测试：
@@ -41,6 +47,8 @@ python3 -B -m unittest discover -s tests -p 'test_preview*.py'
 )
 ```
 
+档位、基线和精简升级变更时，按实际改动另选 `test_baseline.py`、`test_profile_inputs.py`、`test_profile_image.py`、`test_profile_upgrade.py` 和 `test_lean_runtime.py`；每个用例的文件写入与环境要求须先核对。检查两发行版各档位的四份交付文档和链接；模拟结果不证明真实归档、Windows 或 WSL 可运行。
+
 ### Windows 向导模拟
 
 PowerShell 7 使用 `pwsh`，Linux 也用此入口。下列命令不执行真实 Windows 安装：
@@ -66,6 +74,8 @@ powershell.exe -NoProfile -NonInteractive -File .\tests\test_preview_wsl.ps1
 ## 验收最终交付包
 
 以下以 Debian 为例，保留 Chromium 沙箱验收。Ubuntu 使用本产品归档、向导和 `ubuntu2404-agent`，验收时改查 WSLg 及 Windows Chrome 经 localhost 和 F12 手动调试，不要求 Linux Chromium 或沙箱包。第 1 步是离线复核；后续步骤会在真实主机上注册实例、写入用户数据或启动服务，不能用离线结果代替。
+
+以下服务、配置历史和内存项针对 Full。精简档应改验对应档位的首次改密、绑定、系统 Docker 默认状态、命令与组件存在或缺席，以及同发行版同档位升级边界，不将不存在的服务或模板历史作为验收项。分别记录实测条件，不能用 Full 的结果推断其他档位。
 
 1. 按目标用 `image.py verify` 检查 SHA-256、归档结构、模板身份、内置附件和关键配置。17 件完整包还要运行 `lib/windows_assets.py verify`，命令见 [Debian](../../BUILD.md#核对构建结果) 和 [Ubuntu](../../BUILD.md#ubuntu-完整试装包与复用)。两者都不启动 WSL，也不证明应用实际可运行。
 2. 导入会注册新的 WSL 实例并创建虚拟磁盘。用**最终 `.tar.gz`** 在清单指定的 WSL Dashboard 中选择本地 RootFS，换名导入到独立空目录。记录测试实例名和 Dashboard 版本，核对默认用户 `agent`。**在 Dashboard 或 Zed 手动选择测试实例名，不要用向导选 `3` 或双击 `Start-Zed.cmd`**，这两个入口固定指向产品默认实例，可能打开正式实例。

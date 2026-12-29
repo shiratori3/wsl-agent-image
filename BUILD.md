@@ -7,10 +7,15 @@
 源码根目录包含 `build.sh`、`assets/` 和 `lib/`，缓存默认位于本项目的 `.tmp/`。默认 `debian-13` 对应 `debian13-agent` / `Debian13-Agent`，`ubuntu-24.04` 对应 `ubuntu2404-agent` / `Ubuntu2404-Agent`。
 
 ```text
-bash build.sh [--distro debian-13|ubuntu-24.04] (--check-target [--full] | --inspect-base --base PATH --base-sha256 SHA | --verify-cache PATH | --reproduce OUT | --reproduce-full OUT [--windows-offline] | --inputs DIR --rootfs OUT …)
+bash build.sh [--distro debian-13|ubuntu-24.04] [--profile core|agent|full] [--baseline DIR --baseline-sha256 HASH] --reproduce OUT
+bash build.sh [--distro debian-13|ubuntu-24.04] [--profile core|agent|full] [--baseline DIR --baseline-sha256 HASH] --reproduce-full OUT [--windows-offline]
+bash build.sh [--distro debian-13|ubuntu-24.04] --build-baseline OUT
+bash build.sh [--distro debian-13|ubuntu-24.04] --verify-baseline DIR --baseline-sha256 HASH
 ```
 
 `--distro` 如有指定，必须放在 `build.sh` 参数首位；省略时旧调用保持不变。`image.py pack` 和 `image.py verify` 在各自子命令之后接受 `--distro`。同一发行版决定派生文件名、向导、升级附件和文档。只有 `build.sh` 的两种复现模式和 `image.py pack` 会展开输出路径中的 `{product}`；其他示例直接指定实际路径。
+
+`--profile` 必须放在 `--distro` 之后、`--baseline` 或操作之前；省略为 `full`，兼容旧调用。它也适用于 `--check-target [--full]`。`image.py pack`、`verify` 和 Ubuntu `reuse` 在子命令后接受 `--profile`，省略同样为 `full`。`--full` 在目标预检中表示检查完整 Windows 附件，**不是**应用档位。10 件与 17 件分别是基础包与 Windows 附件齐全的交付规格，与三种档位正交。内容和限制集中见[系统基线与应用配置](ARCHITECTURE.md#系统基线与应用配置的边界)。
 
 以下示例从 Linux amd64 上的源码根目录运行。先看[构建机要求](#准备构建机)。两个产品都可按锁复现，使用独立缓存。Ubuntu 不开放滚动构建，不预装 Linux Chromium 和沙箱包，保留 WSLg；网页用 [Windows Chrome 手动调试](docs/INSTANCE.md#ubuntu-浏览器调试)。
 
@@ -24,7 +29,70 @@ bash build.sh [--distro debian-13|ubuntu-24.04] (--check-target [--full] | --ins
 
 root 入口的缓存后缀为 `-reproduce-root-windows/`。表中是校验所需的文件名，**本项目不提供预制 Zed 便携 ZIP**。完整构建前须确认重封装权限，按目标[自行制作](#自行制作同版-zed-便携包)并[核验或重绑摘要](#审核与绑定)。同一版本的两种 ZIP 不能改名互用。
 
-Ubuntu 使用独立的 18 项基线，不含 Debian 旧历史；已核验的 Ubuntu 便携包仅限原获准者本人内部试装，不得分发。自有源码的 [Apache-2.0 许可](LICENSE)不替代第三方软件或整包的分发许可。参阅[验证状态](README.md#发行版与当前状态)和[来源与许可范围](SOURCES.md)。
+Ubuntu Full 使用独立的 18 项官方模板基线，不含 Debian 旧历史；已核验的 Ubuntu 便携包仅限原获准者本人内部试装，不得分发。自有源码的 [Apache-2.0 许可](LICENSE)不替代第三方软件或整包的分发许可。参阅[验证状态](README.md#发行版与当前状态)和[来源与许可范围](SOURCES.md)。
+
+### 锁定系统基线
+
+`--build-baseline` 按所选发行版构建未初始化的内部系统基线，输出目录须不存在；它不是可导入的 Core 成品。生成后记录输出的 `BASELINE_SHA256`，通过独立可信渠道保管与传递，而不是从同目录文件推导信任值。以下命令仅示例参数，需在获准的可信 Linux amd64 Docker 构建环境中执行；输出放在[本轮工作目录](#临时输出与正式交付)。
+
+```bash
+BASELINE="${WORK:?}/debian13-system"
+bash build.sh --distro debian-13 --build-baseline "$BASELINE"
+# HASH 为独立可信渠道取得的 baseline.json 摘要，不是 system.tar.gz 摘要
+bash build.sh --distro debian-13 --verify-baseline "$BASELINE" --baseline-sha256 "${HASH:?}"
+OUT="${WORK:?}/debian13-core"
+bash build.sh --distro debian-13 --profile core \
+  --baseline "$BASELINE" --baseline-sha256 "${HASH:?}" --reproduce "$OUT"
+python3 -IB image.py verify --distro debian-13 --profile core "$OUT/files/debian13-agent.tar.gz"
+```
+
+基线目录仅含 `baseline.json` 与 `system.tar.gz`。独立摘要锚定规范清单，清单锚定归档、发行版、架构、基础归档、装配镜像、Docker 公钥、系统锁及指定系统配方；消费时核验归档摘要、结构、账号、机器身份和系统包等。系统锁或绑定的配方变化会使旧基线不匹配，须在可信环境重新生成并独立核验；不要重算同目录摘要冒充授权。摘要一致不证明来源可信或取代实机验收。消费基线仍需按所选档位获取应用输入并执行装配和封包。
+
+此机制与 Debian 的[滚动系统缓存](#复用系统层母版)独立，不混用；也不是 Ubuntu `reuse` 的最终 RootFS。锁定复现使用 Docker；另有受限的[无特权归档路径](#受限无特权归档路径)。
+
+如需在 GitHub Actions 手动试构建、审批后将原始文件保存到私有 GHCR，或在 Colab 按独立摘要只取 Core，见[私有种子操作手册](docs/maintainers/SEEDS.md)。配置工作流不等于已授权上传、发布或使用云端运行时。
+
+### 受限无特权归档路径
+
+`image.py archive` 面向普通 Linux 账号，支持 Debian 13、Ubuntu 24.04 的 `core`、`agent` 和 `full`；`--distro` 和 `--profile` 均须显式指定。使用隔离模式 `python3 -IB`，需要本地 Git 和 GNU 工具。按[临时输出与正式交付](#临时输出与正式交付)准备可信、私有且已存在的输出父目录 `$WORK`，须归本人所有、组和其他人不可写，不要放在缓存或原交付目录内。输出子目录须不存在。例如：
+
+```bash
+python3 -IB image.py archive --distro debian-13 --profile core \
+  --seed /path/to/files/debian13-agent.tar.gz --seed-sha256 "$HASH" \
+  --cache "$PWD/.tmp/debian13-agent-reproduce" --output "$WORK/core-offline"
+python3 -IB image.py verify --distro debian-13 --profile core \
+  "$WORK/core-offline/files/debian13-agent.tar.gz"
+```
+
+`HASH` 须由独立可信渠道提供，绑定可信、已构建且未初始化的同产品 Core 归档；文件须保持产品原名，为独立普通文件，且可由当前源码验收。不要用同目录的校验文件代替独立信任。不能使用已登录副本、系统基线或从实例抽取的系统母版。锁定系统基线位于创建账号之前，本路径不模拟 `useradd`、PAM、WSL 和系统单元配置。
+
+此路径只读缓存中的 `apps/`、`components/` 和 Full 所需的 `skills/`，不回落到网络；按锁在本地重建所选应用、许可证和团队模板，包括 Agent 的选装材料，保留种子中的系统、账号和 WSL 状态，不安装新系统。输出同名归档的 10 件基础包。Full 不使用旧 Full 归档作输入，也不信任未锁定的上游运行产物；默认 Docker 构建路径不变。
+
+#### Full 共享运行层
+
+Full 另需从本地锁定输入生成并校验共享运行层；`core`、`agent` 不接受运行层参数。生成需普通账号、Linux x86_64、Landlock ABI 至少 6 和 `libseccomp.so.2`。使用 Debian 系的动态加载器及库路径；隔离建立失败即停止，不能裸跑。运行层固定为 Linux x86-64 glibc，绑定 Node 22.23.1（模块 ABI 127）和 24.22.2（模块 ABI 137），两者均支持 N-API 10。运行层仅存放 Paseo、DSH 的 npm 运行树及 Better Paseo 两份归档和 `runtime.json`。双 Node、Magpie、模型、技能等仍从本地锁定缓存重建，不从旧 Full 提取。
+
+生成器按锁定的 registry 地址和 SHA-512 选取 npm 内容，不信任缓存索引。仅执行已校验 Node 自带的离线 `npm ci`，禁用生命周期脚本和自动命令链接，退出后按锁生成 `.bin`；不执行依赖的安装脚本、不回退到本机编译。装配时单独核对 Paseo 的 esbuild 入口与 Linux 二进制摘要，按已审规则写入同源硬链接。Better Paseo 的固定构建命令单独限制在插件暂存目录内，核对源码、构建声明、esbuild 和运行树。若依赖需要新的安装步骤、原生件或网络，停止并单独审核，不用其他平台或其他版本的产物代替。
+
+```bash
+python3 -IB image.py build-runtime \
+  --cache "$PWD/.tmp/debian13-agent-reproduce" --output "$WORK/runtime"
+# 将输出的 RUNTIME_SHA256 通过独立可信渠道保管和传递给 RUNTIME_HASH
+python3 -IB image.py verify-runtime \
+  --runtime "$WORK/runtime" --runtime-sha256 "$RUNTIME_HASH"
+python3 -IB image.py archive --distro debian-13 --profile full \
+  --seed /path/to/files/debian13-agent.tar.gz --seed-sha256 "$HASH" \
+  --cache "$PWD/.tmp/debian13-agent-reproduce" \
+  --runtime "$WORK/runtime" --runtime-sha256 "$RUNTIME_HASH" --output "$WORK/full-offline"
+python3 -IB image.py verify --distro debian-13 --profile full \
+  "$WORK/full-offline/files/debian13-agent.tar.gz"
+```
+
+`RUNTIME_SHA256` 是运行层**清单**摘要，不是归档或最终交付包摘要。应在可信源码与输入上审核生成日志并独立保存此值；可从另一份锁定缓存重新生成并比较。不得直接信任同目录清单或由它自行建立信任。消费时在私有副本上复核摘要、生成配方、锁、平台、原生件和树内容。配方变化后须独立重新生成，不能重签旧目录。静态 ABI 核验不是实际加载原生模块或启动服务。
+
+种子只复制到私有暂存区，先校验摘要、Core 状态与完整 dpkg 锁，再按授权路径替换；不展开系统树。保留项按 tar 原始字节透传，包括属主、权限、链接、扩展属性和 ACL。跨替换边界的硬链接、待替换项携带的未知扩展属性或不支持的归档格式会阻止发布。写完回读成员内容和元数据，连同交付清单、目标档位和系统锁一并检查后才发布。日志中的新增成员摘要不是最终压缩包摘要。
+
+归档路径和上述 `verify` 是静态验收，不执行 chroot 内的 `just` 动态导航或 WSL 操作，不能代替完整构建流程和实机验收。后续导入、改密、服务恢复或升级实测需要另行授权。
 
 ### 临时输出与正式交付
 
@@ -206,7 +274,7 @@ bash build.sh --reproduce-full "$OUT"
 | `2/3` 获取与构建 | 普通用户下载并核验基础归档、系统包、组件和技能，用两套锁定的 Node SDK 安装应用依赖。Better Paseo 单独按锁安装生产依赖并禁用生命周期脚本，另在仅可写插件暂存目录的断网容器中编译。容器退出后由独立断网步骤验树、打包、生成清单。 | 具体失败的上游、代理环境、版本与 SHA-256。摘要不符时先核对来源，不改锁来消除报错。详见 [Better Paseo](assets/apps/README.md#better-paseo)。 |
 | `3/3` 断网装配与验收 | 用准备好的本地包安装系统，核对已安装包集合，装配应用和模板，再执行 `image.py pack` 和 `verify`。 | 第一条包版本差异、模板或权限错误、磁盘空间。通过后才发布到指定目录。 |
 
-只在可信的构建机和源码上运行。预检与装配容器使用按摘要固定的精简镜像、`--network none`、`SYS_ADMIN`、`MKNOD` 和 `seccomp=unconfined`；脚本不修改宿主 AppArmor 策略。联网阶段使用 `python:3.13.18-trixie`，移除额外能力并禁止获得新权限。断网指容器内的阶段，不表示首次拉取容器镜像可以离线完成。
+只在可信的构建机和源码上运行。预检与装配容器使用按摘要固定的精简镜像、`--network none`、`SYS_ADMIN`、`MKNOD` 和 `seccomp=unconfined`；脚本不修改宿主 AppArmor 策略。联网阶段使用[按摘要固定](lib/reproduce.sh)的 `python:3.13.18-trixie`，移除额外能力并禁止获得新权限。断网指容器内的阶段，不表示首次拉取容器镜像可以离线完成。
 
 ## 构建和封包
 
@@ -247,7 +315,7 @@ python3 -IB image.py verify "$WORK/debian13-agent/files/debian13-agent.tar.gz"
 
 ## 核对构建结果
 
-两种模式都包含以下文件（以 Debian 为例，Ubuntu 的归档为 `ubuntu2404-agent.tar.gz`）；完整模式还在 `files/` 下放入清单中的 7 件附件，不增加子目录。更换输出目录只改变最外层名称，RootFS 文件名固定。Linux 选装源已在两种模式的归档里，**不要另加 `files/optional/`**；完整包按精确文件集合验收。
+两种模式都包含以下文件（以 Debian 为例，Ubuntu 的归档为 `ubuntu2404-agent.tar.gz`）；完整模式还在 `files/` 下放入清单中的 7 件附件，不增加子目录。更换输出目录只改变最外层名称，RootFS 文件名固定。各档所选 Linux 选装源在归档内，Core 没有这些选装源；**不要另加 `files/optional/`**。完整包按精确文件集合验收。
 
 ```text
 debian13-agent/

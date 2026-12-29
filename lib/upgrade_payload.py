@@ -60,8 +60,59 @@ def release(team=TEAM):
     return versions, team["HISTORY"]["official_build"](versions), legacy
 
 
-def build(distro="debian-13"):
+def lean_hash(distro, profile):
+    """只返回独立审核后登记的值，不能以待封包的程序计算信任锚。"""
+    hashes = {
+        ("debian-13", "core"): "00e4535097aaeab0ac7cea1256a5bfc4e43cc254bd232d5a1e97f630d6f4c00d",
+        ("debian-13", "agent"): "1e6a3cd225ea8695fcfab26f0e900e83853c2783745b0f34b2468db5f6ae18d1",
+        ("ubuntu-24.04", "core"): "8bbc64185de824a96e81c612e76152568dcd8d47d8afaa4404e965f0f91d9716",
+        ("ubuntu-24.04", "agent"): "94f69085b2a67cf4599f5c85915c9ef6792d451882f9bfcf8273bcb99bd764f8",
+    }
+    try:
+        return hashes[distro, profile]
+    except KeyError:
+        raise ValueError("未登记精简升级附件摘要") from None
+
+
+def _lean(distro, profile, spec):
+    if profile not in ("core", "agent"):
+        raise ValueError(f"未知镜像档位：{profile}")
+    team = runpy.run_path(str(HERE / "lib/team.py"), init_globals={"DISTRO": distro, "PROFILE": profile})
+    items = team["payload"]()
+    slug = spec["slug"]
+    # 只更新系统命令，不触碰 init、个人配方、凭据、系统包和绑定特定离线包的安装模块。
+    allowed = {
+        f"usr/local/share/{slug}/instance.just": 0o644,
+        f"usr/local/lib/{slug}/proxy.py": 0o644,
+        **{BIN + slug + "-" + name: 0o755 for name in ("help", "terminal", "setup")},
+    }
+    files = {}
+    for path, mode in allowed.items():
+        data, actual, uid = items[path]
+        if not data or (actual, uid) != (mode, 0):
+            raise ValueError(f"精简系统命令内容或权限异常：{path}")
+        files[path] = None, data, mode, uid
+
+    # 仅在精简附件内调整旧事务的身份输入；复用原版账号、目录、标记和系统版本检查。
+    program = (HERE / "lib/upgrade_commands.py").read_text(encoding="utf-8")
+    for old, new in (
+        ('SOURCE = HOME + "/.local/share/chezmoi"', f'SOURCE = "usr/local/share/{slug}"'),
+        ('f"{PROJECT_SLUG}-v1\\n"', 'f"{PROJECT_SLUG}-v1-{PROFILE}\\n"'),
+        ('(READY, None, b""),\n                                  (CONFIGURED, 0o600, b"")', '(READY, None, b"")'),
+    ):
+        if program.count(old) != 1:
+            raise ValueError("升级事务身份检查已变化，请复审精简版适配")
+        program = program.replace(old, new)
+    fixed = spec["id"], spec["version"], slug
+    header = f"DISTRO = {distro!r}\nPROFILE = {profile!r}\n_UPGRADE_TARGET = {fixed!r}\n"
+    extension = (HERE / "lib/lean_upgrade.py").read_text(encoding="utf-8")
+    return (header + program + "\n" + extension + f"\nmain({files!r}, {{}})\n").encode()
+
+
+def build(distro="debian-13", profile="full"):
     spec = target(distro)
+    if profile != "full":
+        return _lean(distro, profile, spec)
     team = TEAM if distro == "debian-13" else runpy.run_path(
         str(HERE / "lib/team.py"), init_globals={"DISTRO": distro})
     files, checks = manifest(team, spec["slug"])
@@ -72,8 +123,11 @@ def build(distro="debian-13"):
     return header + program + f"\nmain({files!r}, {checks!r}, {release(team)!r})\n".encode()
 
 
-def bound(script, distro="debian-13"):
-    data = build(distro)
-    if script.count(f"$expectedUpgradeHash = '{sha(data)}'".encode()) != 1:
+def bound(script, distro="debian-13", profile="full"):
+    data = build(distro, profile)
+    actual = sha(data)
+    if profile != "full" and actual != lean_hash(distro, profile):
+        raise ValueError("精简升级附件与已审摘要不匹配，请复核命令模板和事务程序")
+    if script.count(f"$expectedUpgradeHash = '{actual}'".encode()) != 1:
         raise ValueError("准备脚本与命令升级附件不匹配，请复核模板和摘要")
     return data

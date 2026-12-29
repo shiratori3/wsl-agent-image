@@ -1,0 +1,25 @@
+{
+  "preinstalled": [
+    "chezmoi", "mise", "node", "node-dsh", "pnpm", "bun", "uv", "rtk",
+    "gitstatusd", "zinit", "p10k", "opencode", "magpie", "magpie-plugins",
+    "models", "paseo", "better-paseo", "dsh"
+  ],
+  "integrations": {
+    "paseo": ["opencode", "dsh"],
+    "opencode": ["magpie"],
+    "better-paseo": ["paseo"]
+  },
+  "enabled_paseo_plugins": ["better-paseo"],
+  "enabled_user_units": ["paseo.service", "magpie-windows-web.service"],
+  "offline_only": {
+    "codex": "codex",
+    "agy": "agy_cli_linux_x64.tar.gz",
+    "mihomo": "mihomo",
+    "zashboard": "zashboard.zip"
+  },
+  "docker": {
+    "preinstalled": ["docker-ce", "docker-ce-cli", "containerd.io", "docker-buildx-plugin", "docker-compose-plugin"],
+    "disabled_units": ["docker.service", "docker.socket", "containerd.service"],
+    "agent_in_group": false
+  }
+}
