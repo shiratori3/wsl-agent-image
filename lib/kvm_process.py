@@ -90,7 +90,11 @@ def live_command(fd):
         "-device", "ide-cd,bus=ide.0,drive=cd",
         "-drive", "if=none,id=src,file=input.raw,format=raw,readonly=on",
         "-device", "virtio-blk-pci,drive=src,serial=pilot-input",
-        "-add-fd", f"fd={fd},set=1", "-drive", "if=none,id=out,file=/dev/fdset/1,format=raw",
+        # 旧式 -drive 默认先请求只读句柄，而 fdset 按访问模式精确匹配。
+        # 明确只使用已传入的 O_RDWR 普通文件，绝不通过路径重新打开宿主文件。
+        "-add-fd", f"fd={fd},set=1",
+        "-blockdev", "driver=file,node-name=retfile,filename=/dev/fdset/1,read-only=off,auto-read-only=off",
+        "-blockdev", "driver=raw,node-name=out,file=retfile,read-only=off,auto-read-only=off",
         "-device", "virtio-blk-pci,drive=out,serial=pilot-return",
     )
 
@@ -156,7 +160,8 @@ def bounded_run(args, commands, fd):
 
 def live():
     disk = os.fstat(1)
-    if not stat.S_ISREG(disk.st_mode) or disk.st_size != 2 << 30 or disk.st_nlink != 1:
+    if (not stat.S_ISREG(disk.st_mode) or disk.st_size != 2 << 30 or disk.st_nlink != 1
+            or fcntl.fcntl(1, fcntl.F_GETFL) & os.O_ACCMODE != os.O_RDWR):
         return "KVM_LIVE ERROR identity"
     with os.fdopen(os.dup(1), "r+b", buffering=0) as output:
         # 保留写端直到退出，持续接收 QMP 的关机事件；客体串口与控制管道不同。

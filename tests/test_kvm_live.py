@@ -46,10 +46,12 @@ class LiveTests(unittest.TestCase):
         self.assertIn("fd=7,set=1", args)
         self.assertFalse(set(args) & {"-netdev", "-net", "-fsdev", "-virtfs", "-daemonize", "-vnc", "-spice"})
         drives = [args[i + 1] for i, item in enumerate(args) if item == "-drive"]
-        self.assertEqual(len(drives), 3)
-        self.assertTrue(all("format=raw" in d for d in drives))
-        self.assertTrue(all("readonly=on" in d for d in drives[:2]))
-        self.assertIn("file=/dev/fdset/1", drives[-1])
+        self.assertEqual(len(drives), 2)
+        self.assertTrue(all("format=raw" in d and "readonly=on" in d for d in drives))
+        self.assertEqual([args[i + 1] for i, item in enumerate(args) if item == "-blockdev"], [
+            "driver=file,node-name=retfile,filename=/dev/fdset/1,read-only=off,auto-read-only=off",
+            "driver=raw,node-name=out,file=retfile,read-only=off,auto-read-only=off"])
+        self.assertIn("virtio-blk-pci,drive=out,serial=pilot-return", args)
         self.assertIn("systemd.run=/mnt/pilot/guest.sh", K["CMDLINE"])
         self.assertIn("VGA,romfile=./tools/usr/share/seabios/vgabios-stdvga.bin", args)
 
