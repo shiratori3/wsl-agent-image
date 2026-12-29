@@ -1,5 +1,6 @@
 """仅供受保护的手动工作流调用；三个步骤不共享进程或凭据。"""
 
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 import http.client
 import json
 import os
@@ -28,6 +29,118 @@ API_LIMIT = 1024 * 1024
 
 class Refusal(ValueError):
     """仅承载本模块固定的可公开提示。"""
+
+
+class StageFailure(Refusal):
+    """只记录调用点指定的阶段，原始异常不用于展示。"""
+
+
+@contextmanager
+def phase(label):
+    try:
+        yield
+    except (Exception, SystemExit) as exc:
+        raise StageFailure(label) from exc
+
+
+GENERATE = "生成系统基线"
+ASSEMBLE = "Core 装配"
+STAGES = ("Git 来源核对", "Docker 与磁盘预检", GENERATE, "验基线", ASSEMBLE, "验 Core")
+PROGRESS = (
+    ("START 1/3 检查断网容器挂载权限和源码", "1/3 权限预检"),
+    ("OK 1/3 容器与源码", "1/3 预检完成"),
+    ("START 2/3 获取锁定输入并构建应用", "2/3 下载锁定输入"),
+    ("OK 2/3 锁定输入", "2/3 输入完成"),
+    ("START 3/3 断网装配、封包与验收", "3/3 断网装配"),
+    ("[debian13-agent-build] START 基础系统", "3/3 基础系统"),
+    ("[debian13-agent-build] OK 基础系统", "3/3 基础系统完成"),
+    ("[debian13-agent-build] START 应用制品", "3/3 应用制品"),
+    ("[debian13-agent-build] OK 应用制品", "3/3 应用制品完成"),
+    ("[debian13-agent-build] START 收尾", "3/3 收尾"),
+    ("[debian13-agent-build] OK 收尾", "3/3 封包与验收"),
+)
+PREFLIGHT = ("namespace", "assets", "tmpfs", "proc", "mknod")
+
+
+def progress(stdout, stderr):
+    # 只沿复现脚本的固定顺序前进，不把嵌套封包的 START 1/3 当作又一次权限预检。
+    index = 0
+    steps = []
+    for line in stdout.split("\n")[:-1]:
+        if index < len(PROGRESS) and line == PROGRESS[index][0]:
+            index += 1
+        elif index == 1 and line.startswith("SEED_PREFLIGHT_STEP="):
+            steps.append(line.partition("=")[2])
+    if not index:
+        return ""
+    result = "；进度=" + PROGRESS[index - 1][1]
+    if index == 1:
+        if steps and tuple(steps) == PREFLIGHT[:len(steps)]:
+            result += "；预检步骤=" + PREFLIGHT[len(steps) - 1]
+        codes = [s.partition("=")[2] for s in stderr.split("\n")[:-1] if s.startswith("SEED_PREFLIGHT_EXIT=")]
+        if len(codes) == 1 and re.fullmatch("[1-9][0-9]{0,2}", codes[0]) and int(codes[0]) <= 255:
+            result += f"；预检内部退出码={int(codes[0])}"
+    return result
+
+
+# 优先识别具体错误，避免把 Docker 的通用包装或排查建议当作根因。
+ERRORS = (
+    (r"no space left on device|disk quota exceeded|not enough free space|空间不足", "空间不足"),
+    (r"^unshare:[^\n]*(?:permission denied|operation not permitted)", "unshare 权限不足"),
+    (r"^mount:[^\n]*(?:permission denied|operation not permitted|must be superuser)", "mount 权限不足"),
+    (r"^mknod:[^\n]*(?:permission denied|operation not permitted)", "mknod 权限不足"),
+    (r"too many requests|toomanyrequests|rate limit exceeded|"
+     r"(?:http(?: error|/[^ \n]+)?|status code:?|returned error:) 429\b", "请求限流"),
+    (r"could not resolve host|temporary failure (?:in name resolution|resolving)|no such host|"
+     r"name or service not known|server misbehaving|curl: \(6\)", "DNS 解析失败"),
+    (r"x509:|tls handshake|certificate verify failed|ssl certificate|certificate_verify_failed|curl: \((?:35|60)\)", "TLS 失败"),
+    (r"cannot connect to the docker daemon|is the docker daemon running|permission denied[^\n]*docker(?:\.sock| daemon socket)"
+     r"|docker\.sock:[^\n]*(?:connection refused|no such file)", "Docker daemon 不可用"),
+    (r"apparmor=[\"']denied[\"']|apparmor[^\n]*(?:failed to load|unable to apply|permission denied)",
+     "AppArmor 策略错误"),
+    (r"oci runtime (?:create|start) failed|failed to (?:create task for container|start shim|create shim task)"
+     r"|error response from daemon: (?:cannot start container|failed to create container)", "容器启动失败"),
+    (r"manifest unknown|no such image|no matching manifest|manifest for [^\n]*not found|"
+     r"(?:failed to resolve reference|error response from daemon:)[^\n]*not found", "Docker 镜像不存在或不匹配"),
+    (r"(?:sha-?256|摘要|校验和)[^\n]{0,40}(?:不匹配|不符|失败)|校验失败|hash sum mismatch|"
+     r"(?:digest|checksum) mismatch|did not match the expected digest", "校验失败"),
+    (r"http(?: error|/[12](?:\.[01])?)? [45][0-9]{2}|(?:status code:?|returned error:) [45][0-9]{2}"
+     r"|unexpected status from (?:head|get) request|curl: \(22\)", "HTTP 请求失败"),
+    (r"pull access denied|failed to (?:pull|resolve reference|copy: httpreadseeker)|error pulling image"
+     r"|error response from daemon:[^\n]*(?:pull|manifest|registry|unauthorized)", "Docker 镜像拉取失败"),
+    (r"connection (?:timed out|reset|refused)|i/o timeout|network is unreachable|curl: \((?:7|28)\)", "网络连接失败"),
+)
+
+
+def diagnostic(label, exc):
+    result = "种子步骤失败；阶段=" + label
+    status = 1
+    category = "未分类"
+    if type(exc) is subprocess.CalledProcessError:
+        code = exc.returncode
+        if type(code) is int and -127 <= code <= 255 and code:
+            status = code if code > 0 else 128 - code
+            result += f"；外层退出码={code}"
+        stdout, stderr = (s.decode("utf-8", "replace") if type(s) is bytes else s if type(s) is str else ""
+                          for s in (exc.stdout, exc.stderr))
+        if label in (GENERATE, ASSEMBLE):
+            result += progress(stdout, stderr)
+        evidence = stderr + "\n" + stdout
+        for pattern, name in ERRORS:
+            if re.search(pattern, evidence, re.I | re.M):
+                category = name
+                break
+    elif isinstance(exc, UnicodeError):
+        category = "输出解码失败"
+    elif isinstance(exc, FileNotFoundError):
+        category = "缺少文件或程序"
+    elif isinstance(exc, PermissionError):
+        category = "访问权限不足"
+    elif type(exc) is Refusal:
+        category = "门禁或输入检查失败"
+    elif label == "验 Core" and isinstance(exc, ValueError):
+        category = "校验失败"
+    return status, result + "；类别=" + category
 
 
 def require(ok, message):
@@ -85,9 +198,10 @@ def source(stage):
     require((stage == "publish") == bool(e.get("SEED_WRITE_TOKEN"))
             and needs_read == bool(e.get("SEED_READ_TOKEN"))
             and (stage != "build") == bool(e.get("SEED_API_TOKEN")), "凭据缺失或阶段错误")
-    require(command("git", "rev-parse", "HEAD").strip() == revision
-            and not command("git", "status", "--porcelain", "--untracked-files=all"),
-            "检出提交或工作树不符")
+    with phase("Git 来源核对"):
+        require(command("git", "rev-parse", "HEAD").strip() == revision
+                and not command("git", "status", "--porcelain", "--untracked-files=all"),
+                "检出提交或工作树不符")
     return distro, revision
 
 
@@ -167,17 +281,21 @@ def build(oci, distro, baseline, core):
     base = ("bash", "build.sh", "--distro", distro)
     digest = os.environ["SEED_BASELINE"]
     if digest == "cold":
-        log = command(*base, "--build-baseline", baseline)
-        digest, = re.findall(r"^BASELINE_SHA256=([0-9a-f]{64})$", log, re.M)
-    args = (baseline, "--baseline-sha256", checked(digest))
-    command(*base, "--verify-baseline", *args)
-    command(*base, "--profile", "core", "--baseline", *args, "--reproduce", WORK / "core")
-    sums = (core.parent / "SHA256SUMS.txt").read_text()
-    core_sha, = [line.partition("  ")[0] for line in sums.splitlines()
-                 if line.partition("  ")[2] == "files/" + core.name]
-    oci["verify_core"](distro, core, checked(core_sha))
+        with phase(GENERATE):
+            log = command(*base, "--build-baseline", baseline)
+            digest, = re.findall(r"^BASELINE_SHA256=([0-9a-f]{64})$", log, re.M)
+    with phase("验基线"):
+        args = (baseline, "--baseline-sha256", checked(digest))
+        command(*base, "--verify-baseline", *args)
+    with phase(ASSEMBLE):
+        command(*base, "--profile", "core", "--baseline", *args, "--reproduce", WORK / "core")
+    with phase("验 Core"):
+        sums = (core.parent / "SHA256SUMS.txt").read_text()
+        core_sha, = [line.partition("  ")[0] for line in sums.splitlines()
+                     if line.partition("  ")[2] == "files/" + core.name]
+        oci["verify_core"](distro, core, checked(core_sha))
     output(baseline=digest, core=core_sha)
-    print(f"已验收 {distro} 基线 {digest}、Core {core_sha}")
+    return f"已验收 {distro} 基线 {digest}、Core {core_sha}"
 
 
 def main(stage):
@@ -187,22 +305,21 @@ def main(stage):
     baseline = WORK / "baseline"
     core = WORK / "core/files" / archive
     if stage == "build":
-        build(oci, distro, baseline, core)
-        return
+        return build(oci, distro, baseline, core)
     check_origin(revision)
     recipe = checked(oci["recipe"](distro))
     if stage == "prepare":
         raw = os.environ[variable]
         pin = select(raw, distro, recipe, os.environ["SEED_INITIALIZE"] == "true")
-        preflight()
+        with phase("Docker 与磁盘预检"):
+            preflight()
         if raw or os.environ["SEED_PUBLISH"] == "true":
             registry = authorization(False)
             if pin:
                 oci["fetch_baseline"](registry, distro, pin["revision"], pin["digest"], pin["baseline_sha"], baseline)
             output(package_id=registry.package_id)
         output(baseline=pin["baseline_sha"] if pin else "cold")
-        print("已提取锁定基线" if pin else "配方变化或显式初始化，将冷构建")
-        return
+        return "已提取锁定基线" if pin else "配方变化或显式初始化，将冷构建"
     digest = checked(os.environ["SEED_BASELINE"])
     core_sha = checked(os.environ["SEED_CORE"])
     registry = authorization(True)
@@ -210,15 +327,40 @@ def main(stage):
     require(record == dict(distro=distro, recipe=recipe, revision=revision, baseline_sha=digest,
                            digest=checked(record["digest"], PIN["digest"]), core_sha=core_sha),
             "发布记录与本次构建不符")
-    print("私有种子发布记录：", json.dumps(record, sort_keys=True))
-    print(f"独立复核后手动更新 {variable}：", json.dumps({k: record[k] for k in PIN}))
+    return (f"私有种子发布记录： {json.dumps(record, sort_keys=True)}\n"
+            f"独立复核后手动更新 {variable}： {json.dumps({k: record[k] for k in PIN})}")
+
+
+@contextmanager
+def quiet():
+    # 验收库内部还会启动 gzip 等子程序；同时隔离 Python 输出与继承的文件描述符。
+    with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
+        out, err = os.dup(1), os.dup(2)
+        try:
+            os.dup2(sink.fileno(), 1)
+            os.dup2(sink.fileno(), 2)
+            yield
+        finally:
+            os.dup2(out, 1)
+            os.dup2(err, 2)
+            os.close(out)
+            os.close(err)
+
+
+def cli(argv):
+    try:
+        with quiet():
+            summary = main(argv[1])
+    except (Exception, SystemExit) as exc:
+        if type(exc) is StageFailure and len(exc.args) == 1 and type(exc.args[0]) is str and exc.args[0] in STAGES:
+            status, message = diagnostic(exc.args[0], exc.__cause__)
+        else:
+            status, message = diagnostic("工作流检查与种子处理", exc)
+        print(message, file=sys.stderr)
+        return status
+    print(summary)
+    return 0
 
 
 if __name__ == "__main__":
-    try:
-        main(sys.argv[1])
-    except Refusal as exc:
-        sys.exit(str(exc))
-    except Exception as exc:
-        # 网络异常、外部构建输出和响应正文均不进入公开日志。
-        sys.exit(f"种子步骤失败（{type(exc).__name__}），请核对受保护配置、权限、摘要与构建条件")
+    sys.exit(cli(sys.argv))

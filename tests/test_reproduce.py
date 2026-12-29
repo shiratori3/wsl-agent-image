@@ -178,6 +178,23 @@ docker() {
       cache) replace_dir "$repro_cache" ;;
       windows-cache) replace_dir "$repro_windows_cache" ;;
       assets) replace_dir "$repro_work/assets" ;;
+      probe-*)
+        # 用真实的两段容器脚本配合替身，不调用 unshare、挂载或访问宿主 /tmp。
+        while [[ $# -gt 0 && $1 != bash ]]; do shift; done
+        [[ $1 == bash && $2 == -ec && $4 == probe && $5 == unshare ]] || return 92
+        local entry=$3
+        shift 12
+        [[ $1 == bash && $2 == -ec && $4 == preflight ]] || return 93
+        (
+          cd "$project" || exit 94
+          mount() { [[ $fail != "probe-$2" ]] || return 32; }
+          mkdir() { [[ $* == /tmp/proc ]]; }
+          mknod() { return 23; }
+          export -f mount mkdir mknod
+          command bash -ec "$entry" probe "$@"
+        )
+        return $?
+        ;;
     esac
     [[ $fail != preflight ]] || return 19
   elif [[ $* == *"windows_assets.py prepare"* ]]; then
@@ -289,6 +306,20 @@ main "$@"
                 self.assertIn("RESULT 失败", result.stdout)
                 if failure == "preflight":
                     self.assertNotIn("lib/reproduce.py", (self.root / "log").read_text())
+                    self.assertIn("SEED_PREFLIGHT_EXIT=19\n", result.stderr)
+                    self.assertNotIn("SEED_PREFLIGHT_STEP=", result.stdout)
+
+    def test_preflight_reports_last_probe_without_changing_failure_contract(self):
+        steps = ["namespace", "assets", "tmpfs", "proc", "mknod"]
+        for failure, code in (("tmpfs", 32), ("proc", 32), ("mknod", 23)):
+            with self.subTest(failure):
+                result = self.pipeline("probe-" + failure, args=["--build-baseline", self.root / "baseline"])
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual([line for line in result.stdout.splitlines() if line.startswith("SEED_")],
+                                 ["SEED_PREFLIGHT_STEP=" + step for step in steps[:steps.index(failure) + 1]])
+                self.assertEqual(result.stderr.count(f"SEED_PREFLIGHT_EXIT={code}\n"), 1)
+                self.assertNotIn("START 2/3", result.stdout)
+                self.assertFalse((self.root / "baseline").exists())
 
     def test_full_arguments(self):
         help_text = self.pipeline(args=["--help"]).stdout

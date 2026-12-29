@@ -188,18 +188,27 @@ reproduce() {
   printf '输入阶段=%s 应用配置=%s\n' "$inputs_mode" "$profile"
   printf '工作目录=%s 暂存目录=%s 下载缓存=%s\n' "$repro_work" "$repro_stage" "$repro_cache"
   printf 'START 1/3 检查断网容器挂载权限和源码\n'
+  # 容器真正启动后才记录命名空间探测，区分镜像拉取、容器启动与挂载失败。
   docker run "${common[@]}" "${offline[@]}" \
-    "$assembly" unshare --mount --propagation private --pid --ipc --fork --kill-child bash -ec '
+    "$assembly" bash -ec 'echo SEED_PREFLIGHT_STEP=namespace; exec "$@"' probe \
+    unshare --mount --propagation private --pid --ipc --fork --kill-child bash -ec '
+      echo SEED_PREFLIGHT_STEP=assets
       if [[ "$1" == ubuntu-24.04 ]]; then
         bash build.sh --distro "$1" --check-target >/dev/null
       fi
       source lib/base.sh
       if [[ "$2" != system ]]; then check_local_assets assets; fi
+      echo SEED_PREFLIGHT_STEP=tmpfs
       mount -t tmpfs tmpfs /tmp
       mkdir /tmp/proc
+      echo SEED_PREFLIGHT_STEP=proc
       mount -t proc proc /tmp/proc
+      echo SEED_PREFLIGHT_STEP=mknod
       mknod /tmp/null c 1 3
-    ' preflight "$distro" "$inputs_mode" || die '预检失败：请检查装配镜像、源码、Docker 挂载权限及 AppArmor 策略'
+    ' preflight "$distro" "$inputs_mode" || {
+      printf 'SEED_PREFLIGHT_EXIT=%d\n' "$?" >&2
+      die '预检失败：请检查装配镜像、源码、Docker 挂载权限及 AppArmor 策略'
+    }
   printf 'OK 1/3 容器与源码\nSTART 2/3 获取锁定输入并构建应用\n'
   local -a restricted=("${common[@]}" --user "$builder" --cap-drop ALL --security-opt no-new-privileges
     -e HOME=/tmp "${proxy[@]}")

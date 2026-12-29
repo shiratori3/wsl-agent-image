@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import runpy
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import MagicMock, Mock, patch
@@ -19,6 +21,122 @@ BASE = "b" * 64
 CORE = "c" * 64
 PIN = dict(distro="debian-13", recipe="e" * 64, revision="d" * 40, digest="sha256:" + "f" * 64, baseline_sha=BASE)
 BRANCH = (dict(name="main", protected=True, commit=dict(sha=REV)), set())
+START = "START 1/3 检查断网容器挂载权限和源码\n"
+DOWNLOAD = START + "OK 1/3 容器与源码\nSTART 2/3 获取锁定输入并构建应用\n"
+ASSEMBLY = DOWNLOAD + "OK 2/3 锁定输入\nSTART 3/3 断网装配、封包与验收\n"
+
+
+def failed(stdout="", stderr="", code=1, label=CI.GENERATE):
+    return CI.diagnostic(label, subprocess.CalledProcessError(
+        code, "保密命令", output=stdout.encode(), stderr=stderr.encode()))
+
+
+class DiagnosticsTests(unittest.TestCase):
+    def test_preflight(self):
+        generic = "预检失败：请检查装配镜像、源码、Docker 挂载权限及 AppArmor 策略\n"
+        log = START
+        for step in ("namespace", "assets", "tmpfs", "proc", "mknod"):
+            log += f"SEED_PREFLIGHT_STEP={step}\n"
+            status, message = failed(log, "SEED_PREFLIGHT_EXIT=125\n" + generic)
+            self.assertEqual(status, 1)
+            self.assertEqual(message, f"种子步骤失败；阶段=生成系统基线；外层退出码=1；进度=1/3 权限预检"
+                                      f"；预检步骤={step}；预检内部退出码=125；类别=未分类")
+        for bad in ("0\n", "256\n", "-1\n", "+1\n", "01\n", "125", "125\r\n", "125 ::error::\n",
+                    "125\nSEED_PREFLIGHT_EXIT=125\n", "125\nSEED_PREFLIGHT_EXIT=恶意\n"):
+            with self.subTest(bad):
+                self.assertNotIn("内部退出码", failed(START, "SEED_PREFLIGHT_EXIT=" + bad)[1])
+        for code in (1, 255):
+            self.assertIn(f"内部退出码={code}", failed(START, f"SEED_PREFLIGHT_EXIT={code}\n")[1])
+
+    def test_progress_order_and_injection(self):
+        probes = "SEED_PREFLIGHT_STEP=namespace\nSEED_PREFLIGHT_EXIT=125\n"
+        for log, stage in (("", ""), (DOWNLOAD, "2/3 下载锁定输入"), (ASSEMBLY, "3/3 断网装配")):
+            message = failed(log + probes, probes, label=CI.ASSEMBLE)[1]
+            self.assertIn(stage, message)
+            self.assertNotIn("内部退出码", message)
+            self.assertNotIn("预检步骤", message)
+        log = ASSEMBLY
+        for line, stage in (("START 基础系统", "基础系统"), ("OK 基础系统", "基础系统完成"),
+                            ("START 应用制品", "应用制品"), ("OK 应用制品", "应用制品完成"),
+                            ("START 收尾", "收尾"), ("OK 收尾", "封包与验收")):
+            log += f"[debian13-agent-build] {line}\n"
+            self.assertIn(f"进度=3/3 {stage}", failed(log + START + probes, probes, label=CI.ASSEMBLE)[1])
+        for lines in ("SEED_PREFLIGHT_STEP=proc\nSEED_PREFLIGHT_STEP=assets\n", "SEED_PREFLIGHT_STEP=tmpfs\n" * 2,
+                      "SEED_PREFLIGHT_STEP=proc\n", "SEED_PREFLIGHT_STEP=namespace\nSEED_PREFLIGHT_STEP=tmpfs\n",
+                      "SEED_PREFLIGHT_STEP=mknod::error::secret\n", "SEED_PREFLIGHT_STEP=proc\r\n"):
+            self.assertNotIn("预检步骤", failed(START + lines)[1])
+        self.assertNotIn("进度", failed("::error::" + START + "START 3/3 断网装配、封包与验收\n")[1])
+        self.assertNotIn("进度", failed(START, probes, label="Git 来源核对")[1])
+
+    def test_error_categories(self):
+        for error, category in (
+            ("unshare: cannot change root filesystem propagation: Permission denied", "unshare 权限不足"),
+            ("unshare: unshare failed: Operation not permitted", "unshare 权限不足"),
+            ("mount: /tmp: permission denied.", "mount 权限不足"),
+            ("mknod: /tmp/null: Operation not permitted", "mknod 权限不足"),
+            ("Cannot connect to the Docker daemon at unix:///private", "Docker daemon 不可用"),
+            ("docker: Error response from daemon: manifest unknown", "Docker 镜像不存在或不匹配"),
+            ("docker: failed to resolve reference example@sha256:123: not found", "Docker 镜像不存在或不匹配"),
+            ("docker: Error response from daemon: pull access denied", "Docker 镜像拉取失败"),
+            ("docker: Error response from daemon: failed to create task for container: "
+             "OCI runtime create failed: permission denied", "容器启动失败"),
+            ("docker: Error response from daemon: permission denied", "未分类"),
+            ('OCI runtime create failed: apparmor="DENIED" operation="mount"', "AppArmor 策略错误"),
+            ("Unable to find image 'private' locally", "未分类"),
+            ("docker: failed to pull: x509: certificate signed by unknown authority", "TLS 失败"),
+            ("docker: failed to pull: lookup private: no such host", "DNS 解析失败"),
+            ("urllib.error.HTTPError: HTTP Error 403: Forbidden", "HTTP 请求失败"),
+            ("curl: (22) The requested URL returned error: 429", "请求限流"),
+            ("write /private: no space left on device", "空间不足"),
+            ("基线清单 SHA-256 不匹配", "校验失败"),
+        ):
+            with self.subTest(error):
+                status, message = failed(stderr=error + "\n::error::secret", code=125)
+                self.assertEqual(status, 125)
+                self.assertEqual(message, f"种子步骤失败；阶段=生成系统基线；外层退出码=125；类别={category}")
+        for code in (9999, True, "1\n::error::"):
+            self.assertNotIn("退出码", failed(code=code)[1])
+        self.assertEqual(failed(code=-9)[0], 137)
+
+    def test_subprocess_boundary(self):
+        # 外层使用真实 CLI 及管道；假命令仅执行临时目录内的本地输出，不执行仓库构建入口。
+        code = r'''
+import os, runpy, sys
+ci = runpy.run_path(sys.argv[1])
+scope = ci["main"].__globals__
+scope["ROOT"] = os.getcwd()
+def fake(stage):
+    with ci["phase"](ci["GENERATE"]):
+        os.write(2, b"::error::secret stderr\n")
+        print("::add-mask::secret")
+        return ci["command"]("/bin/bash", "-c", sys.argv[2])
+scope["main"] = fake
+sys.exit(ci["cli"](["seed_ci.py", "build"]))
+'''
+        tmp = ROOT / ".tmp"
+        tmp.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=tmp, prefix="seed-diag.") as cwd:
+            for failure, expected, status in (
+                (r"""printf '\xff\n::warning::secret\nSTART 1/3 检查断网容器挂载权限和源码\n'
+                     printf 'SEED_PREFLIGHT_STEP=namespace\n'
+                     printf 'unshare: cannot change root filesystem propagation: Permission denied\n' >&2
+                     printf '\xffSECRET ghp_private\nSEED_PREFLIGHT_EXIT=125\n' >&2; exit 17""",
+                 "外层退出码=17；进度=1/3 权限预检；预检步骤=namespace；预检内部退出码=125；类别=unshare 权限不足", 17),
+                (r"printf '\xffsecret'", "类别=输出解码失败", 1),
+            ):
+                result = subprocess.run([sys.executable, "-IB", "-c", code, CI.__file__, failure], cwd=cwd,
+                                        env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}, capture_output=True)
+                self.assertEqual(result.returncode, status)
+                self.assertEqual(result.stdout, b"")
+                self.assertEqual(result.stderr.decode(), f"种子步骤失败；阶段=生成系统基线；{expected}\n")
+
+    def test_unknown_exception(self):
+        secret_error = type("SECRET", (Exception,), {})
+        for exc in (secret_error("::error::secret"), SystemExit("secret"), CI.StageFailure("secret"), CI.Refusal("secret")):
+            with patch.object(CI, "main", side_effect=exc), patch("builtins.print") as emit:
+                self.assertEqual(CI.cli(["seed_ci.py", "build"]), 1)
+                self.assertEqual(emit.call_count, 1)
+                self.assertNotIn("secret", emit.call_args.args[0].lower())
 
 
 class SeedTests(unittest.TestCase):
@@ -37,6 +155,30 @@ class SeedTests(unittest.TestCase):
                         GITHUB_OUTPUT=str(self.work / "outputs"), SEED_DEBIAN_PIN=json.dumps(PIN),
                         SEED_READ_TOKEN="ghp_readonly", SEED_API_TOKEN="api", SEED_PACKAGE_ID="123")
         self.enterContext(patch.dict(os.environ, self.env, clear=True))
+
+    def test_cli_stages(self):
+        failure = subprocess.CalledProcessError(23, ["private"], stderr=b"::error::secret")
+        build = dict(SEED_API_TOKEN="", SEED_READ_TOKEN="", SEED_BASELINE="cold")
+        pre = [REV, ""]
+        generated = pre + [f"BASELINE_SHA256={BASE}\n"]
+        sums = self.work / "core/files/SHA256SUMS.txt"
+        sums.parent.mkdir(parents=True)
+        sums.write_text(f"{CORE}  files/debian13-agent.tar.gz\n")
+        for step, stage, commands in (
+            ("prepare", "Git 来源核对", [failure]),
+            ("prepare", "Docker 与磁盘预检", pre + [failure]),
+            ("build", "生成系统基线", pre + [failure]),
+            ("build", "验基线", generated + [failure]),
+            ("build", "Core 装配", generated + ["", failure]),
+            ("build", "验 Core", generated + ["", ""]),
+        ):
+            oci = dict(recipe=lambda _: CORE, verify_core=Mock(side_effect=failure))
+            with self.subTest(stage), patch.dict(os.environ, build if step == "build" else {}), \
+                    patch.object(CI, "check_origin"), patch.object(CI, "command", side_effect=commands), \
+                    patch.object(CI.os.path, "lexists", return_value=False), \
+                    patch.object(runpy, "run_path", return_value=oci), patch("builtins.print") as emit:
+                self.assertEqual(CI.cli(["seed_ci.py", step]), 23)
+                self.assertEqual(emit.call_args.args, (f"种子步骤失败；阶段={stage}；外层退出码=23；类别=未分类",))
 
     def test_source(self):
         with patch.object(CI, "command", side_effect=[REV, ""]):
