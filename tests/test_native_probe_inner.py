@@ -8,7 +8,7 @@ from pathlib import Path
 import stat
 import struct
 import unittest
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, Mock, call, patch
 
 
 SOURCE = Path(__file__).resolve().parents[1] / "lib/native_probe_inner.py"
@@ -23,6 +23,7 @@ V4 = "/proc/self/net/route"
 V6 = "/proc/self/net/ipv6_route"
 HEADER = b"Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT     \n"
 REJECT = b"0" * 32 + b" 00 " + b"0" * 32 + b" 00 " + b"0" * 32 + b" ffffffff 00000001 00000000 00200200       lo\n"
+DONE = struct.pack("=IHHIIi", 20, 3, 2, 1, 1234, 0)
 
 
 class Fake:
@@ -50,7 +51,7 @@ class Fake:
 
     def network(self):
         self.event("network")
-        return self.flags
+        return self.flags, False
 
     def mounts(self):
         if self.active:
@@ -230,9 +231,19 @@ class ProbeTests(unittest.TestCase):
 
     def test_routes(self):
         self.setup_network()
-        for bad in (b"", b"Iface_GARBAGE\n", HEADER.rstrip(), HEADER.replace(b"Mask", b"secret"), HEADER + b"\n"):
+        for bad, code in ((b"Iface_GARBAGE\n", 64), (HEADER.rstrip(), 64), (b"\n", 64),
+                          (HEADER.replace(b"Mask", b"secret"), 78), (b"Iface\n", 78), (HEADER + b"\n", 65)):
             self.routes[V4] = bad
-            self.network_failure(65 if bad == HEADER + b"\n" else 64)
+            self.network_failure(code)
+        stream = MagicMock()
+        stream.__enter__.return_value = stream
+        stream.readline.return_value = b""
+        self.routes[V4] = stream
+        for remaining, code in ((b"private\n", 79), (None, 63), (bytearray(), 63)):
+            stream.read.return_value = remaining
+            self.network_failure(code)
+        stream.read.side_effect = OSError(errno.EIO, "secret")
+        self.network_failure(63)
         self.routes[V4] = HEADER + b"private\n"
         self.network_failure(65)
         self.assertTrue(all(call.args[0] == V4 for call in INNER.open.call_args_list))
@@ -247,6 +258,97 @@ class ProbeTests(unittest.TestCase):
         self.routes[V6] = REJECT + REJECT.replace(b"00200200", b"00000001")
         self.network_failure(69)
         INNER.socket.socket.assert_not_called()
+
+    def setup_dump(self):
+        self.setup_network()
+        self.routes[V4] = b""
+        INNER.socket.AF_INET = 2
+        netlink, local = MagicMock(), MagicMock()
+        INNER.socket.socket.side_effect = lambda family, *args: (
+            netlink if family is INNER.socket.AF_NETLINK else local)
+        sock = netlink.__enter__.return_value
+        sock.getsockname.return_value = (1234, 0)
+        sock.sendto.return_value = 28
+        sock.recvmsg.return_value = (DONE, [], 0, (0, 0))
+        return sock
+
+    def test_empty_dump_handshake(self):
+        sock = self.setup_dump()
+        fake = Fake()
+        fake.network = lambda: INNER.Linux.network(None)
+        self.assertEqual(INNER.main(fake, fake.write), 0)
+        self.assertEqual(fake.writes, [(1, b"NATIVE_PROBE_OK_IPV4_EMPTY_DUMP\n", [])])
+        self.assertEqual(fake.detached, ORDER[::-1])
+        self.assertEqual(INNER.socket.socket.call_args_list, [
+            call(INNER.socket.AF_NETLINK, INNER.socket.SOCK_DGRAM, INNER.socket.NETLINK_ROUTE),
+            call(INNER.socket.AF_UNIX, INNER.socket.SOCK_DGRAM)])
+        request = struct.pack("=IHHII", 28, 26, 0x301, 1, 0) + b"\x02" + bytes(11)
+        self.assertEqual(sock.method_calls, [call.settimeout(1.0), call.bind((0, 0)), call.getsockname(),
+                                             call.sendto(request, (0, 0)), call.recvmsg(20)])
+        self.assertEqual(INNER.open.call_args_list, [call(V4, "rb"), call(V6, "rb")])
+        INNER.fcntl.ioctl.assert_called_once()
+        self.routes[V6] = FileNotFoundError(errno.ENOENT, "secret")
+        self.assertEqual(INNER.Linux.network(None), (8, True))
+        self.routes[V4] = HEADER
+        regular = Fake()
+        regular.network = fake.network
+        self.assertEqual(INNER.main(regular, regular.write), 0)
+        self.assertEqual(regular.writes, [(1, b"NATIVE_PROBE_OK\n", [])])
+        self.assertEqual(sock.recvmsg.call_count, 2)
+
+    def test_dump_cannot_bypass_remaining_checks(self):
+        self.setup_dump()
+        for route, code in ((REJECT.replace(b"lo", b"private"), 68), (REJECT.replace(b"00200200", b"00000001"), 69),
+                            (OSError(errno.EIO, "secret"), 66)):
+            with patch.dict(self.routes, {V6: route}):
+                self.network_failure(code)
+        with patch.object(INNER.fcntl, "ioctl", return_value=struct.pack("16sH22x", b"lo", 9)):
+            self.network_failure(74)
+        for point, code in (("mount proc", 44), ("readonly", 49), ("umount media", 50), ("residual", 50)):
+            fake = Fake()
+            fake.network = lambda: INNER.Linux.network(None)
+            fake.fail.add(point)
+            self.rejected(fake, code)
+
+    def test_dump_invalid_reply(self):
+        sock = self.setup_dump()
+        for port, groups in ((0, 0), (-1, 0), (True, 0), (2**32, 0), (1234, 1)):
+            sock.getsockname.return_value = port, groups
+            self.network_failure(76)
+        sock.sendto.assert_not_called()
+        sock.getsockname.return_value = 1234, 0
+        for metadata in (([], 0, (1, 0)), ([], 0, (0, 1)), ([], 0, None), ([], 0, (False, 0)), ([], False, (0, 0)),
+                         ([(1, 2, b"secret")], 0, (0, 0)), ([], 32, (0, 0)), ([], 8, (0, 0))):
+            sock.recvmsg.return_value = (DONE, *metadata)
+            self.network_failure(76)
+        for malformed in (None, (DONE,), (DONE, [], 0, (0, 0), None)):
+            sock.recvmsg.return_value = malformed
+            self.network_failure(76)
+        for index, value in ((0, 16), (0, 24), (1, 2), (1, 24), (2, 0), (2, 0x12), (2, 0x22),
+                             (3, 2), (4, 0), (4, 1235), (5, -1), (5, 1)):
+            fields = list(struct.unpack("=IHHIIi", DONE))
+            fields[index] = value
+            sock.recvmsg.return_value = (struct.pack("=IHHIIi", *fields), [], 0, (0, 0))
+            self.network_failure(76)
+        for data in (b"", DONE[:-1], DONE + b"\0", DONE * 2, bytearray(DONE),
+                     struct.pack("=IHHIIi", 20, 2, 0, 1, 1234, 0),
+                     struct.pack("=IHHII", 28, 24, 2, 1, 1234) + bytes(12) + DONE):
+            sock.recvmsg.return_value = (data, [], 0, (0, 0))
+            self.network_failure(76)
+        INNER.fcntl.ioctl.assert_not_called()
+        self.assertTrue(all(c.args[0] == V4 for c in INNER.open.call_args_list))
+
+    def test_dump_io_errors(self):
+        sock = self.setup_dump()
+        for owner, method in ((INNER.socket, "socket"), (sock, "settimeout"), (sock, "bind"),
+                              (sock, "getsockname"), (sock, "sendto"), (sock, "recvmsg")):
+            for fault, code in ((TimeoutError("secret"), 75), (OSError(errno.EACCES, "secret"), 95),
+                                (OSError(errno.EPERM, "secret"), 95), (RuntimeError("secret"), 75)):
+                with patch.object(owner, method, side_effect=fault):
+                    self.network_failure(code)
+        with patch.object(sock, "sendto", return_value=27):
+            self.network_failure(75)
+        INNER.fcntl.ioctl.assert_not_called()
 
     def test_read_errors(self):
         self.setup_network()
@@ -281,7 +383,7 @@ class ProbeTests(unittest.TestCase):
                 self.network_failure(code)
         for routes in (b"", REJECT * 3, FileNotFoundError(errno.ENOENT, "secret")):
             self.routes[V6] = routes
-            self.assertEqual(INNER.Linux.network(None), 8)
+            self.assertEqual(INNER.Linux.network(None), (8, False))
         INNER.socket.socket.assert_called_with(INNER.socket.AF_UNIX, INNER.socket.SOCK_DGRAM)
         local = INNER.socket.socket.return_value.__enter__.return_value
         INNER.fcntl.ioctl.assert_called_with(local, 0x8913, struct.pack("16s24x", b"lo"))

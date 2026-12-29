@@ -18,6 +18,7 @@ REV = "a" * 40
 SOURCE = (ROOT / P.INNER).read_bytes()
 BRANCH = {"name": "main", "protected": True, "commit": {"sha": REV}}
 OK = b"NATIVE_PROBE_OK\n"
+EMPTY_DUMP_OK = b"NATIVE_PROBE_OK_IPV4_EMPTY_DUMP\n"
 
 
 class NativeProbeTests(unittest.TestCase):
@@ -141,7 +142,7 @@ class NativeProbeTests(unittest.TestCase):
 
     def test_network_codes_require_clean_streams_and_unchanged_parent(self):
         self.enterContext(patch.object(P, "approved_source", return_value=SOURCE))
-        self.assertEqual(set(P.NETWORK_FAILURES), {41, *range(60, 75), 80, 83, 86, 90, 91})
+        self.assertEqual(set(P.NETWORK_FAILURES), {41, *range(60, 77), 78, 79, 80, 83, 86, 90, 91, 95})
         self.assertTrue(P.NETWORK_FAILURES.keys().isdisjoint(P.FAILURES))
         for code, label in P.NETWORK_FAILURES.items():
             with self.subTest(code=code):
@@ -149,7 +150,7 @@ class NativeProbeTests(unittest.TestCase):
                 self.assertEqual(P.probe(), f"断网检查（{code}）：{label}；父挂载视图未变")
                 self.assertEqual(P.main(), 1)
         for code, out, err in ((61, OK, b""), (69, b"", b"::error::secret"), (71, b"\xffsecret", b""),
-                               (79, b"", b""), (-9, b"", b"")):
+                               (77, b"", b""), (-9, b"", b"")):
             self.run.return_value = subprocess.CompletedProcess([], code, out, err)
             self.assertEqual(P.probe(), "启动、信号或结果协议异常")
         self.run.return_value = subprocess.CompletedProcess([], 65, b"", b"")
@@ -157,3 +158,18 @@ class NativeProbeTests(unittest.TestCase):
         self.assertEqual(P.probe(), "父挂载视图变化")
         self.assertFalse(self.output.getvalue())
         self.assertNotRegex(self.errors.getvalue(), r"secret|::|Traceback|/proc|/sys|[0-9]+\.[0-9]+\.")
+
+    def test_verified_empty_dump_requires_single_clean_handshake(self):
+        self.enterContext(patch.object(P, "approved_source", return_value=SOURCE))
+        for code, out, err in ((0, EMPTY_DUMP_OK + OK, b""), (0, EMPTY_DUMP_OK * 2, b""),
+                               (0, EMPTY_DUMP_OK[:-1], b""), (0, EMPTY_DUMP_OK, b"secret"),
+                               (76, EMPTY_DUMP_OK, b""), (50, EMPTY_DUMP_OK, b""), (0, b"", b"")):
+            self.run.return_value = subprocess.CompletedProcess([], code, out, err)
+            self.assertEqual(P.main(), 1)
+        self.run.return_value = subprocess.CompletedProcess([], 0, EMPTY_DUMP_OK, b"")
+        self.view.side_effect = [b"before", b"after", b"before", b"before"]
+        self.assertEqual(P.main(), 1)
+        self.assertFalse(self.output.getvalue())
+        self.assertEqual(P.main(), 0)
+        self.assertIn("本地内核全表查询确认零条记录", self.output.getvalue())
+        self.assertNotIn("secret", self.errors.getvalue())

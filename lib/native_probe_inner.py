@@ -46,19 +46,50 @@ def network_check(ok, code):
         raise NetworkError(code)
 
 
+def confirm_empty_ipv4():
+    # 仅在 procfs 空读时向本地内核请求无筛选的 IPv4 全表，不订阅、不使用 IP 套接字。
+    with network_operation(75):
+        with socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM, socket.NETLINK_ROUTE) as sock:
+            sock.settimeout(1.0)
+            sock.bind((0, 0))
+            address = sock.getsockname()
+            network_check(type(address) is tuple and len(address) == 2 and all(type(n) is int for n in address), 76)
+            port, groups = address
+            network_check(0 < port <= 0xffffffff and groups == 0, 76)
+            # nlmsghdr + rtmsg：RTM_GETROUTE，NLM_F_REQUEST | NLM_F_DUMP，独立套接字只发一次。
+            request = struct.pack("=IHHIIB11x", 28, 26, 0x301, 1, 0, socket.AF_INET)
+            network_check(sock.sendto(request, (0, 0)) == len(request), 75)
+            # 只接受唯一完整的 NLMSG_DONE | NLM_F_MULTI 和零状态。任何路由、ACK、截断均拒绝。
+            done = struct.pack("=IHHIIi", 20, 3, 2, 1, port, 0)
+            reply = sock.recvmsg(len(done))
+            network_check(type(reply) is tuple and len(reply) == 4, 76)
+            data, ancillary, flags, sender = reply
+            network_check(type(sender) is tuple and sender == (0, 0) and all(type(n) is int for n in sender)
+                          and type(ancillary) is list and not ancillary and type(flags) is int and flags == 0
+                          and type(data) is bytes and data == done, 76)
+
+
 def check_routes():
     with network_operation(63):
         with open("/proc/self/net/route", "rb") as stream:
             header = stream.readline()
             expected = b"Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT"
-            network_check(re.fullmatch(rb"[A-Za-z \t]+\n", header) and header.split() == expected.split(), 64)
-            network_check(stream.read() == b"", 65)
+            network_check(type(header) is bytes, 64)
+            if header:
+                network_check(re.fullmatch(rb"[A-Za-z \t]+\n", header), 64)
+                network_check(header.split() == expected.split(), 78)
+            remaining = stream.read()
+            network_check(type(remaining) is bytes, 63)
+            network_check(remaining == b"", 65 if header else 79)
+    empty = header == b""
+    if empty:
+        confirm_empty_ipv4()
     with network_operation(66):
         try:
             stream = open("/proc/self/net/ipv6_route", "rb")
         except FileNotFoundError as exc:
             if exc.errno == errno.ENOENT:
-                return  # 只允许打开时内核未提供 IPv6 表，不能忽略后续读取失败。
+                return empty  # 只允许打开时内核未提供 IPv6 表，不能忽略后续读取失败。
             raise
         with stream:
             for line in stream:
@@ -70,6 +101,7 @@ def check_routes():
                               int(fields[1], 16) <= 128 and int(fields[3], 16) <= 128, 67)
                 network_check(fields[9] == b"lo", 68)
                 network_check(int(fields[8], 16) & 0x200, 69)  # 仅允许 RTF_REJECT。
+    return empty
 
 
 class Linux:
@@ -105,13 +137,13 @@ class Linux:
         names = {name for _, name in interfaces}
         network_check("lo" in names and len(names) == len(interfaces) == len({i for i, _ in interfaces}), 61)
         network_check(names == {"lo"}, 62)
-        check_routes()
+        empty = check_routes()
         with network_operation(70):
             with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
                 with network_operation(71):
                     reply = fcntl.ioctl(sock, 0x8913, struct.pack("16s24x", b"lo"))  # SIOCGIFFLAGS
         network_check(type(reply) is bytes and len(reply) == 40 and reply[:16] == struct.pack("16s", b"lo"), 72)
-        return struct.unpack_from("H", reply, 16)[0]
+        return struct.unpack_from("H", reply, 16)[0], empty
 
     def mounts(self):
         with open("/proc/self/mountinfo", encoding="ascii", errors="surrogateescape") as stream:
@@ -178,6 +210,7 @@ def private_mounts(lines):
 
 def probe(system):
     mounted = []
+    empty = False
 
     def mount(source, target, kind, flags, options=""):
         system.mount(source, target, kind, flags, options)
@@ -191,14 +224,15 @@ def probe(system):
             check(int(status[key], 16) == (0 if key in ("CapInh", "CapAmb") else CAPS))
         result = 41
         try:
-            flags = system.network()
+            flags, empty = system.network()
+            check(type(empty) is bool)
             network_check(type(flags) is int and 0 <= flags <= 0xffff, 72)
             network_check(flags & 0x8, 73)  # IFF_LOOPBACK
             network_check(not flags & 0x1, 74)  # 禁止 IFF_UP
         except NetworkError as exc:
             code, = exc.args
-            check(type(code) is int and (60 <= code <= 74 or code in (80, 83, 86, 90, 91)))
-            return code
+            check(type(code) is int and (60 <= code <= 76 or code in (78, 79, 80, 83, 86, 90, 91, 95)))
+            return code, False
         result = 42
         initial = system.mounts()
         private_mounts(initial)
@@ -258,13 +292,13 @@ def probe(system):
                 check(system.mounts() == initial)
             except BaseException:
                 result = 50
-    return result
+    return result, empty
 
 
 def main(system, write):
-    result = probe(system)
+    result, empty = probe(system)
     if result == 0:
-        message = b"NATIVE_PROBE_OK\n"
+        message = b"NATIVE_PROBE_OK_IPV4_EMPTY_DUMP\n" if empty else b"NATIVE_PROBE_OK\n"
         check(write(1, message) == len(message))
     return result
 

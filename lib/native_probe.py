@@ -12,7 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 CI = runpy.run_path(str(ROOT / "lib/seed_ci.py"))
 INNER = "lib/native_probe_inner.py"
-INNER_SHA256 = "b94c17540cbba4f2f383eb429aa203da3b9373051cdcff1e7f536a1c76640d53"
+INNER_SHA256 = "916ee594cb62264e40e2650eaf5e4053464ae4a06dd8313c71f27810efe6a3af"
 PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
 # sudo 前后分别清空环境。受限的 timeout 监督整个 unshare 进程组，隔离内不启动构建程序。
 COMMAND = (
@@ -25,12 +25,15 @@ COMMAND = (
 )
 NETWORK_FAILURES = {
     41: "检查异常", 60: "接口枚举失败", 61: "接口集合缺失或异常", 62: "存在额外接口",
-    63: "IPv4 路由表读取失败", 64: "IPv4 路由表头异常", 65: "IPv4 路由表有记录",
+    63: "IPv4 路由表读取失败", 64: "IPv4 非空表头格式异常", 65: "IPv4 路由表有记录",
     66: "IPv6 路由表读取失败", 67: "IPv6 路由记录格式异常", 68: "IPv6 路由不属于回环接口",
     69: "IPv6 路由未标记为拒绝", 70: "本地查询套接字创建失败", 71: "接口标志查询失败",
     72: "接口标志响应异常", 73: "缺少回环标志", 74: "回环接口已启用",
+    75: "IPv4 空读后内核查询失败", 76: "IPv4 空读后未取得完整空表证明",
+    78: "IPv4 表头列不匹配", 79: "IPv4 空读后仍有数据",
     80: "接口枚举被拒绝", 83: "IPv4 路由表读取被拒绝", 86: "IPv6 路由表读取被拒绝",
     90: "本地查询套接字创建被拒绝", 91: "接口标志查询被拒绝",
+    95: "IPv4 空读后内核查询被拒绝",
 }
 FAILURES = {
     40: "身份、PID 或能力集合", 42: "挂载传播", 43: "私有暂存",
@@ -90,8 +93,12 @@ def probe():
         return "外层超时，无法确认清理"
     if mount_view() != before:
         return "父挂载视图变化"
-    if result.returncode == 0 and result.stdout == b"NATIVE_PROBE_OK\n" and not result.stderr:
-        return None
+    if result.returncode == 0 and not result.stderr:
+        if result.stdout == b"NATIVE_PROBE_OK\n":
+            return None
+        if result.stdout == b"NATIVE_PROBE_OK_IPV4_EMPTY_DUMP\n":
+            print("IPv4 路由表首次读取即结束；本地内核全表查询确认零条记录")
+            return None
     if not result.stdout:
         if not result.stderr and result.returncode in NETWORK_FAILURES:
             code = result.returncode
