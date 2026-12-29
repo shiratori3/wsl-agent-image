@@ -111,6 +111,32 @@ def seal_media(work, size):
                    stdin=subprocess.DEVNULL, capture_output=True, timeout=90, check=True)
 
 
+def audit_location(exc):
+    # 只回传仓库内固定校验器的行号及排除规则序号。严禁转发异常文本、归档路径或成员内容。
+    modules = {LIB / "mkosi_build.py": "build", LIB / "baseline.py": "base",
+               LIB.parent / "image.py": "image", LIB / "base_audit.py": "packages"}
+    location = "other_0"
+    tb = exc.__traceback__
+    while tb is not None:
+        frame = tb.tb_frame
+        code = frame.f_code
+        name = modules.get(Path(code.co_filename))
+        if name and code.co_name not in ("check", "require"):
+            location = f"{name}_{tb.tb_lineno}"
+            if name == "image" and code.co_name == "verify_image":
+                rules = frame.f_globals["EXCLUDES"]
+                pattern = frame.f_locals.get("pattern")
+                if pattern in rules and exc.args == (f"归档包含未清理的 {pattern} 内容",):
+                    location += f"_rule{rules.index(pattern)}"
+                elif exc.args == ("缺少镜像必要配置",):
+                    configs = sorted(frame.f_locals["configs"])
+                    missing = [i for i, key in enumerate(configs) if key not in frame.f_locals["texts"]]
+                    if missing:
+                        location += f"_missing{missing[0]}"
+        tb = tb.tb_next
+    return location
+
+
 def audit(work, size, digest, stage="baseline"):
     require(stage in ("baseline", "core"))
     BUILD["pin"](digest)
@@ -129,13 +155,18 @@ def audit(work, size, digest, stage="baseline"):
     require(file_sha(archive) == digest)
     # 资源上限只作用于只读审计子进程，绝不能传给下一台 12 GiB 客体。
     print(f"KVM_LIVE audit={stage}", flush=True)
-    rc = subprocess.run(("/usr/bin/prlimit", "--as=3221225472", "--cpu=240", "--core=0", "--",
-                         "/usr/bin/python3", "-IBS", LIB / "kvm_live.py", "--audit", stage, digest),
-                        env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"}, cwd=work,
-                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                        timeout=300).returncode
+    with tempfile.TemporaryFile(dir=work) as report:
+        rc = subprocess.run(("/usr/bin/prlimit", "--as=3221225472", "--cpu=240", "--core=0", "--fsize=512", "--",
+                             "/usr/bin/python3", "-IBS", LIB / "kvm_live.py", "--audit", stage, digest),
+                            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"}, cwd=work,
+                            stdin=subprocess.DEVNULL, stdout=report, stderr=subprocess.DEVNULL,
+                            timeout=300).returncode
+        report.seek(0)
+        location = report.read(128)
+    if rc and re.fullmatch(rb"(?:build|base|image|packages|other)_[0-9]{1,5}(?:_(?:missing|rule)[0-9]{1,3})?\n", location):
+        print("KVM_LIVE rejected=" + location.decode().strip(), flush=True)
     print(f"KVM_LIVE audit_rc={rc} stage={stage}", flush=True)
-    require(rc == 0 and file_sha(archive) == digest)
+    require(rc == 0 and not location and file_sha(archive) == digest)
     print(f"KVM_LIVE archive=verified approved=0 publish=0 stage={stage}", flush=True)
     return archive
 
@@ -255,4 +286,8 @@ def baseline(work, fetch, source, launch, job_sha, expected=None):
 if __name__ == "__main__":
     require(os.geteuid() != 0 and len(sys.argv) == 4 and sys.argv[1] == "--audit"
             and sys.argv[2] in ("baseline", "core"))
-    BUILD["verify_archive"](sys.argv[2], Path.cwd() / "candidate.tar.gz", BUILD["pin"](sys.argv[3]))
+    try:
+        BUILD["verify_archive"](sys.argv[2], Path.cwd() / "candidate.tar.gz", BUILD["pin"](sys.argv[3]))
+    except Exception as exc:
+        print(audit_location(exc), flush=True)
+        sys.exit(1)

@@ -143,6 +143,20 @@ class LiveTests(unittest.TestCase):
             self.assertEqual(events, [("launch", "baseline"), ("audit", "baseline"), ("handoff", "readonly"),
                                       ("launch", "core"), ("audit", "core")])
 
+    def test_audit_location_never_forwards_archive_data(self):
+        filename = str(ROOT / "image.py")
+        for message, expected in (("归档包含未清理的 private 内容", "_rule0"),
+                                  ("缺少镜像必要配置", "_missing0"), ("::error::secret", "")):
+            scope = {"EXCLUDES": ["private"], "msg": message}
+            exec(compile("def verify_image():\n    pattern=EXCLUDES[0];configs={'unknown'};texts={}\n    raise ValueError(msg)",
+                         filename, "exec"), scope)
+            try:
+                scope["verify_image"]()
+            except ValueError as exc:
+                self.assertEqual(LIVE["audit_location"](exc), "image_3" + expected)
+            else:
+                self.fail("未触发拒绝分支")
+
     def test_no_second_on_failure_or_baseline_only(self):
         handoff = Mock(side_effect=AssertionError)
         with patch.dict(LIVE["baseline"].__globals__, capacity=Mock(), media=Mock(), core_sources=Mock(),
