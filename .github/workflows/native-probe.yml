@@ -8,8 +8,13 @@ on:
         required: true
         type: boolean
         default: false
+      probe_kvm:
+        description: 仅以普通用户只读检查 KVM 和资源，与合成预检二选一，不启动虚拟机
+        required: true
+        type: boolean
+        default: false
       reviewed:
-        description: 已审本提交的工作流、固定提权命令及探针源码，并获准执行
+        description: 已审本提交的工作流和所选探针（仅合成预检含固定提权命令），并获准执行
         required: true
         type: boolean
         default: false
@@ -25,13 +30,14 @@ jobs:
       github.ref == 'refs/heads/main' && github.ref_protected &&
       github.workflow_ref == 'shiratori3/wsl-agent-image/.github/workflows/native-probe.yml@refs/heads/main' &&
       github.workflow_sha == github.sha && github.run_attempt == '1' &&
-      inputs.probe_debian13 && inputs.reviewed
+      inputs.probe_debian13 != inputs.probe_kvm && inputs.reviewed
     runs-on: ubuntu-24.04
     environment: seed-build
     timeout-minutes: 3
     concurrency: native-probe-debian-13
     env:
       PROBE_DEBIAN13: ${{ inputs.probe_debian13 }}
+      PROBE_KVM: ${{ inputs.probe_kvm }}
       PROBE_REVIEWED: ${{ inputs.reviewed }}
     steps:
       - name: 检出前精确核对来源
@@ -42,12 +48,13 @@ jobs:
           [[ "$GITHUB_WORKFLOW_REF" == shiratori3/wsl-agent-image/.github/workflows/native-probe.yml@refs/heads/main ]]
           [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_WORKFLOW_SHA" == "$GITHUB_SHA" ]]
           [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
-          [[ "$PROBE_DEBIAN13" == true && "$PROBE_REVIEWED" == true ]]
+          [[ "$PROBE_REVIEWED" == true ]]
+          [[ "$PROBE_DEBIAN13:$PROBE_KVM" == true:false || "$PROBE_DEBIAN13:$PROBE_KVM" == false:true ]]
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: 核对当前受保护提交并运行合成预检
+      - name: 核对当前受保护提交并仅运行所选预检
         env:
           PROBE_API_TOKEN: ${{ github.token }}
         run: /usr/bin/python3 -IBS lib/native_probe.py

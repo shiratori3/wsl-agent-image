@@ -1,10 +1,12 @@
 """只用替身验证手动来源、提权边界和脱敏协议，不启动任何外部命令。"""
 
+import errno
 import hashlib
 import importlib.util
 import io
 import os
 from pathlib import Path
+import stat
 import subprocess
 import unittest
 from unittest.mock import Mock, patch
@@ -29,7 +31,7 @@ class NativeProbeTests(unittest.TestCase):
                         GITHUB_SHA=REV, GITHUB_WORKFLOW_SHA=REV, GITHUB_WORKSPACE=str(ROOT),
                         GITHUB_REF_PROTECTED="true", GITHUB_RUN_ATTEMPT="1", RUNNER_OS="Linux",
                         RUNNER_ARCH="X64", RUNNER_ENVIRONMENT="github-hosted", PROBE_REVIEWED="true",
-                        PROBE_DEBIAN13="true", PROBE_API_TOKEN="fixture", HTTPS_PROXY="secret")
+                        PROBE_DEBIAN13="true", PROBE_KVM="false", PROBE_API_TOKEN="fixture", HTTPS_PROXY="secret")
         self.git = Mock(side_effect=[REV, "", SOURCE.decode()])
         self.api = Mock(return_value=(BRANCH, set()))
         self.enterContext(patch.dict(P.CI, command=self.git, api=self.api))
@@ -48,10 +50,12 @@ class NativeProbeTests(unittest.TestCase):
     def test_scope(self):
         text = (ROOT / ".github/workflows/native-probe.yml").read_text()
         self.assertIn("on:\n  workflow_dispatch:", text)
-        self.assertEqual(text.count("default: false"), 2)
+        self.assertEqual(text.count("default: false"), 3)
         self.assertIn("permissions:\n  contents: read\n", text)
         for item in ("github.ref_protected", "github.workflow_sha == github.sha", "github.run_attempt == '1'",
-                     "inputs.probe_debian13 && inputs.reviewed", "runs-on: ubuntu-24.04", "environment: seed-build",
+                     "inputs.probe_debian13 != inputs.probe_kvm && inputs.reviewed", "runs-on: ubuntu-24.04",
+                     "PROBE_KVM: ${{ inputs.probe_kvm }}", "environment: seed-build",
+                     '[[ "$PROBE_DEBIAN13:$PROBE_KVM" == true:false || "$PROBE_DEBIAN13:$PROBE_KVM" == false:true ]]',
                      "persist-credentials: false", "ref: ${{ github.sha }}", "timeout-minutes: 3",
                      "concurrency: native-probe-debian-13",
                      "run: /usr/bin/python3 -IBS lib/native_probe.py"):
@@ -61,6 +65,90 @@ class NativeProbeTests(unittest.TestCase):
         self.assertIn("actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683", text)
         self.assertNotRegex(text, r"secrets\.|artifact|cache@|packages:|: write|pull_request|push:|run:.*\$\{\{|sudo|docker")
         self.assertEqual(hashlib.sha256(SOURCE).hexdigest(), P.INNER_SHA256)
+
+    def test_kvm_gate_before_queries(self):
+        device = self.enterContext(patch.object(P, "kvm_device", side_effect=AssertionError))
+        for native, kvm in (("true", "true"), ("false", "false"), ("false", "1"), ("true", "")):
+            with patch.dict(os.environ, PROBE_DEBIAN13=native, PROBE_KVM=kvm):
+                self.assertEqual(P.main(), 1)
+        os.environ.update(PROBE_DEBIAN13="false", PROBE_KVM="true")
+        for change in ({"PROBE_REVIEWED": "false"}, {"GITHUB_REF_PROTECTED": "false"},
+                       {"GITHUB_RUN_ATTEMPT": "2"}, {"GITHUB_WORKFLOW_SHA": "0" * 40}):
+            with patch.dict(os.environ, change):
+                self.assertEqual(P.main(), 1)
+        with patch.object(os, "geteuid", return_value=0):
+            self.assertEqual(P.main(), 1)
+        self.git.assert_not_called()
+        self.api.return_value = (dict(BRANCH, protected=False), set())
+        self.assertEqual(P.main(), 1)
+        self.assertEqual(self.git.call_count, 2)
+        self.api.assert_called_once()
+        device.assert_not_called()
+        self.view.assert_not_called()
+        self.run.assert_not_called()
+        self.assertFalse(self.output.getvalue())
+
+    def test_kvm_only(self):
+        os.environ.update(PROBE_DEBIAN13="false", PROBE_KVM="true")
+        info = Mock(st_mode=stat.S_IFCHR, st_rdev=os.makedev(10, 232))
+        self.enterContext(patch.object(os, "lstat", return_value=info))
+        access = self.enterContext(patch.object(os, "access", return_value=True))
+        opened = self.enterContext(patch.object(os, "open", return_value=42))
+        self.enterContext(patch.object(os, "fstat", return_value=info))
+        ioctl = self.enterContext(patch.object(P.fcntl, "ioctl", return_value=12))
+        closed = self.enterContext(patch.object(os, "close"))
+        self.enterContext(patch.object(Path, "read_text", side_effect=[
+            "model name: secret\nflags\t: vmx svm other\nflags\t: svm\n",
+            "MemTotal:   16777216 kB\nMemAvailable:   13631488 kB\n",
+        ]))
+        self.enterContext(patch.object(os, "statvfs", return_value=Mock(f_bavail=1048576, f_frsize=4096)))
+        self.enterContext(patch.object(os, "sched_getaffinity", return_value=set(range(4))))
+        self.run.return_value = subprocess.CompletedProcess([], 0, b"QEMU emulator version 8.2.2 (secret)\n", b"")
+        self.assertEqual(P.main(), 0)
+        self.assertEqual(self.git.call_count, 2)
+        self.api.assert_called_once_with("/repos/shiratori3/wsl-agent-image/branches/main", "fixture")
+        self.assertNotIn("PROBE_API_TOKEN", os.environ)
+        self.view.assert_not_called()
+        access.assert_called_once_with("/dev/kvm", os.R_OK | os.W_OK, effective_ids=True, follow_symlinks=False)
+        opened.assert_called_once_with("/dev/kvm", os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+        ioctl.assert_called_once_with(42, 0xAE00)
+        closed.assert_called_once_with(42)
+        self.run.assert_called_once_with(("/usr/bin/qemu-system-x86_64", "--version"), cwd="/",
+                                         env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"}, stdin=subprocess.DEVNULL,
+                                         capture_output=True, timeout=5, close_fds=True)
+        self.assertEqual(self.output.getvalue(),
+                         "KVM_PROBE device=present rw_access=1 open_ro=ok api=12 vmx=0 svm=1 "
+                         "qemu_x86_64=8.2.2 cpus=4 mem_total_MiB=16384 mem_available_MiB=13312 disk_available_MiB=4096\n")
+        self.assertFalse(self.errors.getvalue())
+
+    def test_kvm_missing_or_denied(self):
+        info = Mock(st_mode=stat.S_IFCHR, st_rdev=os.makedev(10, 232))
+        node = self.enterContext(patch.object(os, "lstat", side_effect=FileNotFoundError))
+        self.enterContext(patch.object(os, "access", return_value=False))
+        opened = self.enterContext(patch.object(os, "open", side_effect=PermissionError(errno.EACCES, "secret")))
+        ioctl = self.enterContext(patch.object(P.fcntl, "ioctl", side_effect=PermissionError(errno.EPERM, "secret")))
+        closed = self.enterContext(patch.object(os, "close"))
+        self.assertEqual(P.kvm_device(), "device=absent")
+        node.side_effect = None
+        node.return_value = Mock(st_mode=stat.S_IFLNK)
+        self.assertEqual(P.kvm_device(), "device=unexpected")
+        opened.assert_not_called()
+        node.return_value = info
+        self.assertEqual(P.kvm_device(), "device=present rw_access=0 open_ro=EACCES")
+        ioctl.assert_not_called()
+        opened.side_effect = None
+        opened.return_value = 42
+        with patch.object(os, "fstat", return_value=info):
+            self.assertEqual(P.kvm_device(), "device=present rw_access=0 open_ro=ok api=EPERM")
+        closed.assert_called_once_with(42)
+        self.run.side_effect = FileNotFoundError
+        self.assertEqual(P.qemu_version(), "absent")
+        self.run.side_effect = subprocess.TimeoutExpired("secret", 5)
+        self.assertEqual(P.qemu_version(), "unknown")
+        self.run.side_effect = None
+        for out, err in ((b"::warning::secret", b""), (b"QEMU emulator version 7.2.1\n", b"secret")):
+            self.run.return_value = subprocess.CompletedProcess([], 0, out, err)
+            self.assertEqual(P.qemu_version(), "unknown")
 
     def test_launch(self):
         self.assertEqual(P.main(), 0)

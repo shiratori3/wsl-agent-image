@@ -1,10 +1,14 @@
-"""独立手动预检。普通用户核准来源后只传入已固定的探针字节，不接受构建参数。"""
+"""手动预检。核准来源后只运行普通用户 KVM 查询或固定的合成隔离探针。"""
 
+import errno
+import fcntl
 import hashlib
 import os
 from pathlib import Path
 import platform
+import re
 import runpy
+import stat
 import subprocess
 import sys
 
@@ -45,7 +49,7 @@ FAILURES = {
 }
 
 
-def approved_source():
+def approved_source(*, kvm=False):
     e = os.environ
     revision = CI["checked"](e["GITHUB_SHA"], CI["REV"])
     repo, ref = CI["REPO"], CI["REF"]
@@ -55,7 +59,8 @@ def approved_source():
         "GITHUB_WORKFLOW_REF": f"{repo}/.github/workflows/native-probe.yml@{ref}",
         "GITHUB_WORKFLOW_SHA": revision, "GITHUB_WORKSPACE": str(ROOT), "GITHUB_RUN_ATTEMPT": "1",
         "RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_OS": "Linux", "RUNNER_ARCH": "X64",
-        "PROBE_DEBIAN13": "true", "PROBE_REVIEWED": "true",
+        "PROBE_DEBIAN13": "false" if kvm else "true", "PROBE_KVM": "true" if kvm else "false",
+        "PROBE_REVIEWED": "true",
     }
     if (not all(e.get(k) == v for k, v in expected.items()) or os.geteuid() == 0
             or any(k.startswith("SEED_") for k in e) or os.path.lexists(ROOT / ".tmp")):
@@ -67,14 +72,75 @@ def approved_source():
     if (git("git", "rev-parse", "HEAD").strip() != revision
             or git("git", "status", "--porcelain", "--untracked-files=all")):
         raise ValueError
-    # 不让提权后的解释器打开工作树、临时脚本或任意用户指定的文件。
-    source = git("git", "cat-file", "blob", f"{revision}:{INNER}").encode()
-    if hashlib.sha256(source).hexdigest() != INNER_SHA256:
-        raise ValueError
+    source = None
+    if not kvm:
+        # 不让提权后的解释器打开工作树、临时脚本或任意用户指定的文件。
+        source = git("git", "cat-file", "blob", f"{revision}:{INNER}").encode()
+        if hashlib.sha256(source).hexdigest() != INNER_SHA256:
+            raise ValueError
     branch, _ = CI["api"](f"/repos/{repo}/branches/main", e.pop("PROBE_API_TOKEN"))
     if branch["name"] != "main" or branch["protected"] is not True or branch["commit"]["sha"] != revision:
         raise ValueError
     return source
+
+
+def kvm_device():
+    # Linux x86_64：只允许标准 KVM 字符设备和无参数 KVM_GET_API_VERSION。
+    path = "/dev/kvm"
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return "device=absent"
+    except OSError:
+        return "device=unknown"
+    if not stat.S_ISCHR(info.st_mode) or info.st_rdev != os.makedev(10, 232):
+        return "device=unexpected"
+    # RW 只做权限判断；实际打开和 ioctl 均不请求写入或创建 VM。
+    rw = os.access(path, os.R_OK | os.W_OK, effective_ids=True, follow_symlinks=False)
+    status = f"device=present rw_access={int(rw)}"
+    step = "open_ro"
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+        try:
+            if not os.path.samestat(info, os.fstat(fd)):
+                return "device=changed"
+            status += " open_ro=ok"
+            step = "api"
+            version = fcntl.ioctl(fd, 0xAE00)
+            return status + (" api=12" if version == 12 else " api=unexpected")
+        finally:
+            os.close(fd)
+    except OSError as exc:
+        reason = {errno.EACCES: "EACCES", errno.EPERM: "EPERM", errno.ENODEV: "ENODEV",
+                  errno.ENOTTY: "ENOTTY"}.get(exc.errno, "unknown")
+        return f"{status} {step}={reason}"
+
+
+def qemu_version():
+    try:
+        result = subprocess.run(("/usr/bin/qemu-system-x86_64", "--version"), cwd="/",
+                                env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"}, stdin=subprocess.DEVNULL,
+                                capture_output=True, timeout=5, close_fds=True)
+    except FileNotFoundError:
+        return "absent"
+    except (OSError, subprocess.TimeoutExpired):
+        return "unknown"
+    match = re.match(rb"QEMU emulator version ([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})(?=\s|$)", result.stdout)
+    return match[1].decode("ascii") if match and not result.returncode and not result.stderr else "unknown"
+
+
+def kvm_report():
+    approved_source(kvm=True)
+    # 仅输出各 CPU 共有的虚拟化标志与当前工作区资源，不输出型号、路径、身份或原始命令输出。
+    flags = [set(line.split(":", 1)[1].split()) for line in Path("/proc/cpuinfo").read_text().splitlines()
+             if line.partition(":")[0].strip() == "flags"]
+    common = set.intersection(*flags)
+    memory = dict(re.findall(r"^(MemTotal|MemAvailable): +([0-9]+) kB$", Path("/proc/meminfo").read_text(), re.M))
+    disk = os.statvfs(ROOT)
+    return (f"KVM_PROBE {kvm_device()} vmx={int('vmx' in common)} svm={int('svm' in common)} "
+            f"qemu_x86_64={qemu_version()} cpus={len(os.sched_getaffinity(0))} "
+            f"mem_total_MiB={int(memory['MemTotal']) // 1024} mem_available_MiB={int(memory['MemAvailable']) // 1024} "
+            f"disk_available_MiB={disk.f_bavail * disk.f_frsize // (1 << 20)}")
 
 
 def mount_view():
@@ -124,6 +190,9 @@ def main():
     try:
         if len(sys.argv) != 1:
             raise ValueError
+        if os.environ.get("PROBE_KVM") == "true":
+            print(kvm_report())
+            return 0
         failure = probe()
     except (Exception, SystemExit):
         failure = "来源、输入或执行条件无法确认"
