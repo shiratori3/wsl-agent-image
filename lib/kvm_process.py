@@ -97,7 +97,20 @@ def live_command(fd):
 
 def live_result(result):
     if result.returncode:
-        return "KVM_LIVE ERROR qemu"
+        # 原文可能混有串口数据。只按固定命令中已有的参数名和固定错误分类，禁止捕获任意子串。
+        error = result.stderr.lower()
+        targets = ((b"/dev/fdset/", "return"), (b"-add-fd", "fd"), (b"input.raw", "input"),
+                   (b"live.iso", "iso"), (b"ide-cd", "cd"), (b"vgabios", "vga"),
+                   (b"/dev/stderr", "serial"), (b"chardev", "char"), (b"linuxboot", "rom"),
+                   (b"kernel", "kernel"), (b"initrd", "initrd"), (b"bios", "bios"),
+                   (b"virtio-blk", "virtio"), (b"memory", "ram"), (b"/dev/kvm", "kvm"), (b"kvm:", "kvm"))
+        reasons = ((b"permission denied", "denied"), (b"operation not permitted", "eperm"),
+                   (b"no such file", "missing"), (b"not found", "missing"), (b"could not load", "load"),
+                   (b"invalid", "invalid"), (b"not supported", "unsupported"), (b"lock", "lock"),
+                   (b"read-only", "readonly"), (b"could not open", "open"), (b"failed", "failed"))
+        target = next((name for marker, name in targets if marker in error), "other")
+        reason = next((name for marker, name in reasons if marker in error), "other")
+        return f"KVM_LIVE ERROR qemu_{result.returncode}_{target}_{reason}"
     events = [json.loads(line) for line in result.stdout.splitlines()]
     replies = [m["return"] for m in events if "return" in m]
     shutdown = [m["data"] for m in events if m.get("event") == "SHUTDOWN"]

@@ -184,7 +184,11 @@ def kvm_process(source, *, qemu_dir=None, output=None):
             return "device=changed", 1
         if result.returncode == 0 and re.fullmatch(rb"KVM_LIVE OK baseline [1-9][0-9]{0,9} [0-9a-f]{64}\n", result.stderr):
             return result.stderr.decode("ascii").strip(), 0
-        if result.returncode == 1 and re.fullmatch(rb"KVM_LIVE ERROR (?:platform|media|recipe|version|workspace|summary|build|archive|write|internal|shutdown|qemu|serial|timeout|identity)\n", result.stderr):
+        if result.returncode == 1 and re.fullmatch(
+                rb"KVM_LIVE ERROR (?:platform|media|recipe|version|workspace|summary|build|archive|write|internal|"
+                rb"shutdown|serial|timeout|identity|qemu_-?[0-9]{1,3}_"
+                rb"(?:return|fd|input|iso|cd|vga|serial|char|rom|kernel|initrd|bios|virtio|ram|kvm|other)_"
+                rb"(?:denied|eperm|missing|load|invalid|unsupported|lock|readonly|open|failed|other))\n", result.stderr):
             return result.stderr.decode("ascii").strip(), 1
         return "failure=live_protocol", 1
     args = KVM_COMMAND if qemu_dir is None else KVM_COMMAND + ("qemu",)

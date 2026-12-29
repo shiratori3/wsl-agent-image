@@ -30,7 +30,11 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(result(replies), ok.decode().strip())
         for raw in (b"", ok + ok, b"::error::secret\n", ok.replace(b"baseline", b"core")):
             self.assertEqual(result(replies, raw), "KVM_LIVE ERROR serial")
-        self.assertEqual(result(replies, rc=1), "KVM_LIVE ERROR qemu")
+        self.assertEqual(result(replies, rc=1), "KVM_LIVE ERROR qemu_1_other_other")
+        self.assertEqual(result([], b"::error::secret: /dev/fdset/1: Permission denied\n", 1),
+                         "KVM_LIVE ERROR qemu_1_return_denied")
+        self.assertEqual(result([], b"::error::secret: vgabios-stdvga.bin: No such file\n", -9),
+                         "KVM_LIVE ERROR qemu_-9_vga_missing")
         for bad in (replies[:2], replies + replies[2:], replies + [{"error": "secret"}],
                     replies[:2] + [{"event": "SHUTDOWN", "data": {"guest": False, "reason": "host-signal"}}]):
             self.assertEqual(result(bad), "KVM_LIVE ERROR shutdown")
