@@ -1,11 +1,13 @@
-"""手动预检。核准来源后只运行普通用户 KVM 查询或固定的合成隔离探针。"""
+"""手动预检。核准来源后只运行所选的 KVM 查询或固定的合成隔离探针。"""
 
 import errno
 import fcntl
+import grp
 import hashlib
 import os
 from pathlib import Path
 import platform
+import pwd
 import re
 import runpy
 import stat
@@ -18,6 +20,15 @@ CI = runpy.run_path(str(ROOT / "lib/seed_ci.py"))
 INNER = "lib/native_probe_inner.py"
 INNER_SHA256 = "bf307fbfcebbf4b0b2b72de4d8c96cfb36f216dc7808cb63b0ca439df34e7630"
 PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
+# 仅使用本次进程的主组，不创建账号，也不把工作流用户加入设备组。
+KVM_COMMAND = (
+    "/usr/bin/sudo", "-n", "--", "/usr/bin/env", "-i", "PATH=" + PATH, "LC_ALL=C.UTF-8",
+    "/usr/bin/setpriv", "--reuid=60001", "--regid=kvm", "--clear-groups", "--no-new-privs",
+    "--bounding-set=-all", "--inh-caps=-all", "--ambient-caps=-all",
+    "/usr/bin/timeout", "--kill-after=2s", "10s", "/usr/bin/python3", "-IBS", "-",
+)
+KVM_ERRORS = {31: "identity", 32: "capabilities", 33: "device", 34: "open_rw_denied",
+              35: "open_rw_failed", 36: "api_failed", 37: "api_unexpected", 38: "cleanup", 124: "timeout"}
 # sudo 前后分别清空环境。受限的 timeout 监督整个 unshare 进程组，隔离内不启动构建程序。
 COMMAND = (
     "/usr/bin/sudo", "-n", "--", "/usr/bin/env", "-i", "PATH=" + PATH, "LC_ALL=C",
@@ -49,7 +60,7 @@ FAILURES = {
 }
 
 
-def approved_source(*, kvm=False):
+def approved_source(*, kvm=False, process=False):
     e = os.environ
     revision = CI["checked"](e["GITHUB_SHA"], CI["REV"])
     repo, ref = CI["REPO"], CI["REF"]
@@ -60,9 +71,9 @@ def approved_source(*, kvm=False):
         "GITHUB_WORKFLOW_SHA": revision, "GITHUB_WORKSPACE": str(ROOT), "GITHUB_RUN_ATTEMPT": "1",
         "RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_OS": "Linux", "RUNNER_ARCH": "X64",
         "PROBE_DEBIAN13": "false" if kvm else "true", "PROBE_KVM": "true" if kvm else "false",
-        "PROBE_REVIEWED": "true",
+        "KVM_PROCESS": "true" if process else "false", "PROBE_REVIEWED": "true",
     }
-    if (not all(e.get(k) == v for k, v in expected.items()) or os.geteuid() == 0
+    if ((process and not kvm) or not all(e.get(k) == v for k, v in expected.items()) or os.geteuid() == 0
             or any(k.startswith("SEED_") for k in e) or os.path.lexists(ROOT / ".tmp")):
         raise ValueError
     release = platform.freedesktop_os_release()
@@ -73,7 +84,11 @@ def approved_source(*, kvm=False):
             or git("git", "status", "--porcelain", "--untracked-files=all")):
         raise ValueError
     source = None
-    if not kvm:
+    if process:
+        source = git("git", "cat-file", "blob", f"{revision}:lib/kvm_process.py").encode()
+        if not source:
+            raise ValueError
+    elif not kvm:
         # 不让提权后的解释器打开工作树、临时脚本或任意用户指定的文件。
         source = git("git", "cat-file", "blob", f"{revision}:{INNER}").encode()
         if hashlib.sha256(source).hexdigest() != INNER_SHA256:
@@ -129,8 +144,43 @@ def qemu_version():
     return match[1].decode("ascii") if match and not result.returncode and not result.stderr else "unknown"
 
 
+def kvm_process(source):
+    try:
+        before = os.lstat("/dev/kvm")
+    except OSError:
+        return "device=unavailable", 1
+    if not stat.S_ISCHR(before.st_mode) or before.st_rdev != os.makedev(10, 232):
+        return "device=unexpected", 1
+    try:
+        group = grp.getgrgid(before.st_gid).gr_name
+        if group != "kvm" or before.st_gid == 0 or grp.getgrnam("kvm").gr_gid != before.st_gid:
+            return "group=root" if before.st_gid == 0 else "group=other", 1
+    except KeyError:
+        return "group=unknown", 1
+    if before.st_uid != 0 or stat.S_IMODE(before.st_mode) != 0o660:
+        return "group=kvm mode=unexpected", 1
+    # util-linux 会先按用户名再按数字解析 --reuid，两个命名空间均须空闲。
+    for lookup, key in ((pwd.getpwuid, 60001), (pwd.getpwnam, "60001")):
+        try:
+            lookup(key)
+        except KeyError:
+            continue
+        return "group=kvm uid=occupied", 1
+    prefix = "group=kvm mode=0660"
+    result = subprocess.run(KVM_COMMAND, input=source, cwd="/", env={"PATH": PATH, "LC_ALL": "C"},
+                            close_fds=True, capture_output=True, timeout=20)
+    after = os.lstat("/dev/kvm")
+    if (not os.path.samestat(before, after) or before.st_mode != after.st_mode or before.st_uid != after.st_uid
+            or before.st_gid != after.st_gid or before.st_rdev != after.st_rdev):
+        return prefix + " device=changed", 1
+    if not result.returncode and not result.stderr and result.stdout == b"KVM_PROCESS_OK\n":
+        return prefix + " nonroot=1 extra_groups=0 caps=0 nnp=1 open_rw=ok api=12 closed=1 child_rc=0", 0
+    if not result.stdout and not result.stderr and result.returncode in KVM_ERRORS:
+        return f"{prefix} failure={KVM_ERRORS[result.returncode]} child_rc={result.returncode}", 1
+    return prefix + " failure=launcher_or_protocol", 1
+
+
 def kvm_report():
-    approved_source(kvm=True)
     # 仅输出各 CPU 共有的虚拟化标志与当前工作区资源，不输出型号、路径、身份或原始命令输出。
     flags = [set(line.split(":", 1)[1].split()) for line in Path("/proc/cpuinfo").read_text().splitlines()
              if line.partition(":")[0].strip() == "flags"]
@@ -191,7 +241,13 @@ def main():
         if len(sys.argv) != 1:
             raise ValueError
         if os.environ.get("PROBE_KVM") == "true":
-            print(kvm_report())
+            process = os.environ.get("KVM_PROCESS") == "true"
+            source = approved_source(kvm=True, process=process)
+            print(kvm_report(), flush=True)
+            if process:
+                status, code = kvm_process(source)
+                print("KVM_PROCESS " + status)
+                return code
             return 0
         failure = probe()
     except (Exception, SystemExit):
