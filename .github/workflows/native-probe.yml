@@ -1,0 +1,53 @@
+name: Debian 13 原生隔离能力预检
+
+on:
+  workflow_dispatch:
+    inputs:
+      probe_debian13:
+        description: 仅在本次托管虚拟机运行 Debian 13 合成隔离预检，不构建、不发布
+        required: true
+        type: boolean
+        default: false
+      reviewed:
+        description: 已审本提交的工作流、固定提权命令及探针源码，并获准执行
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'shiratori3/wsl-agent-image' && github.repository_id == '1515358422' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.workflow_ref == 'shiratori3/wsl-agent-image/.github/workflows/native-probe.yml@refs/heads/main' &&
+      github.workflow_sha == github.sha && github.run_attempt == '1' &&
+      inputs.probe_debian13 && inputs.reviewed
+    runs-on: ubuntu-24.04
+    environment: seed-build
+    timeout-minutes: 3
+    concurrency: native-probe-debian-13
+    env:
+      PROBE_DEBIAN13: ${{ inputs.probe_debian13 }}
+      PROBE_REVIEWED: ${{ inputs.reviewed }}
+    steps:
+      - name: 检出前精确核对来源
+        shell: bash
+        run: |
+          [[ "$GITHUB_REPOSITORY" == shiratori3/wsl-agent-image && "$GITHUB_REPOSITORY_ID" == 1515358422 ]]
+          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_REF_PROTECTED" == true ]]
+          [[ "$GITHUB_WORKFLOW_REF" == shiratori3/wsl-agent-image/.github/workflows/native-probe.yml@refs/heads/main ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_WORKFLOW_SHA" == "$GITHUB_SHA" ]]
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
+          [[ "$PROBE_DEBIAN13" == true && "$PROBE_REVIEWED" == true ]]
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: 核对当前受保护提交并运行合成预检
+        env:
+          PROBE_API_TOKEN: ${{ github.token }}
+        run: /usr/bin/python3 -IBS lib/native_probe.py

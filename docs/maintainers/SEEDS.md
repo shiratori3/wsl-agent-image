@@ -29,6 +29,19 @@
 
 **独立交接**：审核者核对受保护提交、运行 ID、审批人、包 ID、系统配方、生成/复用及验收结果，将发布输出的六字段记录（上述五字段加 `core_sha`）连同包 ID 和运行出处放入另行受控的签核记录，再人工更新五字段变量。`revision` 是生成这份 OCI 制品的 40 位源码提交；`digest` 是 `sha256:` 加 64 位小写十六进制 OCI 清单摘要，`baseline_sha` 是 `baseline.json` 摘要，清单再绑定 `system.tar.gz`；`core_sha` 是原始 Core 文件摘要。三者不能互换。OCI 注解和同目录哈希不是签名或可信来源，不能从可变标签、同一下载目录或日志自动建立信任。
 
+## Debian 原生隔离能力预检
+
+这是独立的[手动工作流](../../.github/workflows/native-probe.yml)，**默认关闭，只测试合成输入，不生成基线**。原有 `seed.yml` 仍走 Docker，失败不自动切换。原 Docker 试构建在设置根挂载递归私有传播时收到 `EACCES`；这不是具体安全策略的审计结论，也不说明原生 VM 一定允许相同操作。
+
+[GitHub 托管 Runner 说明](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#administrative-privileges)允许标准 Linux VM 使用免密 `sudo`，但不保证每种内核操作可用。仅按[服务条款](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions)测试本仓所需能力，不适用于 `ubuntu-slim`、自托管机或开发者本机。不要在本机执行探针或提权命令。离线验证仅运行 `python3 -IB -m unittest discover -s tests -p 'test_native_probe*.py'`，系统调用和启动链均使用替身。
+
+1. 先审本次受保护 `main` 的工作流、[普通用户入口](../../lib/native_probe.py)、复用的 [Git 与 API 核验](../../lib/seed_ci.py)和[固定探针](../../lib/native_probe_inner.py)。修改探针须重新审查代码和 `sha256sum lib/native_probe_inner.py`，再更新入口的 `INNER_SHA256`。摘要防止误换，不能代替对同一提交的审核。
+2. 另获一次授权后，仅在官方仓库对新提交手动派发 `native-probe.yml`，选 `main`，同时勾选 `probe_debian13` 和 `reviewed`。不要触发 `seed.yml`。复用仅允许 main 的 `seed-build`，只读 `contents`，不用 GHCR、缓存、制品上传或发布环境。不勾选会跳过，跳过不算通过；不重跑旧任务。
+3. 入口核对托管 Ubuntu 24.04 x64、首次运行、干净检出、固定探针摘要和受保护分支的当前 SHA。只将已核验的 Git 对象字节经标准输入传递，不让提权后的解释器打开工作区脚本。固定 `sudo -n` 后再次清空环境，清除附加组、继承和环境能力，仅保留 `SYS_ADMIN`、`MKNOD` 并设置 `no_new_privs`。用系统自带的 [setpriv](https://manpages.ubuntu.com/manpages/noble/en/man1/setpriv.1.html) 和 [unshare](https://manpages.ubuntu.com/manpages/noble/en/man1/unshare.1.html) 建立私有挂载、PID、IPC、网络命名空间和独立 proc；不修改宿主策略。
+4. 只在私有临时文件系统中模拟 `proc`、`tmpfs`、独立 `devpts`、设备节点和输入绑定只读重挂，检查网络隔离并逆序卸载。成功必须同时有固定成功回执、零退出码、空错误流和父挂载视图一致。保留运行链接、提交、脱敏结论和零制品证据。权限拒绝、信号、超时、清理不确定、输出异常或验证不全均停止，不能关闭防护、增加权限或改用另一条路径继续。
+
+**通过也不是构建许可。** 探针仍在 VM 初始用户命名空间中持有高权限，能看到宿主文件系统；新网络命名空间不能隔离文件路径形式的 Unix 套接字。这里没有运行外部包、安装脚本、APT 或 chroot，也未验证可信 RootFS 和工具链。将来若要原生构建，须先另审固定工具和输入摘要、只读输入与独立可写区、宿主文件及套接字不可达、代码执行权限和产物验收，另定配方身份，不能直接在 Runner 上运行现有系统安装脚本或复用 Docker 基线身份。
+
 ## Colab 仅拉取 Core
 
 仅在获准的私有、无其他使用者的运行时使用。先自行准备已验的完整源码（包括锁文件），在源码根目录执行；独立核对将执行的代码与启动解释器，不从 GHCR 下载工具或执行归档内容。以下为可直接粘贴的 Python 单元。输入来自独立签核记录；令牌使用本次专用只读 PAT，隐藏输入经管道交给隔离子进程，不写参数、磁盘、环境变量或单元源码。不要在共享笔记本、调试器、会记录输入的终端或含未知扩展的会话输入。托管运行时仍可接触明文；用后撤销专用令牌并按约定销毁运行时。

@@ -1,0 +1,140 @@
+"""只用替身验证手动来源、提权边界和脱敏协议，不启动任何外部命令。"""
+
+import hashlib
+import importlib.util
+import io
+import os
+from pathlib import Path
+import subprocess
+import unittest
+from unittest.mock import Mock, patch
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("native_probe", ROOT / "lib/native_probe.py")
+P = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(P)
+REV = "a" * 40
+SOURCE = (ROOT / P.INNER).read_bytes()
+BRANCH = {"name": "main", "protected": True, "commit": {"sha": REV}}
+OK = b"NATIVE_PROBE_OK\n"
+
+
+class NativeProbeTests(unittest.TestCase):
+    def setUp(self):
+        self.env = dict(GITHUB_REPOSITORY="shiratori3/wsl-agent-image", GITHUB_REPOSITORY_ID="1515358422",
+                        GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REF="refs/heads/main",
+                        GITHUB_WORKFLOW_REF="shiratori3/wsl-agent-image/.github/workflows/native-probe.yml@refs/heads/main",
+                        GITHUB_SHA=REV, GITHUB_WORKFLOW_SHA=REV, GITHUB_WORKSPACE=str(ROOT),
+                        GITHUB_REF_PROTECTED="true", GITHUB_RUN_ATTEMPT="1", RUNNER_OS="Linux",
+                        RUNNER_ARCH="X64", RUNNER_ENVIRONMENT="github-hosted", PROBE_REVIEWED="true",
+                        PROBE_DEBIAN13="true", PROBE_API_TOKEN="fixture", HTTPS_PROXY="secret")
+        self.git = Mock(side_effect=[REV, "", SOURCE.decode()])
+        self.api = Mock(return_value=(BRANCH, set()))
+        self.enterContext(patch.dict(P.CI, command=self.git, api=self.api))
+        self.enterContext(patch.dict(os.environ, self.env, clear=True))
+        self.enterContext(patch.object(P.sys, "argv", ["native_probe.py"]))
+        self.enterContext(patch.object(os, "geteuid", return_value=1001))
+        self.enterContext(patch.object(os.path, "lexists", return_value=False))
+        self.enterContext(patch.object(P.platform, "freedesktop_os_release",
+                                       return_value={"ID": "ubuntu", "VERSION_ID": "24.04"}))
+        self.view = self.enterContext(patch.object(P, "mount_view", return_value=b"before"))
+        self.run = self.enterContext(patch.object(subprocess, "run"))
+        self.run.return_value = subprocess.CompletedProcess([], 0, OK, b"")
+        self.output = self.enterContext(patch.object(P.sys, "stdout", io.StringIO()))
+        self.errors = self.enterContext(patch.object(P.sys, "stderr", io.StringIO()))
+
+    def test_scope(self):
+        text = (ROOT / ".github/workflows/native-probe.yml").read_text()
+        self.assertIn("on:\n  workflow_dispatch:", text)
+        self.assertEqual(text.count("default: false"), 2)
+        self.assertIn("permissions:\n  contents: read\n", text)
+        for item in ("github.ref_protected", "github.workflow_sha == github.sha", "github.run_attempt == '1'",
+                     "inputs.probe_debian13 && inputs.reviewed", "runs-on: ubuntu-24.04", "environment: seed-build",
+                     "persist-credentials: false", "ref: ${{ github.sha }}", "timeout-minutes: 3",
+                     "concurrency: native-probe-debian-13",
+                     "run: /usr/bin/python3 -IBS lib/native_probe.py"):
+            self.assertIn(item, text)
+        self.assertLess(text.index('[[ "$GITHUB_REF"'), text.index("uses: actions/checkout"))
+        self.assertEqual(text.count("uses:"), 1)
+        self.assertIn("actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683", text)
+        self.assertNotRegex(text, r"secrets\.|artifact|cache@|packages:|: write|pull_request|push:|run:.*\$\{\{|sudo|docker")
+        self.assertEqual(hashlib.sha256(SOURCE).hexdigest(), P.INNER_SHA256)
+
+    def test_launch(self):
+        self.assertEqual(P.main(), 0)
+        self.api.assert_called_once_with("/repos/shiratori3/wsl-agent-image/branches/main", "fixture")
+        self.assertNotIn("PROBE_API_TOKEN", os.environ)
+        self.assertEqual(self.git.call_args.args, ("git", "cat-file", "blob", REV + ":lib/native_probe_inner.py"))
+        self.assertEqual(self.view.call_count, 2)
+        expected = ("/usr/bin/sudo -n -- /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C "
+                    "/usr/bin/setpriv --regid=0 --clear-groups --no-new-privs "
+                    "--bounding-set=-all,+sys_admin,+mknod --inh-caps=-all --ambient-caps=-all "
+                    "/usr/bin/timeout --kill-after=3s 20s /usr/bin/unshare --mount --propagation private "
+                    "--pid --ipc --net --fork --kill-child --mount-proc -- /usr/bin/python3 -IBS -")
+        self.run.assert_called_once_with(tuple(expected.split()), input=SOURCE, cwd="/",
+                                         env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"},
+                                         close_fds=True, capture_output=True, timeout=45)
+        self.assertIn("未构建", self.output.getvalue())
+        self.assertFalse(self.errors.getvalue())
+
+    def test_refuse_before_launch(self):
+        for key, value in dict(GITHUB_EVENT_NAME="push", GITHUB_REPOSITORY="Shiratori3/wsl-agent-image",
+                               GITHUB_REPOSITORY_ID="1", GITHUB_REF="refs/tags/main", GITHUB_REF_PROTECTED="false",
+                               GITHUB_WORKFLOW_REF="seed.yml", GITHUB_WORKFLOW_SHA="b" * 40, GITHUB_SHA="bad",
+                               GITHUB_WORKSPACE="/", GITHUB_RUN_ATTEMPT="2", RUNNER_ENVIRONMENT="self-hosted",
+                               RUNNER_OS="Windows", RUNNER_ARCH="ARM64", PROBE_REVIEWED="false",
+                               PROBE_DEBIAN13="false", SEED_PUBLISH="true", SEED_READ_TOKEN="secret").items():
+            with self.subTest(key), patch.dict(os.environ, {key: value}):
+                self.assertEqual(P.main(), 1)
+        for change in (patch.object(os, "geteuid", return_value=0), patch.object(os.path, "lexists", return_value=True),
+                       patch.object(P.sys, "argv", ["native_probe.py", "--build"]),
+                       patch.object(P.platform, "freedesktop_os_release", return_value={"ID": "debian"})):
+            with change:
+                self.assertEqual(P.main(), 1)
+        self.git.assert_not_called()
+        for replies in (["b" * 40], [REV, "dirty"], [REV, "", "altered"]):
+            self.git.side_effect = replies
+            self.assertEqual(P.main(), 1)
+        self.api.assert_not_called()
+        for branch in (dict(BRANCH, protected=False), dict(BRANCH, name="fork"), dict(BRANCH, commit={"sha": "0" * 40})):
+            with patch.dict(os.environ, self.env, clear=True):
+                self.git.side_effect = [REV, "", SOURCE.decode()]
+                self.api.return_value = (branch, set())
+                self.assertEqual(P.main(), 1)
+        self.run.assert_not_called()
+        self.assertNotIn("secret", self.errors.getvalue())
+
+    def test_fail_closed(self):
+        self.enterContext(patch.object(P, "approved_source", return_value=SOURCE))
+        for code in (*P.FAILURES, 0, 1, -9, 255):
+            self.run.return_value = subprocess.CompletedProcess([], code, b"", b"")
+            self.assertEqual(P.main(), 1)
+        for code, out, err in ((0, OK, b"secret"), (0, OK * 2, b""), (1, OK, b""), (1, b"", b"::error::secret"),
+                               (0, OK + b"\xff::warning::secret", b""), (1, b"", b"unshare: unshare failed: secret\n")):
+            self.run.return_value = subprocess.CompletedProcess([], code, out, err)
+            self.assertEqual(P.main(), 1)
+        self.run.return_value = subprocess.CompletedProcess(
+            [], 1, b"", b"unshare: cannot change root filesystem propagation: Permission denied\n")
+        self.assertEqual(P.main(), 1)
+        self.assertIn("EACCES", self.errors.getvalue())
+        self.run.return_value = subprocess.CompletedProcess(
+            [], 1, b"", b"unshare: mount /proc failed: Operation not permitted\n")
+        self.assertEqual(P.probe(), "独立 proc 初始化（EPERM）")
+        self.run.return_value = subprocess.CompletedProcess([], 0, OK, b"")
+        self.view.side_effect = [b"before", b"secret"]
+        self.assertEqual(P.main(), 1)
+        self.assertIn("父挂载视图变化", self.errors.getvalue())
+        self.view.side_effect = None
+        for failure in (subprocess.TimeoutExpired("secret", 45), RuntimeError("::error::secret")):
+            self.run.side_effect = failure
+            self.assertEqual(P.main(), 1)
+        self.assertNotRegex(self.errors.getvalue(), "secret|::|Traceback|unshare:")
+        self.assertFalse(self.output.getvalue())
+
+    def test_timeout_cannot_confirm_cleanup(self):
+        self.enterContext(patch.object(P, "approved_source", return_value=SOURCE))
+        self.run.side_effect = subprocess.TimeoutExpired("secret", 45)
+        self.view.side_effect = [b"before", b"before", b"before", b"after"]
+        self.assertEqual(P.probe(), "外层超时，无法确认清理")
+        self.assertEqual(P.probe(), "外层超时，父挂载视图变化")
