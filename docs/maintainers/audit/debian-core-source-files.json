@@ -1,0 +1,3366 @@
+{
+  "system_lock_sha256": "4ec0643d64320495966476bf0d92d09d1f20fe18fceb76eda5004753f742c3c0",
+  "archive": {
+    "name": "debian13-sources-4ec0643d6432.tar",
+    "size": 621578240,
+    "sha256": "e3eccf229735510abb2db6c0393d4e4c34ae190e34c5a62a86960370871c7c3b"
+  },
+  "inventory_sha256": "6104873621f0fcacb4b9f2fcbae970950c60a288133a47eafd27aa442f11e967",
+  "revision": "b86471acf4c56ba95e8667a50e2bef62ded7a99b",
+  "files": [
+    {
+      "path": "direct/acl_2.3.2-2/acl_2.3.2-2.debian.tar.xz",
+      "size": 24296,
+      "sha256": "e27b6e194c0a7554595d76f96acdceb800631bdc46c36457b73bc7e4a0c5f2ee",
+      "snapshot_sha1": "a69f6cb6c5eeb21e17debd698968c5c9c03782b6"
+    },
+    {
+      "path": "direct/acl_2.3.2-2/acl_2.3.2-2.dsc",
+      "size": 2604,
+      "sha256": "1f42130ccb5442fe2db2aee1dcc03c51a31512dd2519a38e8fc9270c5abbc807",
+      "snapshot_sha1": "a78c0a5e511ee122ba5976bbd7cabeff0fd7cbe6"
+    },
+    {
+      "path": "direct/acl_2.3.2-2/acl_2.3.2.orig.tar.xz",
+      "size": 371680,
+      "sha256": "97203a72cae99ab89a067fe2210c1cbf052bc492b479eca7d226d9830883b0bd",
+      "snapshot_sha1": "2674394a4061791c77d80fd2089a39c3675a5980"
+    },
+    {
+      "path": "direct/acl_2.3.2-2/acl_2.3.2.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "184c6a903490885a096095db67b433a04542c6569f167cbe8115268c0f227273",
+      "snapshot_sha1": "884c1cae6bbc52db9deba2f5523f6624df796201"
+    },
+    {
+      "path": "direct/adduser_3.152/adduser_3.152.dsc",
+      "size": 1678,
+      "sha256": "5ad23648a879d006e7a57d351720d4cbbbe3fb5e274ea52beb4f619896b9d520",
+      "snapshot_sha1": "bdab140a97be1a3e233bb499af126b6b6ff781ea"
+    },
+    {
+      "path": "direct/adduser_3.152/adduser_3.152.tar.xz",
+      "size": 334252,
+      "sha256": "484cdde2d48053be40657b564375469fc577e89f3b984b01aed247b6081355b8",
+      "snapshot_sha1": "1f7740730d3efc9b2346155b0412a4dc9982106f"
+    },
+    {
+      "path": "direct/apparmor_4.1.0-1/apparmor_4.1.0-1.debian.tar.xz",
+      "size": 93168,
+      "sha256": "85d693ea43458bd07a98fe9504ae6a2da309cb5820eef62871e1a6ed43d34084",
+      "snapshot_sha1": "b3368fd15d2fa0dde6a182b95eaaf1de21312131"
+    },
+    {
+      "path": "direct/apparmor_4.1.0-1/apparmor_4.1.0-1.dsc",
+      "size": 3269,
+      "sha256": "db02d7e4a32280d01ee91aaf5b38f31a9b12f3ebf187c74ccd5f903dbde32b50",
+      "snapshot_sha1": "24d37928cc39329baa79e6a8b0207c1ca048f267"
+    },
+    {
+      "path": "direct/apparmor_4.1.0-1/apparmor_4.1.0.orig.tar.gz",
+      "size": 8496942,
+      "sha256": "c4422381941a6f30b7a5c9ee1defb7bc4efe3adbee3f99d642aa6e9bb8bcffcf",
+      "snapshot_sha1": "bb8a35f263cdf8cb9eb8f689d5ebc7cea0555e36"
+    },
+    {
+      "path": "direct/apparmor_4.1.0-1/apparmor_4.1.0.orig.tar.gz.asc",
+      "size": 870,
+      "sha256": "9c606402ec543f494c43ee9707f993da21a0ac68dccd8cdd4ca3e308b436addb",
+      "snapshot_sha1": "244e8d6fca8b7b736949b87fadeffded08d86c5f"
+    },
+    {
+      "path": "direct/apt_3.0.3/apt_3.0.3.dsc",
+      "size": 3091,
+      "sha256": "ccf1666e5b268d76bf62aafb22db089a2fdae9c17d1d1c446546b3621768add7",
+      "snapshot_sha1": "75cc2d8a7adec664f1b1058dcab263372da25df5"
+    },
+    {
+      "path": "direct/apt_3.0.3/apt_3.0.3.tar.xz",
+      "size": 2422096,
+      "sha256": "5b5f6f6d26121742a83aa80d4ed0eb0c6ce9bea259518db412edefd95760e4ef",
+      "snapshot_sha1": "d5db7bec0f62e2ef71d140c17977e6153bb2d09b"
+    },
+    {
+      "path": "direct/attr_1%3A2.5.2-3/attr_2.5.2-3.debian.tar.xz",
+      "size": 32260,
+      "sha256": "153f98c87575277ea021e24dae36293b7738699174438a2060b47e8312b771e3",
+      "snapshot_sha1": "9f7fbe109938c86fa973dae5e77f3bda24d0574c"
+    },
+    {
+      "path": "direct/attr_1%3A2.5.2-3/attr_2.5.2-3.dsc",
+      "size": 2576,
+      "sha256": "c2ae3e15db059029030ddf4fdac179d8f90d423f2310a6ef8c745ba28ac18b0a",
+      "snapshot_sha1": "cd31cdd7a10abf9f6edd5a3050bed9eaf4cd4c9d"
+    },
+    {
+      "path": "direct/attr_1%3A2.5.2-3/attr_2.5.2.orig.tar.xz",
+      "size": 334180,
+      "sha256": "f2e97b0ab7ce293681ab701915766190d607a1dba7fae8a718138150b700a70b",
+      "snapshot_sha1": "dfced877779583861401389eea82dfeb88cb5d3a"
+    },
+    {
+      "path": "direct/attr_1%3A2.5.2-3/attr_2.5.2.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "eeac729088d3c6379e91b7596cb3582e46b047c47f0fa3c5c77f9c9e84dc3a4c",
+      "snapshot_sha1": "eee0e22675431900d88d16eab9d76c122cffb89e"
+    },
+    {
+      "path": "direct/audit_1%3A4.0.2-2/audit_4.0.2-2.debian.tar.xz",
+      "size": 19228,
+      "sha256": "33030d53299c57cda73e9e45813b8488f9bc3ad8992aef0b740afabbf66a2ba2",
+      "snapshot_sha1": "e0a6f0b7b3a63e273cd7db8a2a8a8f737b4af7f9"
+    },
+    {
+      "path": "direct/audit_1%3A4.0.2-2/audit_4.0.2-2.dsc",
+      "size": 2408,
+      "sha256": "d0b9457933409cd3287bc0b8bfb10f41c08fb5b24bd5c5b8364125d5a6894974",
+      "snapshot_sha1": "62c5aa6617e6a40433ceb7be07f13e327a76f4b4"
+    },
+    {
+      "path": "direct/audit_1%3A4.0.2-2/audit_4.0.2.orig.tar.gz",
+      "size": 1198769,
+      "sha256": "d5d1b5d50ee4a2d0d17875bc6ae6bd6a7d5b34d9557ea847a39faec531faaa0a",
+      "snapshot_sha1": "fcb0bdecdaa649d1e688196713a824c332f37d65"
+    },
+    {
+      "path": "direct/base-files_13.8+deb13u5/base-files_13.8+deb13u5.dsc",
+      "size": 1247,
+      "sha256": "f0f228ab7759d3d59ef70548700fa9bcacfb0a33732569cd293d23bdc042ba33",
+      "snapshot_sha1": "6aa13dab613e4f45e5e15dce21f5168bdd732a84"
+    },
+    {
+      "path": "direct/base-files_13.8+deb13u5/base-files_13.8+deb13u5.tar.xz",
+      "size": 68708,
+      "sha256": "04430fef0d1ef6cdd20e0acb4a9dc5569612d851fd8d2e0e48a849aa80e16efa",
+      "snapshot_sha1": "55252fd59896d7488bae5e5f34a40218f8d7b5d4"
+    },
+    {
+      "path": "direct/base-passwd_3.6.7/base-passwd_3.6.7.dsc",
+      "size": 1891,
+      "sha256": "23dafe71f85d7595d9e20efba17729c1c975a33bd469cf09bfad9e96b1f542f3",
+      "snapshot_sha1": "c9a3fe0b6da25cfac124b9ace5c5882606f9235b"
+    },
+    {
+      "path": "direct/base-passwd_3.6.7/base-passwd_3.6.7.tar.xz",
+      "size": 60872,
+      "sha256": "cf869870fed7862b57bfa9e99cd5cd6f365e2349705a1b65af7fc182629bd1ab",
+      "snapshot_sha1": "96b8461fab82edcbd97e75db607c4c134b40e990"
+    },
+    {
+      "path": "direct/bash_5.2.37-2/bash_5.2.37-2.debian.tar.xz",
+      "size": 88360,
+      "sha256": "42e03ef523258b61fa765b8c9719d7bf461f2a274260d07fbe45ca7e4627923a",
+      "snapshot_sha1": "a1af1bbde88b868738d336b2804dbbe72cebe648"
+    },
+    {
+      "path": "direct/bash_5.2.37-2/bash_5.2.37-2.dsc",
+      "size": 2162,
+      "sha256": "7e5f6d5a26093e812f8841d5cf3245054102e86986017d8edd859417b03707f9",
+      "snapshot_sha1": "d32750d217c43dabc3b63b1d6431071e6cd506dc"
+    },
+    {
+      "path": "direct/bash_5.2.37-2/bash_5.2.37.orig.tar.xz",
+      "size": 5600932,
+      "sha256": "370704c9c859f4060b7df19055e43bb9b5fa09d887699cf6ba87885c5485d36a",
+      "snapshot_sha1": "cf4da6fb3798f10b9510ab13fc69a5a9bf75e86e"
+    },
+    {
+      "path": "direct/bind9_1%3A9.20.30-1~deb13u1/bind9_9.20.30-1~deb13u1.debian.tar.xz",
+      "size": 62852,
+      "sha256": "32dbfae3ec72ac2f4d64a624bfb650e3d7bd1b4e35dba67ff9d3026d252ed34d",
+      "snapshot_sha1": "fafca79e475b20faf79974876fb70c5bbc3e7a55"
+    },
+    {
+      "path": "direct/bind9_1%3A9.20.30-1~deb13u1/bind9_9.20.30-1~deb13u1.dsc",
+      "size": 2953,
+      "sha256": "6a25251ddfc51bd8c23606615fb1e705d1c8cf5a641b8533c8035e7663c92f8e",
+      "snapshot_sha1": "5df77dc26b12e7a638e236ee39eaa60bf63cc577"
+    },
+    {
+      "path": "direct/bind9_1%3A9.20.30-1~deb13u1/bind9_9.20.30.orig.tar.xz",
+      "size": 6004232,
+      "sha256": "9e1443a40a72a30272cbc3196d020a6b2e26937111c83e59e101e82e1e3b4fef",
+      "snapshot_sha1": "ac1636ef1540db3d2dfa37844da843e239806d7d"
+    },
+    {
+      "path": "direct/brotli_1.1.0-2+deb13u1/brotli_1.1.0-2+deb13u1.debian.tar.xz",
+      "size": 7764,
+      "sha256": "848994612c6eb5e413d7df0e307ec7661855f5383c8cd10507e890fb7ee809ff",
+      "snapshot_sha1": "01a075ff6eea245f1e32fea5ab42dcae8e9ff9a2"
+    },
+    {
+      "path": "direct/brotli_1.1.0-2+deb13u1/brotli_1.1.0-2+deb13u1.dsc",
+      "size": 2469,
+      "sha256": "64a1cd7422150e5c639d9892d6ffa837438b341f521e68ac4e75f6ef4eca49a2",
+      "snapshot_sha1": "a3d0de606950140a8d02a17dc643e97743ce3093"
+    },
+    {
+      "path": "direct/brotli_1.1.0-2+deb13u1/brotli_1.1.0.orig.tar.gz",
+      "size": 512036,
+      "sha256": "10973f4b4199eafa1d5735ef661ddb2ec2f97319ee9fd1824d4aabe08cff5265",
+      "snapshot_sha1": "c1a06bd9cb912a8b5f07b2bd504af78ec6d0335c"
+    },
+    {
+      "path": "direct/btop_1.3.2-0.1/btop_1.3.2-0.1.debian.tar.xz",
+      "size": 4852,
+      "sha256": "9ccf64a260a2068e12099dd5e9b75954c9fc27d296f8aa2e235cadfcaf891466",
+      "snapshot_sha1": "9ece16becbe8e256ef01e7e0083dea991d4e644f"
+    },
+    {
+      "path": "direct/btop_1.3.2-0.1/btop_1.3.2-0.1.dsc",
+      "size": 1815,
+      "sha256": "72f02813729360b1b3bbcbceb5712a9645cba3e899cbfa13fcba8883f7d225e8",
+      "snapshot_sha1": "799d7b9e597156bbeb936b32f017396d23dc77a8"
+    },
+    {
+      "path": "direct/btop_1.3.2-0.1/btop_1.3.2.orig.tar.gz",
+      "size": 1144620,
+      "sha256": "331d18488b1dc7f06cfa12cff909230816a24c57790ba3e8224b117e3f0ae03e",
+      "snapshot_sha1": "b5ff07ae2ee03299c4a5bb98040071afa191f178"
+    },
+    {
+      "path": "direct/bzip2_1.0.8-6/bzip2_1.0.8-6.debian.tar.bz2",
+      "size": 26991,
+      "sha256": "648ed0dac9a041ba6951e0cca521628aa39947cefee78139f7b934a5dc502095",
+      "snapshot_sha1": "339a767cb2f05ec32402bae7269d98fd14413428"
+    },
+    {
+      "path": "direct/bzip2_1.0.8-6/bzip2_1.0.8-6.dsc",
+      "size": 1604,
+      "sha256": "cd3bfd77254a6b5ef1be144bdc90a0dd374bc8206afd98ba4abf828741b79820",
+      "snapshot_sha1": "d6f4c6bc376a703658ee6a6811c4e876944c3f13"
+    },
+    {
+      "path": "direct/bzip2_1.0.8-6/bzip2_1.0.8.orig.tar.gz",
+      "size": 810029,
+      "sha256": "ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269",
+      "snapshot_sha1": "bf7badf7e248e0ecf465d33c2f5aeec774209227"
+    },
+    {
+      "path": "direct/ca-certificates_20250419+deb13u1/ca-certificates_20250419+deb13u1.dsc",
+      "size": 1924,
+      "sha256": "347487e99c0b9f09150c8d78ad03e3552545c3904d5e0d7f731ef2ef79d484d4",
+      "snapshot_sha1": "44effdeab045b9b4749c3e21df2308a2ef7587ee"
+    },
+    {
+      "path": "direct/ca-certificates_20250419+deb13u1/ca-certificates_20250419+deb13u1.tar.xz",
+      "size": 277284,
+      "sha256": "1b2e3d0b90cfc62ac8033d64e18ea4649fbb2a01c937c9ac9d36e762da6b9446",
+      "snapshot_sha1": "9cb42f4ec253537eabfaafcd81dfdb7264810b0f"
+    },
+    {
+      "path": "direct/cdebconf_0.280/cdebconf_0.280.dsc",
+      "size": 2703,
+      "sha256": "36cdaa45fca445d2164fbdd81faad9918d748fa703678d8af237354d5744b1d1",
+      "snapshot_sha1": "94a37e191c3df033a9ae39bfbe6d7acd11c8d996"
+    },
+    {
+      "path": "direct/cdebconf_0.280/cdebconf_0.280.tar.xz",
+      "size": 286132,
+      "sha256": "c42115131939845e452a323ceded937efad3b2e3e1b80a1a186f9d5c494a43a2",
+      "snapshot_sha1": "eaddf7a38a41aa060d81a5cdf659561d1ab0a4e3"
+    },
+    {
+      "path": "direct/coreutils_9.7-3/coreutils_9.7-3.debian.tar.xz",
+      "size": 26820,
+      "sha256": "483f77876a080577f63da1d004cc1cf17d16df65d6925aefdd3294c6101eccfb",
+      "snapshot_sha1": "850e25c476de51e09af13540425ec42669d0a210"
+    },
+    {
+      "path": "direct/coreutils_9.7-3/coreutils_9.7-3.dsc",
+      "size": 2122,
+      "sha256": "c3a207e3aaad165765c7a6fab89045f5fd20035fea6830b9f9ebbb92ebfbff89",
+      "snapshot_sha1": "8cab01ea1c688c66c5b76274f92f6a36d27aba71"
+    },
+    {
+      "path": "direct/coreutils_9.7-3/coreutils_9.7.orig.tar.xz",
+      "size": 6158960,
+      "sha256": "e8bb26ad0293f9b5a1fc43fb42ba970e312c66ce92c1b0b16713d7500db251bf",
+      "snapshot_sha1": "920791e12e7471479565a066e116a087edcc0df9"
+    },
+    {
+      "path": "direct/coreutils_9.7-3/coreutils_9.7.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "5070e9428bd372a7fa1f66b395b81092bb40c98f9f56a2e2bc55c47fd387e901",
+      "snapshot_sha1": "10ba8173099a993fdb9cac8a7a3042b455ce54f5"
+    },
+    {
+      "path": "direct/cpio_2.15+dfsg-2/cpio_2.15+dfsg-2.debian.tar.xz",
+      "size": 14300,
+      "sha256": "d06f4494c9ddf06a6ee71f10bf239d66706cd809471c358758823c2b3b9602f0",
+      "snapshot_sha1": "11f4e31e5e16bd09970cb66c84040dd63d188c40"
+    },
+    {
+      "path": "direct/cpio_2.15+dfsg-2/cpio_2.15+dfsg-2.dsc",
+      "size": 1891,
+      "sha256": "c9ba3c9cfef73909e634a6cdea200ace4a90370ca3b190717f06295d756bfddc",
+      "snapshot_sha1": "e8cb1fb073d116ba4caa58b0f00ea033bc14bfff"
+    },
+    {
+      "path": "direct/cpio_2.15+dfsg-2/cpio_2.15+dfsg.orig.tar.bz2",
+      "size": 1632626,
+      "sha256": "9d699d5abad667f5571296190e6739a644ceb24f67677ccb128bb52ae620c579",
+      "snapshot_sha1": "5ec3f82db2efe901971b6af186c8f0496ce6bab4"
+    },
+    {
+      "path": "direct/cron_3.0pl1-197/cron_3.0pl1-197.debian.tar.xz",
+      "size": 139600,
+      "sha256": "f641ac0aebb2d616f26d54504f47a6fa7d919a5dbc468933bb78da086851c932",
+      "snapshot_sha1": "b935e3f0f3473166ff22504111377dd59cd426e1"
+    },
+    {
+      "path": "direct/cron_3.0pl1-197/cron_3.0pl1-197.dsc",
+      "size": 2083,
+      "sha256": "2ebfb20742a200680f9f7396ca26e29d66a9db97da1fac6285af0eaaa3711ed5",
+      "snapshot_sha1": "24238b657bc307bc1e027bed349005c871918e64"
+    },
+    {
+      "path": "direct/cron_3.0pl1-197/cron_3.0pl1.orig.tar.gz",
+      "size": 59245,
+      "sha256": "d931e0688005dfa85cfdb60e19bf0a3848ebfa3ee3415bf2a6ea3ea9e5bcfd21",
+      "snapshot_sha1": "f8d00de4c7c0eae97bedb4a3ec10ea21d43ece84"
+    },
+    {
+      "path": "direct/curl_8.14.1-2+deb13u7/curl_8.14.1-2+deb13u7.debian.tar.xz",
+      "size": 75756,
+      "sha256": "e0f627ee2b9ae61078b2835edc25c8b94a0b57e180a1bc72dd8636ef260c370b",
+      "snapshot_sha1": "9fa1a72b0d02518e702f769134015c878717c56c"
+    },
+    {
+      "path": "direct/curl_8.14.1-2+deb13u7/curl_8.14.1-2+deb13u7.dsc",
+      "size": 3263,
+      "sha256": "a559b829ff852b2ee1ac0e448b5d9c18e0f94875bc820d037609d4d807ac6f57",
+      "snapshot_sha1": "a52b26b71ab211b478dbcd7c1399578b52d912d4"
+    },
+    {
+      "path": "direct/curl_8.14.1-2+deb13u7/curl_8.14.1.orig.tar.gz",
+      "size": 4250332,
+      "sha256": "6766ada7101d292b42b8b15681120acd68effa4a9660935853cf6d61f0d984d4",
+      "snapshot_sha1": "d84a4b8baf1baaca33e31e809f5e770deb727c2f"
+    },
+    {
+      "path": "direct/curl_8.14.1-2+deb13u7/curl_8.14.1.orig.tar.gz.asc",
+      "size": 488,
+      "sha256": "39cc2ec8ddc39d04e3e7101bbed46d858d0875cbb297a6bfa20959fa2bc7d5c7",
+      "snapshot_sha1": "c892a3257a40081f754b33e6a10eca2453860307"
+    },
+    {
+      "path": "direct/cyrus-sasl2_2.1.28+dfsg1-9/cyrus-sasl2_2.1.28+dfsg1-9.debian.tar.xz",
+      "size": 99180,
+      "sha256": "8215afa01ee2907da0a650bfa6b9cf0fae12f2611a098eedd853b5e71adf6623",
+      "snapshot_sha1": "86f90d7e834a9c0084ab3f10746c284f9e741d35"
+    },
+    {
+      "path": "direct/cyrus-sasl2_2.1.28+dfsg1-9/cyrus-sasl2_2.1.28+dfsg1-9.dsc",
+      "size": 3306,
+      "sha256": "179cda376ee9f9a54098f902174299dd183ae78c703f72b86bd4c3297db4c153",
+      "snapshot_sha1": "2f08868e2d7e0632213ee739e5bef3576e451607"
+    },
+    {
+      "path": "direct/cyrus-sasl2_2.1.28+dfsg1-9/cyrus-sasl2_2.1.28+dfsg1.orig.tar.xz",
+      "size": 794540,
+      "sha256": "e796a5d85d1a85e1b433d43504e467f9075c7ebc0b45730a3996cf11b1deada4",
+      "snapshot_sha1": "297ba17d605b880a9a9beb8b08abc0cf90945c40"
+    },
+    {
+      "path": "direct/dash_0.5.12-12/dash_0.5.12-12.debian.tar.xz",
+      "size": 47300,
+      "sha256": "a278acb5d9a1f5d9a086d36a547287cbf3105b8f33c0e62d86d264decf5ba1ad",
+      "snapshot_sha1": "0302a1006f740bc89faf8f4cf3d8f3f5dd1cbfd2"
+    },
+    {
+      "path": "direct/dash_0.5.12-12/dash_0.5.12-12.dsc",
+      "size": 1460,
+      "sha256": "589efc4d87a4ae4745c273bdb33198d7c4f28a71736a8ece81d3677cf9c6e5ce",
+      "snapshot_sha1": "6dfbaf7435adb82d03033aabb3f06783fc7cbb23"
+    },
+    {
+      "path": "direct/dash_0.5.12-12/dash_0.5.12.orig.tar.gz",
+      "size": 246054,
+      "sha256": "6a474ac46e8b0b32916c4c60df694c82058d3297d8b385b74508030ca4a8f28a",
+      "snapshot_sha1": "e15444a93853f693774df003f87d9040ab600a5e"
+    },
+    {
+      "path": "direct/db5.3_5.3.28+dfsg2-9/db5.3_5.3.28+dfsg2-9.debian.tar.xz",
+      "size": 36412,
+      "sha256": "21fe6ee0491c83d0c34fe52e0e0e423946172eff68262584a0cc8ef880c36b74",
+      "snapshot_sha1": "b22b47d5420774557ddbed0a50f1e2d9f100c911"
+    },
+    {
+      "path": "direct/db5.3_5.3.28+dfsg2-9/db5.3_5.3.28+dfsg2-9.dsc",
+      "size": 2373,
+      "sha256": "045f392c75dffc9d4f3bd44978b90ca8d45b935cf0ae4202bf79a760f2ce07b1",
+      "snapshot_sha1": "5a9565fb65d95f3c03d77fe053950451242c133f"
+    },
+    {
+      "path": "direct/db5.3_5.3.28+dfsg2-9/db5.3_5.3.28+dfsg2.orig.tar.xz",
+      "size": 21287688,
+      "sha256": "ad41b507415dec8316e828b2230242af2251d2c86eefa3c7aa9ef47c5239ef33",
+      "snapshot_sha1": "c2e52e52021c4df2ebff57f1fb68e2879d65376a"
+    },
+    {
+      "path": "direct/dbus_1.16.6-0+deb13u1/dbus_1.16.6-0+deb13u1.debian.tar.xz",
+      "size": 67436,
+      "sha256": "f219a7cf012eba82aad1ab020e8f20978da38000dd2e625c6f17dd7f4ffaf7a1",
+      "snapshot_sha1": "ede8763763d59d96573596cb0bc635bde4367bc2"
+    },
+    {
+      "path": "direct/dbus_1.16.6-0+deb13u1/dbus_1.16.6-0+deb13u1.dsc",
+      "size": 3650,
+      "sha256": "ba415c8d4bfa92559bba448270003d841d2a0c7a513179a633ac95ca6130e056",
+      "snapshot_sha1": "ca33dfc36cf4e422f0a976ac0890b7007a0ad85c"
+    },
+    {
+      "path": "direct/dbus_1.16.6-0+deb13u1/dbus_1.16.6.orig.tar.xz",
+      "size": 1126320,
+      "sha256": "b22886548ec21a2a8347b47f32f0b97ec911c4cac86c421dc1e9ac52ed4d354a",
+      "snapshot_sha1": "80acfa80ea25b53ab4c47bc70f002bb70f05e376"
+    },
+    {
+      "path": "direct/dbus_1.16.6-0+deb13u1/dbus_1.16.6.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "d0a6e4cbeaef381d8b56f78aa942679d63b3f3c4051d1c48fde2557fe60c818d",
+      "snapshot_sha1": "0f0818eac2219bb51e6b4ee0bf5f95347d54f08c"
+    },
+    {
+      "path": "direct/debconf_1.5.91/debconf_1.5.91.dsc",
+      "size": 2035,
+      "sha256": "1aa3ceaef24ef533cfffe7f9ca750c6325dbaea86a7abca77cb4439ceae930d8",
+      "snapshot_sha1": "258e67779a4053a81b60528b1dd4e25b587d2fcf"
+    },
+    {
+      "path": "direct/debconf_1.5.91/debconf_1.5.91.tar.xz",
+      "size": 609964,
+      "sha256": "18f3f43924ccc870be483d7c5f1a9be59e51ae1da403059d654666b5a175bf15",
+      "snapshot_sha1": "0cd43ac0c9b8d69755c00876128ca1c969d35997"
+    },
+    {
+      "path": "direct/debian-archive-keyring_2025.1/debian-archive-keyring_2025.1.dsc",
+      "size": 1267,
+      "sha256": "09604bd8d4562a1e942e5d1a19a6b82447cbdeb2e7c7f0df7c32a2503647ea47",
+      "snapshot_sha1": "1629ea8905ffbf6d25ce63553d086c2db6fc2835"
+    },
+    {
+      "path": "direct/debian-archive-keyring_2025.1/debian-archive-keyring_2025.1.tar.xz",
+      "size": 138248,
+      "sha256": "2d019c3fa19c42da4d37571e473c296286dad0214cb3bd5cafd99f04a8bf5471",
+      "snapshot_sha1": "dc99ba5c567a918dbc1f7c10c45964c95a3a9773"
+    },
+    {
+      "path": "direct/debianutils_5.23.2/debianutils_5.23.2.dsc",
+      "size": 1908,
+      "sha256": "471b65deec232bb033f3e3e06d5bf64dac0ced474c6fd61d41538f3f3de876f8",
+      "snapshot_sha1": "617a03e001015cdb7651df4ddbf5b22d0f716271"
+    },
+    {
+      "path": "direct/debianutils_5.23.2/debianutils_5.23.2.tar.xz",
+      "size": 82376,
+      "sha256": "79e524b7526dba2ec5c409d0ee52ebec135815cf5b2907375d444122e0594b69",
+      "snapshot_sha1": "7432fd03bb106c03e2c6e34ffc042a5f83ae7652"
+    },
+    {
+      "path": "direct/dhcpcd_1%3A10.1.0-11+deb13u2/dhcpcd_10.1.0-11+deb13u2.debian.tar.xz",
+      "size": 22728,
+      "sha256": "f7230c2254cafe81513ff989e19d30cbd3377d482a2dbb686b951c9c3904bd54",
+      "snapshot_sha1": "75217e4c9a8cb3b2579ee1b572c4086a2a59f275"
+    },
+    {
+      "path": "direct/dhcpcd_1%3A10.1.0-11+deb13u2/dhcpcd_10.1.0-11+deb13u2.dsc",
+      "size": 2164,
+      "sha256": "98b70740fcffc4e63637061ca7589083abdae20b1f4480cddc3d99a0a720159d",
+      "snapshot_sha1": "9d5036466cce9f642842ac97bc72c60366e87085"
+    },
+    {
+      "path": "direct/dhcpcd_1%3A10.1.0-11+deb13u2/dhcpcd_10.1.0.orig.tar.gz",
+      "size": 366562,
+      "sha256": "98b396730159902464714f1762da29fb19e748ede1ade3516f0aabc8059d9c4d",
+      "snapshot_sha1": "5f9d7a68f5a128410c88c8cee738f17f0740f51a"
+    },
+    {
+      "path": "direct/diffutils_1%3A3.10-4/diffutils_3.10-4.debian.tar.xz",
+      "size": 14304,
+      "sha256": "8588b6ffb897ccff46c583e58ef50500b2511eee41949b21e8afa5439712c2c7",
+      "snapshot_sha1": "82f441d0158e30c292ee6039abda0168e983bd55"
+    },
+    {
+      "path": "direct/diffutils_1%3A3.10-4/diffutils_3.10-4.dsc",
+      "size": 1875,
+      "sha256": "087b414ddfc92161a30186926bc4b4ac02c7cba589b0323561cacd54c8b48392",
+      "snapshot_sha1": "0cb61e8a7c5802e7bf8c70c9168105d9eebec476"
+    },
+    {
+      "path": "direct/diffutils_1%3A3.10-4/diffutils_3.10.orig.tar.xz",
+      "size": 1624240,
+      "sha256": "90e5e93cc724e4ebe12ede80df1634063c7a855692685919bfe60b556c9bd09e",
+      "snapshot_sha1": "c16a9cf107ad1f0f791b6d00852dc5e961c1c451"
+    },
+    {
+      "path": "direct/diffutils_1%3A3.10-4/diffutils_3.10.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "a94faf8f1baa04ff220f7b2ccb137c16337284e023ebc4a1d5df475c08d810f7",
+      "snapshot_sha1": "7712d36db350c347a6c44bd1483996f84ac3bc52"
+    },
+    {
+      "path": "direct/dmidecode_3.6-2/dmidecode_3.6-2.debian.tar.xz",
+      "size": 17576,
+      "sha256": "94a57fcf00494bc9366c7632a0800ac852633a92659d872dc7de40060ef19dc5",
+      "snapshot_sha1": "1186a4570a4ff45d95e6f9aa572406aaef45f958"
+    },
+    {
+      "path": "direct/dmidecode_3.6-2/dmidecode_3.6-2.dsc",
+      "size": 2275,
+      "sha256": "2912770eea835b0d24c8c660bf6414730f5459304d86f0e2ae3f106bb2f4ce47",
+      "snapshot_sha1": "d5252bb2b7f99d5597bc3ded31c06fa3bc23f11b"
+    },
+    {
+      "path": "direct/dmidecode_3.6-2/dmidecode_3.6.orig.tar.xz",
+      "size": 69284,
+      "sha256": "e40c65f3ec3dafe31ad8349a4ef1a97122d38f65004ed66575e1a8d575dd8bae",
+      "snapshot_sha1": "c74291da874589334483adac4c30a5c0a13bc91b"
+    },
+    {
+      "path": "direct/dmidecode_3.6-2/dmidecode_3.6.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "06da281ac13af9a57195e3c1714a658f593406abe48970dc6b23e8c5368ad53a",
+      "snapshot_sha1": "d379f9fd51fea235c11565d54b5eeaec98f92e91"
+    },
+    {
+      "path": "direct/dnsmasq_2.91-1+deb13u2/dnsmasq_2.91-1+deb13u2.debian.tar.xz",
+      "size": 38296,
+      "sha256": "0d227eda115b44df11a36088d5506fdec5c9cf627b0ab8ddfebca40d5a9c880f",
+      "snapshot_sha1": "20787b4348cf95590672324079d65f6217871088"
+    },
+    {
+      "path": "direct/dnsmasq_2.91-1+deb13u2/dnsmasq_2.91-1+deb13u2.dsc",
+      "size": 2421,
+      "sha256": "c7bc98c5043c69c161d85231c4a2b5b26a7e1fab59cf7ef8946bfcd580d29e9a",
+      "snapshot_sha1": "c8bd9a43b7d096ab6ce95ef94bcd6e5e3468d26b"
+    },
+    {
+      "path": "direct/dnsmasq_2.91-1+deb13u2/dnsmasq_2.91.orig.tar.gz",
+      "size": 850169,
+      "sha256": "2d26a048df452b3cfa7ba05efbbcdb19b12fe7a0388761eb5d00938624bd76c8",
+      "snapshot_sha1": "f4860fd0218487a552427db55858efae5048bd61"
+    },
+    {
+      "path": "direct/dpkg_1.22.22/dpkg_1.22.22.dsc",
+      "size": 3449,
+      "sha256": "fc481d9b87cd4416cd55673cc1fa716b57480a6b23253ac0d87c1abbfad4c964",
+      "snapshot_sha1": "e0dbbfa6400dc9a838176b4e046b7a57ce844c85"
+    },
+    {
+      "path": "direct/dpkg_1.22.22/dpkg_1.22.22.tar.xz",
+      "size": 5746724,
+      "sha256": "d5ea9f132deec8030b50ab2a02ade2b49f0c7a195805a302c8301156fe833a57",
+      "snapshot_sha1": "3f562f6937e1df756e7275a303914f0efaa3c377"
+    },
+    {
+      "path": "direct/e2fsprogs_1.47.2-3/e2fsprogs_1.47.2-3.debian.tar.xz",
+      "size": 103684,
+      "sha256": "5517aae5ce5196e49fa314492f0639ad7a1692c9521d703b6c81acff77a1564e",
+      "snapshot_sha1": "34d330605a1b0863f8b67d1cc4abcdbf626cf735"
+    },
+    {
+      "path": "direct/e2fsprogs_1.47.2-3/e2fsprogs_1.47.2-3.dsc",
+      "size": 3035,
+      "sha256": "860abb653ecbe01a11bb7e41c9e09a45e83847bffa585f7a3d3c0f9401c9d4bb",
+      "snapshot_sha1": "28a1166f329eebcacd6efea5d08b84543e01ec43"
+    },
+    {
+      "path": "direct/e2fsprogs_1.47.2-3/e2fsprogs_1.47.2.orig.tar.gz",
+      "size": 9996725,
+      "sha256": "6dcd67ff9d8b13274ba3f088e4318be4f5b71412cd863524423fc49d39a6371f",
+      "snapshot_sha1": "2197a81512f3d463f450a57832798006ca920b8e"
+    },
+    {
+      "path": "direct/e2fsprogs_1.47.2-3/e2fsprogs_1.47.2.orig.tar.gz.asc",
+      "size": 488,
+      "sha256": "2063f62a198dd3df21f789c990c2cf9b4a5de24ed55f0b78d86e97e98daffc9d",
+      "snapshot_sha1": "735a4878a0e81c275808fe373a7ec67c8b7b5d99"
+    },
+    {
+      "path": "direct/elfutils_0.192-4/elfutils_0.192-4.debian.tar.xz",
+      "size": 44456,
+      "sha256": "a18efee3ae99ea25e10a0b8c4b731a28dee685361ae89ea8136e9065c86c8942",
+      "snapshot_sha1": "b0c95d63277375c413197c988829bf9477aa353d"
+    },
+    {
+      "path": "direct/elfutils_0.192-4/elfutils_0.192-4.dsc",
+      "size": 3314,
+      "sha256": "37d101658c45a25afc15d2053a1378df2381dadbb368e262ede2cea79241779f",
+      "snapshot_sha1": "52c01702f03ae4a5e207b338be831db057cfd7db"
+    },
+    {
+      "path": "direct/elfutils_0.192-4/elfutils_0.192.orig.tar.bz2",
+      "size": 11913897,
+      "sha256": "616099beae24aba11f9b63d86ca6cc8d566d968b802391334c91df54eab416b4",
+      "snapshot_sha1": "2dbae5652dcf5927213df0058969a62070dfa56e"
+    },
+    {
+      "path": "direct/expat_2.9.0-1~deb13u1/expat_2.9.0-1~deb13u1.debian.tar.xz",
+      "size": 14348,
+      "sha256": "0c1575a3dc3d039f9e6751821efcdfd5246e04c6af4939defa01226d94541fba",
+      "snapshot_sha1": "b7fc0d435cc0ca3f0ab63ccd687848e4f6ebcf77"
+    },
+    {
+      "path": "direct/expat_2.9.0-1~deb13u1/expat_2.9.0-1~deb13u1.dsc",
+      "size": 2157,
+      "sha256": "09fe168e2186a2672e077d9fda02287b51fa08f73914fcc425b3307b503df8ff",
+      "snapshot_sha1": "941b0a4b27d13c82ba355981912b42236503bfd0"
+    },
+    {
+      "path": "direct/expat_2.9.0-1~deb13u1/expat_2.9.0.orig.tar.gz",
+      "size": 8488503,
+      "sha256": "6e8ce7b52ebbaa423c59becc7cf1e6875c42e49228c062ac8123c10e700cec27",
+      "snapshot_sha1": "757c277106dfab05e1ad895d31ed63c82b438c04"
+    },
+    {
+      "path": "direct/file_1%3A5.46-5/file_5.46-5.debian.tar.xz",
+      "size": 37008,
+      "sha256": "a74bd66a0351f15050fdc33d89b857d4761ba2041742f94e024a35685c43bb8c",
+      "snapshot_sha1": "c60e3089651a1c48289c2a4ab4a95330531fbe68"
+    },
+    {
+      "path": "direct/file_1%3A5.46-5/file_5.46-5.dsc",
+      "size": 2268,
+      "sha256": "b88a9648e785c073e46565a464334e63bb205b9892f43e44c018861b9608c926",
+      "snapshot_sha1": "0eaf361311c84ecc001e718599fc0b471f24bfe2"
+    },
+    {
+      "path": "direct/file_1%3A5.46-5/file_5.46.orig.tar.gz",
+      "size": 1312892,
+      "sha256": "c9cc77c7c560c543135edc555af609d5619dbef011997e988ce40a3d75d86088",
+      "snapshot_sha1": "af74daeac411a665b071a71ec89d3a3020647309"
+    },
+    {
+      "path": "direct/file_1%3A5.46-5/file_5.46.orig.tar.gz.asc",
+      "size": 201,
+      "sha256": "01e43559e64e173c9c9f02714fb48cf631ee810def768507f077ff1309c8badc",
+      "snapshot_sha1": "01e2d20b0afd1aff5d9b486aca03ef3e2a29c1d0"
+    },
+    {
+      "path": "direct/findutils_4.10.0-3/findutils_4.10.0-3.debian.tar.xz",
+      "size": 33364,
+      "sha256": "7d19668508523a6fcfb7731f5646305a8b1a00a3105ee3f0a5f167adf93a8a46",
+      "snapshot_sha1": "7adc5849ee272795be86d66a1eda10e8f37a6bf5"
+    },
+    {
+      "path": "direct/findutils_4.10.0-3/findutils_4.10.0-3.dsc",
+      "size": 2291,
+      "sha256": "fa6b67056d9e5b4d8edbfc8ab95ac15ac769b140284426973f6a1ef07a4594ec",
+      "snapshot_sha1": "c2274f0252eda9175f71c9233e9fef87be421678"
+    },
+    {
+      "path": "direct/findutils_4.10.0-3/findutils_4.10.0.orig.tar.xz",
+      "size": 2240712,
+      "sha256": "1387e0b67ff247d2abde998f90dfbf70c1491391a59ddfecb8ae698789f0a4f5",
+      "snapshot_sha1": "aa0646445da9aba2ab7823d7298f3a9a40a6b6ad"
+    },
+    {
+      "path": "direct/findutils_4.10.0-3/findutils_4.10.0.orig.tar.xz.asc",
+      "size": 488,
+      "sha256": "7f53670eea6bd114e014571221eb652855c1129a3ed99f2a9257c2a313cc216f",
+      "snapshot_sha1": "f0dfd4608b3c2215868b3f0ac9a32ea97151db2e"
+    },
+    {
+      "path": "direct/fstrm_0.6.1-1/fstrm_0.6.1-1.debian.tar.xz",
+      "size": 3632,
+      "sha256": "bdeb41cf8d70ed9e804990d7026861334027766d09201635d808eefbff3aa457",
+      "snapshot_sha1": "81663c5a473f99caacabb4a3d6ebb55286d88302"
+    },
+    {
+      "path": "direct/fstrm_0.6.1-1/fstrm_0.6.1-1.dsc",
+      "size": 1937,
+      "sha256": "f42ca88ddc54acb39fcaa6a2f7cda3d70a9f256b83e6044ea56cd8bb5f90d37d",
+      "snapshot_sha1": "5f4b59b05588d42ced4e170b913c8a0a2dcc3cef"
+    },
+    {
+      "path": "direct/fstrm_0.6.1-1/fstrm_0.6.1.orig.tar.gz",
+      "size": 135425,
+      "sha256": "4f0f7ad2b760119c441aba58271e84de683b3cc138530d02710896641866e2d2",
+      "snapshot_sha1": "505aec8f36f21135ed6e99a0e9309355fce8d26f"
+    },
+    {
+      "path": "direct/gcc-14_14.2.0-19/gcc-14_14.2.0-19.debian.tar.xz",
+      "size": 2577016,
+      "sha256": "31cbab4bafa48aa1c540497bd8098cbcf98e673778f927651ed944709f687781",
+      "snapshot_sha1": "47c1fc8b2b6a5643058a6d903ba5734cae7c03b7"
+    },
+    {
+      "path": "direct/gcc-14_14.2.0-19/gcc-14_14.2.0-19.dsc",
+      "size": 47347,
+      "sha256": "7db1e202cce66617e9134a662c877a3a773de5b612fd52179815877e0ecfb847",
+      "snapshot_sha1": "065b6e84c53e405389c312739057e1a42e41b44c"
+    },
+    {
+      "path": "direct/gcc-14_14.2.0-19/gcc-14_14.2.0.orig.tar.gz",
+      "size": 94299633,
+      "sha256": "e162a5ef3f0077ecae598c6556908d2ab80841532df3398072a96a6df6e6aa29",
+      "snapshot_sha1": "40f4fae7a993865facd67321c28b95ef19aa7ab1"
+    },
+    {
+      "path": "direct/gdbm_1.24-2/gdbm_1.24-2.debian.tar.xz",
+      "size": 16880,
+      "sha256": "736d23450674c1bf0b03a2f65b83870b0801bc3747df3099df970c1479b0ab63",
+      "snapshot_sha1": "e30ff28c6344b69a69e3cab9d6e5e9957d65b1ae"
+    },
+    {
+      "path": "direct/gdbm_1.24-2/gdbm_1.24-2.dsc",
+      "size": 2466,
+      "sha256": "28acecf1cf00240942833c04079a02bb4c199a48faa1f4ca90f0ea9b79dc5841",
+      "snapshot_sha1": "90c37917d703605e2a6846ab36c60702ba276ebc"
+    },
+    {
+      "path": "direct/gdbm_1.24-2/gdbm_1.24.orig.tar.gz",
+      "size": 1195931,
+      "sha256": "695e9827fdf763513f133910bc7e6cfdb9187943a4fec943e57449723d2b8dbf",
+      "snapshot_sha1": "7bd455f28c9e4afacc042e0c712aac1b2391fef2"
+    },
+    {
+      "path": "direct/gdbm_1.24-2/gdbm_1.24.orig.tar.gz.asc",
+      "size": 195,
+      "sha256": "8fb2f87e817ed6bd1d7ef2ab976f6a0046814a5ff28a06c521b796e0d3fd1226",
+      "snapshot_sha1": "8440bafd4abb8dc198e928dfd927e1defa2daa61"
+    },
+    {
+      "path": "direct/git_1%3A2.47.3-0+deb13u1/git_2.47.3-0+deb13u1.debian.tar.xz",
+      "size": 793112,
+      "sha256": "db44b90ab928d41959f5945a49fcaa101385a4bd085b118b5fd40162a0a84066",
+      "snapshot_sha1": "7242067a7c86f70fbd239d3d479a855b0ce320b9"
+    },
+    {
+      "path": "direct/git_1%3A2.47.3-0+deb13u1/git_2.47.3-0+deb13u1.dsc",
+      "size": 2702,
+      "sha256": "41ee783af84774dfab31ff6af54a07f70513dd09914e2d622626f4dfecae0a86",
+      "snapshot_sha1": "ee3209ec18d30a2cd71330998debf84c51431edc"
+    },
+    {
+      "path": "direct/git_1%3A2.47.3-0+deb13u1/git_2.47.3.orig.tar.xz",
+      "size": 7657416,
+      "sha256": "9c2eb1250781b3e5bfef098572d07fdf132d67e6c065e4307332ade9819a1501",
+      "snapshot_sha1": "408774745b5dadeddcf1e7223201927123e504ea"
+    },
+    {
+      "path": "direct/glibc_2.41-12+deb13u3/glibc_2.41-12+deb13u3.debian.tar.xz",
+      "size": 494644,
+      "sha256": "de7d715bf7e559b78baebac4115122641842f65faf0a5080a55954877a55cebe",
+      "snapshot_sha1": "b7de3bbb5e0b8e99dfd9dabd2c9ddfead6c99b64"
+    },
+    {
+      "path": "direct/glibc_2.41-12+deb13u3/glibc_2.41-12+deb13u3.dsc",
+      "size": 7576,
+      "sha256": "aa1ab10010fcf169454a5c6a123094a3997392922593d86a3a5adc180a07ca40",
+      "snapshot_sha1": "ea65510b2f94dade85157f9935070bdea2a46b1c"
+    },
+    {
+      "path": "direct/glibc_2.41-12+deb13u3/glibc_2.41.orig.tar.xz",
+      "size": 20323540,
+      "sha256": "f24aa441021121a79266f0d75242706cab8843a47901fefe74527491807f1998",
+      "snapshot_sha1": "ecf54de179ba3fb468949af843c8270979e53cc8"
+    },
+    {
+      "path": "direct/gmp_2%3A6.3.0+dfsg-3/gmp_6.3.0+dfsg-3.debian.tar.xz",
+      "size": 19912,
+      "sha256": "1d890bbe25dd649d2ddba1926483176520e50f22115a00566f250b613b8c20ad",
+      "snapshot_sha1": "917f804f224e3b64179f8672905a6517cdc38e4d"
+    },
+    {
+      "path": "direct/gmp_2%3A6.3.0+dfsg-3/gmp_6.3.0+dfsg-3.dsc",
+      "size": 2251,
+      "sha256": "f7b64af28f52b7346bb8581e01d3c19daf769639345f234f8ae1e29c42171443",
+      "snapshot_sha1": "89d865c92f775ca7c7affc74388c204365268ac2"
+    },
+    {
+      "path": "direct/gmp_2%3A6.3.0+dfsg-3/gmp_6.3.0+dfsg.orig.tar.xz",
+      "size": 1870556,
+      "sha256": "bd2966e6d277f79328e894a5a9f3ba3fbf2ed2be81def5f48623e30c23fb1572",
+      "snapshot_sha1": "72323f8cf07aa5d338aff92ef42eea622569ed2c"
+    },
+    {
+      "path": "direct/gnupg2_2.4.7-21+deb13u1/gnupg2_2.4.7-21+deb13u1.debian.tar.xz",
+      "size": 131264,
+      "sha256": "3941a8a537e258f6216ad1c1b9ecb255dfc286e5d03eb39805e536de4a448856",
+      "snapshot_sha1": "0b53a1ba3ba2f246bc24287841b89f85d9636aa6"
+    },
+    {
+      "path": "direct/gnupg2_2.4.7-21+deb13u1/gnupg2_2.4.7-21+deb13u1.dsc",
+      "size": 4933,
+      "sha256": "30a96cd2d26a57f6796507bf8f083825734d4081e3c5f922d2b99bb2bf671212",
+      "snapshot_sha1": "c12b0da813d757e0fe40fdb89c2cda16d2b94b21"
+    },
+    {
+      "path": "direct/gnupg2_2.4.7-21+deb13u1/gnupg2_2.4.7.orig.tar.bz2",
+      "size": 8010244,
+      "sha256": "7b24706e4da7e0e3b06ca068231027401f238102c41c909631349dcc3b85eb46",
+      "snapshot_sha1": "2d510a1a7294f2f9ef3f2e280c93c3ad9b0cdb68"
+    },
+    {
+      "path": "direct/gnupg2_2.4.7-21+deb13u1/gnupg2_2.4.7.orig.tar.bz2.asc",
+      "size": 390,
+      "sha256": "cec7da75dab60e3e2f6bf92ed1174126a1e5a1cc5e448f9e004a23be2dd227f6",
+      "snapshot_sha1": "7453e18066fa028a1daafc2d9924453c17665452"
+    },
+    {
+      "path": "direct/gnutls28_3.8.9-3+deb13u4/gnutls28_3.8.9-3+deb13u4.debian.tar.xz",
+      "size": 140880,
+      "sha256": "f0b9c7d182072f0bbdb281304686aa6e2bfd343dadefa432ec4dab4893e9841f",
+      "snapshot_sha1": "64963c11663d6384123657509dbaa0556e6122c7"
+    },
+    {
+      "path": "direct/gnutls28_3.8.9-3+deb13u4/gnutls28_3.8.9-3+deb13u4.dsc",
+      "size": 3271,
+      "sha256": "f1153e91212bdf60acf66cb62713ad4ed577f2e85f578a04df31a5619624c1e1",
+      "snapshot_sha1": "d951d114b353d17ccd1a10cd7eb950d63582e11c"
+    },
+    {
+      "path": "direct/gnutls28_3.8.9-3+deb13u4/gnutls28_3.8.9.orig.tar.xz",
+      "size": 6847364,
+      "sha256": "69e113d802d1670c4d5ac1b99040b1f2d5c7c05daec5003813c049b5184820ed",
+      "snapshot_sha1": "4bacfbfcba06b67e91bbd3535c275b04ef89a61f"
+    },
+    {
+      "path": "direct/gnutls28_3.8.9-3+deb13u4/gnutls28_3.8.9.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "7631d47762865d4ef494492cca794cf0fe6a8be892a4aa02f362ae29006d3054",
+      "snapshot_sha1": "2d96a7aa8a204014dc40b14030b9120edad27174"
+    },
+    {
+      "path": "direct/gpm_1.20.7-11/gpm_1.20.7-11.debian.tar.xz",
+      "size": 85096,
+      "sha256": "3624196c3c84a01bae2a245c81f7c28c37ca4693430637dc17ace329e826a807",
+      "snapshot_sha1": "72e7e3e185e0bd5957038fc1c55cc6d177cf3c76"
+    },
+    {
+      "path": "direct/gpm_1.20.7-11/gpm_1.20.7-11.dsc",
+      "size": 1995,
+      "sha256": "bf525d4e3aacaa375b29f2a1888c7d23c912e9133f6b0b016ea1a98cedb0ae71",
+      "snapshot_sha1": "d630034deafea6797b02d2273bbf7dd974ccceb6"
+    },
+    {
+      "path": "direct/gpm_1.20.7-11/gpm_1.20.7.orig.tar.gz",
+      "size": 855027,
+      "sha256": "c7e4661c24e05ae13547176b649bac8e3a0db2575f7dd57559f9e0b509f90f49",
+      "snapshot_sha1": "3438de6d2be7cb6399bba54f15289ff148a5f11d"
+    },
+    {
+      "path": "direct/grep_3.11-4/grep_3.11-4.debian.tar.xz",
+      "size": 20468,
+      "sha256": "f10394b7589c58ca7de4b580692b1b59431f898cb2068e86222c174e093fdf49",
+      "snapshot_sha1": "3686e9c246f03108dad1379f3e1d666fbd065d91"
+    },
+    {
+      "path": "direct/grep_3.11-4/grep_3.11-4.dsc",
+      "size": 1642,
+      "sha256": "dd6f8eb933bc05446e483f7792c8bf0a1aba9d498e65c6ccafe64e9bf27ac054",
+      "snapshot_sha1": "11e1b405ff336ae264c25f1ee8aed46031f91e11"
+    },
+    {
+      "path": "direct/grep_3.11-4/grep_3.11.orig.tar.xz",
+      "size": 1703776,
+      "sha256": "1db2aedde89d0dea42b16d9528f894c8d15dae4e190b59aecc78f5a951276eab",
+      "snapshot_sha1": "955146a0a4887eca33606e391481bbef37055b86"
+    },
+    {
+      "path": "direct/grep_3.11-4/grep_3.11.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "89ec23ffd59b68822732dc8204fc89883c3af30a90ae390feb94346d9d09a589",
+      "snapshot_sha1": "55d07b1247899b99e5b6cb956b0720491c235f32"
+    },
+    {
+      "path": "direct/groff_1.23.0-9/groff_1.23.0-9.debian.tar.xz",
+      "size": 46536,
+      "sha256": "e6fa9d34801514330673d3667d359753208a196858b3c7c26987d624e702925e",
+      "snapshot_sha1": "98bb4b5d6c254d723e83af4031557ed4b7a9e949"
+    },
+    {
+      "path": "direct/groff_1.23.0-9/groff_1.23.0-9.dsc",
+      "size": 2429,
+      "sha256": "39be343d80e71993c75b4f3d0b899c61e510b8acb198c0fb0698d10ae1c5e2a7",
+      "snapshot_sha1": "edae07c41900066d860d9c0a09627327463635c9"
+    },
+    {
+      "path": "direct/groff_1.23.0-9/groff_1.23.0.orig.tar.gz",
+      "size": 7433031,
+      "sha256": "6b9757f592b7518b4902eb6af7e54570bdccba37a871fddb2d30ae3863511c13",
+      "snapshot_sha1": "c18099667889873704f6f953ba501abc014fae85"
+    },
+    {
+      "path": "direct/groff_1.23.0-9/groff_1.23.0.orig.tar.gz.asc",
+      "size": 833,
+      "sha256": "7ec23a8550fba8d942da06b1f84a090d80538ac062e8c73de6a4ad7a4f69e09f",
+      "snapshot_sha1": "fbf11773b8cb8360a1ccc4a2c32630a95e436eb3"
+    },
+    {
+      "path": "direct/gzip_1.13-1/gzip_1.13-1.debian.tar.xz",
+      "size": 19028,
+      "sha256": "29319b3f91d8e03d940d4d7c0f2a5fe5ec4f2ba4a0e621c9ef2682f2d0240dd2",
+      "snapshot_sha1": "7d5ff42897e8e282e367711a05ab86631d969dd1"
+    },
+    {
+      "path": "direct/gzip_1.13-1/gzip_1.13-1.dsc",
+      "size": 1884,
+      "sha256": "4942638dbb63dc5690e0a95ed70ee9f11e93565c43941c2485da3e561ec72028",
+      "snapshot_sha1": "3efd8f24700aab332bcb0b9e7efa9dbf938c235b"
+    },
+    {
+      "path": "direct/gzip_1.13-1/gzip_1.13.orig.tar.xz",
+      "size": 838248,
+      "sha256": "7454eb6935db17c6655576c2e1b0fabefd38b4d0936e0f87f48cd062ce91a057",
+      "snapshot_sha1": "a793e107a54769576adc16703f97c39ee7afdd4e"
+    },
+    {
+      "path": "direct/gzip_1.13-1/gzip_1.13.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "aa752d6460fff2e0064857f1c6057d2dc49a28a45ad28c6b29c525851d6771f1",
+      "snapshot_sha1": "73c59006eaff07773ae39306a976e76fab479157"
+    },
+    {
+      "path": "direct/hostname_3.25/hostname_3.25.dsc",
+      "size": 1519,
+      "sha256": "80aadf116c3423044be69a4cef8ba2766f412bd4d46a500aacb61f303c19c4ef",
+      "snapshot_sha1": "bdc52533af77ed664f9f91ecb72e786e4ff90251"
+    },
+    {
+      "path": "direct/hostname_3.25/hostname_3.25.tar.xz",
+      "size": 12804,
+      "sha256": "5bb5d1be011158090157c9e7587ae5606c262a5020ecdc5caac6686b9910592e",
+      "snapshot_sha1": "5c3ce185949d8440dda78a4639819802480c693d"
+    },
+    {
+      "path": "direct/ifupdown_0.8.44+deb13u1/ifupdown_0.8.44+deb13u1.dsc",
+      "size": 1723,
+      "sha256": "347be988ae69206a2e2fddbdda32b92696759d929391cd1704ea4f7f50804e6a",
+      "snapshot_sha1": "b8e5508f58e1cc22e0d74842ed844be2e5290ff6"
+    },
+    {
+      "path": "direct/ifupdown_0.8.44+deb13u1/ifupdown_0.8.44+deb13u1.tar.xz",
+      "size": 82652,
+      "sha256": "ab3df1c8e777cf0e480364913cb3356725c1ed41378e031993cc32ccd3076cc2",
+      "snapshot_sha1": "e3ddd2f3048a77a6fbef20496f3a43587ffc786d"
+    },
+    {
+      "path": "direct/init-system-helpers_1.69~deb13u1/init-system-helpers_1.69~deb13u1.dsc",
+      "size": 2266,
+      "sha256": "873082d72727267b6207e38df47e3002aeb0ed554f876db17c7bbfeb26174ee6",
+      "snapshot_sha1": "b79c1fca08ca8c538a5967b46f9af5fd767308ae"
+    },
+    {
+      "path": "direct/init-system-helpers_1.69~deb13u1/init-system-helpers_1.69~deb13u1.tar.xz",
+      "size": 45852,
+      "sha256": "bbd65c63420b6335b91cbf5daad9a70632a087657eb9078ea000f0a16c2d83da",
+      "snapshot_sha1": "a9f896dadb2cb3ac8fb63ceaf22a7908f3611d60"
+    },
+    {
+      "path": "direct/iproute2_6.15.0-1/iproute2_6.15.0-1.debian.tar.xz",
+      "size": 39920,
+      "sha256": "780375193dffeb85f310a918b806f2f4e480f76b815a1f0f1eac5d0488ea1a8f",
+      "snapshot_sha1": "ba763dbc01baae890a2484938ab3e14f59b60945"
+    },
+    {
+      "path": "direct/iproute2_6.15.0-1/iproute2_6.15.0-1.dsc",
+      "size": 2348,
+      "sha256": "2558690474d6cdda5e2c4022b520935623ddd41fbf8e936315e3f4314f6f21dd",
+      "snapshot_sha1": "0920d40c5aa69058162996adece07099462d057b"
+    },
+    {
+      "path": "direct/iproute2_6.15.0-1/iproute2_6.15.0.orig.tar.xz",
+      "size": 930908,
+      "sha256": "8041854a882583ad5263466736c9c8c68c74b1a35754ab770d23343f947528fb",
+      "snapshot_sha1": "5f0d837dbbc803bfd3658e87e504875c0d819d74"
+    },
+    {
+      "path": "direct/iptables_1.8.11-2/iptables_1.8.11-2.debian.tar.xz",
+      "size": 29888,
+      "sha256": "59f5d10a7f95c4da660499bce38332f6d369a58863458b5fd1fb03ae1a801694",
+      "snapshot_sha1": "d00035c6bf18fc86ff15f5026a6fa5408106c0d2"
+    },
+    {
+      "path": "direct/iptables_1.8.11-2/iptables_1.8.11-2.dsc",
+      "size": 2934,
+      "sha256": "c58e202f7a61a8a86aec499cacc443fb1ff4cdfa781a1c3641616e38f3e1f32c",
+      "snapshot_sha1": "787ea9cf7660819f68142a53f5202c929bea0a87"
+    },
+    {
+      "path": "direct/iptables_1.8.11-2/iptables_1.8.11.orig.tar.xz",
+      "size": 649284,
+      "sha256": "d87303d55ef8c92bcad4dd3f978b26d272013642b029425775f5bad1009fe7b2",
+      "snapshot_sha1": "e5b10a1a4ebc850631d93236ae88cac207e1d7f8"
+    },
+    {
+      "path": "direct/iptables_1.8.11-2/iptables_1.8.11.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "bb1775b8a1b978ef96c0bde2e597d9f375848b38bc25143a91357e61e5d19144",
+      "snapshot_sha1": "b629ad93f19427d6db41508eb4cec9cd4189796c"
+    },
+    {
+      "path": "direct/iputils_3%3A20240905-3/iputils_20240905-3.debian.tar.xz",
+      "size": 10580,
+      "sha256": "5a793bde24830b931355e5c4b341a2fbc580e34426797806f0721e4bb0cb6ce0",
+      "snapshot_sha1": "d9aa0c3e0b84f78689bc875a6fcc0ca8ce38e117"
+    },
+    {
+      "path": "direct/iputils_3%3A20240905-3/iputils_20240905-3.dsc",
+      "size": 2159,
+      "sha256": "afc7bbd48f2f949553bdfdaf2a802e1301ee7fe9b7033176533bdd8a3d4bc9d8",
+      "snapshot_sha1": "144df8804d2e751bc8c252576dd332dfafd5ba7c"
+    },
+    {
+      "path": "direct/iputils_3%3A20240905-3/iputils_20240905.orig.tar.xz",
+      "size": 450500,
+      "sha256": "f62c2f2d9ae273bf8af9ed8fd488ecd5f7385109ed3b02bc8f525f21e89c78ec",
+      "snapshot_sha1": "bccf1a4502e00402eddf732694a9ef1d334188d8"
+    },
+    {
+      "path": "direct/jansson_2.14-2/jansson_2.14-2.debian.tar.xz",
+      "size": 5428,
+      "sha256": "e89fe4fd8221f6934ddb50f2e7f8404311928d0e23e49a5599f3d3d14ee8cb88",
+      "snapshot_sha1": "b397245e2b8f4d63b4c67aa3910dfaea2332bbde"
+    },
+    {
+      "path": "direct/jansson_2.14-2/jansson_2.14-2.dsc",
+      "size": 1980,
+      "sha256": "6296ddd9c0a022bd1b70074aefb171cfcdf5694a04ffd32b35fd66097621af87",
+      "snapshot_sha1": "df50de4d44356365157a2eac0212042e76a6e9c8"
+    },
+    {
+      "path": "direct/jansson_2.14-2/jansson_2.14.orig.tar.gz",
+      "size": 141500,
+      "sha256": "c739578bf6b764aa0752db9a2fdadcfe921c78f1228c7ec0bb47fa804c55d17b",
+      "snapshot_sha1": "c3c2b631864eca28de482e51fc027c9cd276eb67"
+    },
+    {
+      "path": "direct/jemalloc_5.3.0-3/jemalloc_5.3.0-3.debian.tar.xz",
+      "size": 16064,
+      "sha256": "9c71e65b798052e412478b2dce84226c95414f87bd15ed229d7f50cb531f1095",
+      "snapshot_sha1": "2125db934f44cdbd0cd46a20189093d50b2c7e6c"
+    },
+    {
+      "path": "direct/jemalloc_5.3.0-3/jemalloc_5.3.0-3.dsc",
+      "size": 2030,
+      "sha256": "e83aab73c22240f9600c1265fd3120649f2da95fc8196c8f5c254355aafad183",
+      "snapshot_sha1": "8088e723ba63e1fe2f82b0957bb91a1dcd9c4eb8"
+    },
+    {
+      "path": "direct/jemalloc_5.3.0-3/jemalloc_5.3.0.orig.tar.bz2",
+      "size": 736023,
+      "sha256": "2db82d1e7119df3e71b7640219b6dfe84789bc0537983c3b7ac4f7189aecfeaa",
+      "snapshot_sha1": "1c8f2d0dfbf39fa8cd86363bf3314351ab21f8d4"
+    },
+    {
+      "path": "direct/jq_1.7.1-6+deb13u4/jq_1.7.1-6+deb13u4.debian.tar.xz",
+      "size": 35488,
+      "sha256": "212a072699dfaaff63406ce9f846827ba00b048726f1c644d159cffb1008b067",
+      "snapshot_sha1": "87eca0e72d5002a02196d5568d58c6c76d3d64d0"
+    },
+    {
+      "path": "direct/jq_1.7.1-6+deb13u4/jq_1.7.1-6+deb13u4.dsc",
+      "size": 1687,
+      "sha256": "5d569aab638047a984eb5df48943d626083fced2ed7bd85e1ce21228504c787f",
+      "snapshot_sha1": "0d3d6e312f746145837d1d1c43e88e79abb2965a"
+    },
+    {
+      "path": "direct/jq_1.7.1-6+deb13u4/jq_1.7.1.orig.tar.gz",
+      "size": 1323338,
+      "sha256": "fc75b1824aba7a954ef0886371d951c3bf4b6e0a921d1aefc553f309702d6ed1",
+      "snapshot_sha1": "b84066c8abfda37b1eff2d4f9bc2187951e281e2"
+    },
+    {
+      "path": "direct/json-c_0.18+ds-1/json-c_0.18+ds-1.debian.tar.xz",
+      "size": 8984,
+      "sha256": "01c6b44a9c3cbf33f8eba7f83bc78dd8f4c84a8e1f3e41314d1d2357d0316100",
+      "snapshot_sha1": "7c16236e7ae9f6a1c12c167351e24b79d399ea4e"
+    },
+    {
+      "path": "direct/json-c_0.18+ds-1/json-c_0.18+ds-1.dsc",
+      "size": 2102,
+      "sha256": "30f35cab8f920a6481e5fb8e58e789c59dd92945b82a2bcb9cf640a6e6e88594",
+      "snapshot_sha1": "90758b1b325faa67b444035fb048cb073d3e9800"
+    },
+    {
+      "path": "direct/json-c_0.18+ds-1/json-c_0.18+ds.orig.tar.xz",
+      "size": 159264,
+      "sha256": "f6439962c9622c1f9f4746d5b3daf5e0800c335281b048fab00159f2a29d7daa",
+      "snapshot_sha1": "769430f202a3f62d155539d400fe535af244dd92"
+    },
+    {
+      "path": "direct/keyutils_1.6.3-6/keyutils_1.6.3-6.debian.tar.xz",
+      "size": 16588,
+      "sha256": "6fc3c1217b8e92df9dff73e4919c45dff4ada5fd414ab57329af487f4476466a",
+      "snapshot_sha1": "707251ca69ad0449a57eef177fe3e9c5010640be"
+    },
+    {
+      "path": "direct/keyutils_1.6.3-6/keyutils_1.6.3-6.dsc",
+      "size": 2100,
+      "sha256": "e63869474c390d5d5bdee8492f7b2f4d6034ff10d8190da18593620c0f35fbf8",
+      "snapshot_sha1": "454956ba1efae8fc78ae0e38e2aaa6c1e1f91fe6"
+    },
+    {
+      "path": "direct/keyutils_1.6.3-6/keyutils_1.6.3.orig.tar.gz",
+      "size": 137022,
+      "sha256": "a61d5706136ae4c05bd48f86186bcfdbd88dd8bd5107e3e195c924cfc1b39bb4",
+      "snapshot_sha1": "7e5112d68eef5677e474d062282a0e1d1f19904c"
+    },
+    {
+      "path": "direct/kmod_34.2-2/kmod_34.2-2.debian.tar.xz",
+      "size": 12144,
+      "sha256": "93c9d227cf07a7c18a7292a79e51c94a6ea23e0ef4626ab2c31b5d711c73cefe",
+      "snapshot_sha1": "cae7eeaa09da06449a3202ebd921fc87d477ef4b"
+    },
+    {
+      "path": "direct/kmod_34.2-2/kmod_34.2-2.dsc",
+      "size": 1819,
+      "sha256": "a36884eceaccc3647b5181233282578548d1f1fc39bfb5c1d4459982fb52505a",
+      "snapshot_sha1": "c87862acf41acf478696d7ebd34432bc17f75c49"
+    },
+    {
+      "path": "direct/kmod_34.2-2/kmod_34.2.orig.tar.xz",
+      "size": 192520,
+      "sha256": "012d16e2099115486d8aa9f2c2a23d058d3d0cad83113a60512647d25d3869e8",
+      "snapshot_sha1": "8ff9bf7518ecb95e1d35a1fef94346924416e30d"
+    },
+    {
+      "path": "direct/krb5_1.21.3-5/krb5_1.21.3-5.debian.tar.xz",
+      "size": 104424,
+      "sha256": "521fdfaf5cda93a64cc70afd357dc31ea6f4128ff5a489b036b58887eceddd46",
+      "snapshot_sha1": "6796cf7d9aa28564b70b6066e158a9d52f736fde"
+    },
+    {
+      "path": "direct/krb5_1.21.3-5/krb5_1.21.3-5.dsc",
+      "size": 3983,
+      "sha256": "88e736b6439d0fe30317ae7c38c3093b7139f1b7709997debe28d756f92de353",
+      "snapshot_sha1": "de2952906b70cbb9db4df107f788241c707b99d4"
+    },
+    {
+      "path": "direct/krb5_1.21.3-5/krb5_1.21.3.orig.tar.gz",
+      "size": 9136145,
+      "sha256": "b7a4cd5ead67fb08b980b21abd150ff7217e85ea320c9ed0c6dadd304840ad35",
+      "snapshot_sha1": "3e383bbe88cbed56bdad4ba655c40abf0e961cf7"
+    },
+    {
+      "path": "direct/krb5_1.21.3-5/krb5_1.21.3.orig.tar.gz.asc",
+      "size": 833,
+      "sha256": "85047c935fe949ef2e275885451b168557b923dd13a5aab0ef8fe6acd27b94d7",
+      "snapshot_sha1": "bba46878ffc67fcd96821cd7b8f451b5b1b2f475"
+    },
+    {
+      "path": "direct/less_668-1/less_668-1.debian.tar.xz",
+      "size": 22332,
+      "sha256": "83e659f43c11ee8591685744cd71e6b99e8cb430224649ac98557068d881e4ce",
+      "snapshot_sha1": "ad04273c351c72c28bf59b931c233e58df499bd9"
+    },
+    {
+      "path": "direct/less_668-1/less_668-1.dsc",
+      "size": 1889,
+      "sha256": "84c63a051999d30deab36131d98345d4277105dadfd5d7c63ffea6a631f498f1",
+      "snapshot_sha1": "883e333013a2c52e1940ef087693421bbee5de4f"
+    },
+    {
+      "path": "direct/less_668-1/less_668.orig.tar.gz",
+      "size": 649770,
+      "sha256": "2819f55564d86d542abbecafd82ff61e819a3eec967faa36cd3e68f1596a44b8",
+      "snapshot_sha1": "7f4a99fd98bf63ebc11c5bc85c0a0605376614d4"
+    },
+    {
+      "path": "direct/less_668-1/less_668.orig.tar.gz.asc",
+      "size": 195,
+      "sha256": "5b24942fb8e4352fc22ddff6ccaa61eb978d590fb3eecd26591f5cca8965ab03",
+      "snapshot_sha1": "5158b41ab8b4d4024f9a5547608184a3f579b4cc"
+    },
+    {
+      "path": "direct/libassuan_3.0.2-2/libassuan_3.0.2-2.debian.tar.xz",
+      "size": 17536,
+      "sha256": "05566fa4ac35ad6af7214ce01beeaffcc2ce1c13d20daac4cf86949c5fad25fc",
+      "snapshot_sha1": "40835b78be1a8871636de566921a3cb8b93dc624"
+    },
+    {
+      "path": "direct/libassuan_3.0.2-2/libassuan_3.0.2-2.dsc",
+      "size": 2682,
+      "sha256": "4c6b68814cef421d1768628b401a62176c579dc8e1e3026348d7ec159943f0c7",
+      "snapshot_sha1": "685230cf7412b3c8ad96400ac59d81ba996378a4"
+    },
+    {
+      "path": "direct/libassuan_3.0.2-2/libassuan_3.0.2.orig.tar.bz2",
+      "size": 593917,
+      "sha256": "d2931cdad266e633510f9970e1a2f346055e351bb19f9b78912475b8074c36f6",
+      "snapshot_sha1": "57fb6f59b1a07e5125115454f5ad4cb0665e0eef"
+    },
+    {
+      "path": "direct/libassuan_3.0.2-2/libassuan_3.0.2.orig.tar.bz2.asc",
+      "size": 228,
+      "sha256": "3799b287fd7d48f750597bd9104621d2cbafd508de83303b1a5f5eef08f06072",
+      "snapshot_sha1": "b786d469ab037a8b04bab50db439bfc3b76b6f5f"
+    },
+    {
+      "path": "direct/libbpf_1.5.0-3/libbpf_1.5.0-3.debian.tar.xz",
+      "size": 9064,
+      "sha256": "b526c99fc75f632540306a958576fe3923890cba95d4999efc458784802da460",
+      "snapshot_sha1": "15b77218f6ee73aef1a27e20b2b8a7fe229ccb93"
+    },
+    {
+      "path": "direct/libbpf_1.5.0-3/libbpf_1.5.0-3.dsc",
+      "size": 1921,
+      "sha256": "b8fdd3a9c58a13d13e9da0927062f1237303db3a804207e423ec4335119d3245",
+      "snapshot_sha1": "e160d2ac7cacc03ed1eb0720404336da247866ce"
+    },
+    {
+      "path": "direct/libbpf_1.5.0-3/libbpf_1.5.0.orig.tar.gz",
+      "size": 1036613,
+      "sha256": "53492aff6dd47e4da04ef5e672d753b9743848bdb38e9d90eafbe190b7983c44",
+      "snapshot_sha1": "234278e464df0862548b260ab62610ec71d0c80d"
+    },
+    {
+      "path": "direct/libbsd_0.12.2-2/libbsd_0.12.2-2.debian.tar.xz",
+      "size": 18688,
+      "sha256": "36c878a32c1f190ca2cb474de5c6139990a6c029906493d3566770b1ebd569bf",
+      "snapshot_sha1": "c60b41226e738fc9872fc8a633fd2f501465f954"
+    },
+    {
+      "path": "direct/libbsd_0.12.2-2/libbsd_0.12.2-2.dsc",
+      "size": 2446,
+      "sha256": "01eb1d0c896096f9038213f5f00376ecfd1c0d1def21b7042f28ae070e4837e3",
+      "snapshot_sha1": "a3e0557ef167fd83e16803225c4de6abd69c26bf"
+    },
+    {
+      "path": "direct/libbsd_0.12.2-2/libbsd_0.12.2.orig.tar.xz",
+      "size": 446032,
+      "sha256": "b88cc9163d0c652aaf39a99991d974ddba1c3a9711db8f1b5838af2a14731014",
+      "snapshot_sha1": "c8f49920dec71e8e72f2b19f6c209b440a367d3a"
+    },
+    {
+      "path": "direct/libbsd_0.12.2-2/libbsd_0.12.2.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "620dc92f158ebe0a650c0e92214a8121b927276895dc9a1dcaa38f627fa0fcb0",
+      "snapshot_sha1": "e234fc7862bd78065ebf5222f7dcc54ae6b33786"
+    },
+    {
+      "path": "direct/libcap-ng_0.8.5-4/libcap-ng_0.8.5-4.debian.tar.xz",
+      "size": 7816,
+      "sha256": "f5d4e7f38bdbca87de77317ce95f973883081370ef257019b484e29e3368a20d",
+      "snapshot_sha1": "77af6afc188df68af65da122de5f56a8533f906a"
+    },
+    {
+      "path": "direct/libcap-ng_0.8.5-4/libcap-ng_0.8.5-4.dsc",
+      "size": 1710,
+      "sha256": "a5745b7d68a11068ae5beddcc7fbc94cd87dd81cb2d7495e7d48610603be3526",
+      "snapshot_sha1": "9b8a214e343e0cad71743b2e4e8ce4500c79554f"
+    },
+    {
+      "path": "direct/libcap-ng_0.8.5-4/libcap-ng_0.8.5.orig.tar.gz",
+      "size": 59265,
+      "sha256": "e4be07fdd234f10b866433f224d183626003c65634ed0552b02e654a380244c2",
+      "snapshot_sha1": "37693cccf2a13576c7b642a19f83db298fd1979d"
+    },
+    {
+      "path": "direct/libcap2_1%3A2.75-10+deb13u1/libcap2_2.75-10+deb13u1.debian.tar.xz",
+      "size": 24628,
+      "sha256": "d375de2f743f112835fc0eef2a9c305c1109371954cf53e109b7f046fe58c1bc",
+      "snapshot_sha1": "6295bbcaf6a5ffad653da306d98370d1e8966ecb"
+    },
+    {
+      "path": "direct/libcap2_1%3A2.75-10+deb13u1/libcap2_2.75-10+deb13u1.dsc",
+      "size": 2714,
+      "sha256": "cb6af220de216655ec55bb1f5abf3fa8f03e82c9956f120b313056e895c02ea6",
+      "snapshot_sha1": "c8c3bd695ab0cac34ea0ac0c395fa0777dec1105"
+    },
+    {
+      "path": "direct/libcap2_1%3A2.75-10+deb13u1/libcap2_2.75.orig.tar.xz",
+      "size": 197868,
+      "sha256": "de4e7e064c9ba451d5234dd46e897d7c71c96a9ebf9a0c445bc04f4742d83632",
+      "snapshot_sha1": "1551cef1dd86c56a41c6e5793a79d7a7a9c648fb"
+    },
+    {
+      "path": "direct/libcap2_1%3A2.75-10+deb13u1/libcap2_2.75.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "c71b593e7c3160fd7f406641074d93462bbc4906c9243937a0e232f42d5c54d2",
+      "snapshot_sha1": "fe47ee3715175c88a5261a6f6275ea6eddf426dd"
+    },
+    {
+      "path": "direct/libcbor_0.10.2-2/libcbor_0.10.2-2.debian.tar.xz",
+      "size": 6148,
+      "sha256": "85c84ec8bafc8369fddb183ddb4c173cb23b1fc5f57bdd94e2763c4bdbccc6ad",
+      "snapshot_sha1": "72f32da368d58eccb19c017f9e63e9ac8061ef55"
+    },
+    {
+      "path": "direct/libcbor_0.10.2-2/libcbor_0.10.2-2.dsc",
+      "size": 2156,
+      "sha256": "45d6e3f92a54584c5a19ea861095d04415d1eb380658a0e6ee61f690f378cba3",
+      "snapshot_sha1": "daefc37a88cf39a7de4d23fde0921f61f9a06209"
+    },
+    {
+      "path": "direct/libcbor_0.10.2-2/libcbor_0.10.2.orig.tar.gz",
+      "size": 289450,
+      "sha256": "e75f712215d7b7e5c89ef322a09b701f7159f028b8b48978865725f00f79875b",
+      "snapshot_sha1": "926051e0ad493c19b7e19b4ff0c360e3b1afa70c"
+    },
+    {
+      "path": "direct/libedit_3.1-20250104-1/libedit_3.1-20250104-1.debian.tar.xz",
+      "size": 16708,
+      "sha256": "2720852d7c1bb1634b682ed24d700e0313167e5a5529a5b7cc95a5d0e24273fe",
+      "snapshot_sha1": "d1c74614cd41423e0a3ba4c7acb7e7f5cf3e3c28"
+    },
+    {
+      "path": "direct/libedit_3.1-20250104-1/libedit_3.1-20250104-1.dsc",
+      "size": 2264,
+      "sha256": "1faea2073588dc3310133fb2dca5b9b6d3e759ae8653c2afefa1c802085cf544",
+      "snapshot_sha1": "44115d172a62916b935860c76c9efecf45fcb351"
+    },
+    {
+      "path": "direct/libedit_3.1-20250104-1/libedit_3.1-20250104.orig.tar.gz",
+      "size": 546745,
+      "sha256": "23792701694550a53720630cd1cd6167101b5773adddcb4104f7345b73a568ac",
+      "snapshot_sha1": "b3f3b31baa7018fe177516d0afd0d4fed90bfb32"
+    },
+    {
+      "path": "direct/liberror-perl_0.17030-1/liberror-perl_0.17030-1.debian.tar.xz",
+      "size": 4660,
+      "sha256": "6824b886f5068d9345279e2425b423fd47623c3ffe74732074b67c5863040ac7",
+      "snapshot_sha1": "8e91c87553f0906ee5663c7b812e77bfb52e0f17"
+    },
+    {
+      "path": "direct/liberror-perl_0.17030-1/liberror-perl_0.17030-1.dsc",
+      "size": 2337,
+      "sha256": "44590c5e4057ee2b2090b7ca661cdbead886528a2b5b5fa7ae708f8b9c1814bf",
+      "snapshot_sha1": "84b9a066e1b503bd660c2be42248a9b9d63ae509"
+    },
+    {
+      "path": "direct/liberror-perl_0.17030-1/liberror-perl_0.17030.orig.tar.gz",
+      "size": 33488,
+      "sha256": "34d382276c0fb0d6b38355b94c96a30b12d834d5662eb53f088ee25e3e712924",
+      "snapshot_sha1": "537753f373752a51fa88768b200e98a27ffec86b"
+    },
+    {
+      "path": "direct/libevent_2.1.13-stable-1~deb13u1/libevent_2.1.13-stable-1~deb13u1.debian.tar.xz",
+      "size": 18148,
+      "sha256": "4fe2cae89d3596fb50381f68d1add2ca371f187b6f15c381e16e36e0f89b6102",
+      "snapshot_sha1": "5adfe718e66d8de8898f1479045e13764d21c001"
+    },
+    {
+      "path": "direct/libevent_2.1.13-stable-1~deb13u1/libevent_2.1.13-stable-1~deb13u1.dsc",
+      "size": 2366,
+      "sha256": "3b463c05c4c3a59bffadb1aebbede846b182a96ecaf0f25a0d248e69315c17bc",
+      "snapshot_sha1": "98ef582410ee3735fb8da955770bc1a9dc8ee903"
+    },
+    {
+      "path": "direct/libevent_2.1.13-stable-1~deb13u1/libevent_2.1.13-stable.orig.tar.gz",
+      "size": 1126525,
+      "sha256": "f7e9383b8c0baa81b687e5b5eecc01beefaf1b19b64151d95ed61647fe7a315c",
+      "snapshot_sha1": "ac35a228380d7a087727b53c4f18f5491097455e"
+    },
+    {
+      "path": "direct/libevent_2.1.13-stable-1~deb13u1/libevent_2.1.13-stable.orig.tar.gz.asc",
+      "size": 833,
+      "sha256": "d875a6a702adbd0bb28e99e0add5cd9558514d4167068374a3d1676fa9fb31e0",
+      "snapshot_sha1": "05287be3916f3a89e76a1eb723fbe3636cd2c87a"
+    },
+    {
+      "path": "direct/libffi_3.4.8-2/libffi_3.4.8-2.debian.tar.xz",
+      "size": 11220,
+      "sha256": "f23ac79a19895ebb6bbb539263d0d945ebc2d3e91217a597f5819777f08b401c",
+      "snapshot_sha1": "54456977d926d71d84081ef0aa9c8953179de8a9"
+    },
+    {
+      "path": "direct/libffi_3.4.8-2/libffi_3.4.8-2.dsc",
+      "size": 1948,
+      "sha256": "4424defe3f37c0084f062e03330b2ba3d3f927367c33be455cfacf7f85a78161",
+      "snapshot_sha1": "d5dfb5128d4b50eb0f00e306d46cea06ab299bdc"
+    },
+    {
+      "path": "direct/libffi_3.4.8-2/libffi_3.4.8.orig.tar.gz",
+      "size": 595051,
+      "sha256": "cbb7f0b3b095dc506387ec1e35b891bfb4891d05b90a495bc69a10f2293f80ff",
+      "snapshot_sha1": "5aaeb77d856a2178b1b6d453f5389da67ab77e93"
+    },
+    {
+      "path": "direct/libfido2_1.15.0-1/libfido2_1.15.0-1.debian.tar.xz",
+      "size": 52960,
+      "sha256": "4c20c21cffd478556f2fd2ab1ab529fd75bc1fc499f0851a45af91f78c3b4626",
+      "snapshot_sha1": "9ceb1554b4a2b725e8ffd676609fa18dae1b7fa6"
+    },
+    {
+      "path": "direct/libfido2_1.15.0-1/libfido2_1.15.0-1.dsc",
+      "size": 2585,
+      "sha256": "eb792b5b55bfd5421ce9abb30797317767b9b3e5884a071ab31e16a39ba21aba",
+      "snapshot_sha1": "a7f5f79da0c2e92bb5eb712d08fa7ad6a16a27ac"
+    },
+    {
+      "path": "direct/libfido2_1.15.0-1/libfido2_1.15.0.orig.tar.gz",
+      "size": 670019,
+      "sha256": "abaab1318d21d262ece416fb8a7132fa9374bda89f6fa52b86a98a2f5712b61e",
+      "snapshot_sha1": "b7547583efb28bf2a12e48c9d8a1b0a20e8f68ac"
+    },
+    {
+      "path": "direct/libfido2_1.15.0-1/libfido2_1.15.0.orig.tar.gz.asc",
+      "size": 228,
+      "sha256": "7b757a545a07c989c75528d884d863a52ba61a4cc94661338dbbb2b7e62560ee",
+      "snapshot_sha1": "08ecdcc4fdad24c66d42af95d43baca0f516a886"
+    },
+    {
+      "path": "direct/libgcrypt20_1.11.0-7+deb13u1/libgcrypt20_1.11.0-7+deb13u1.debian.tar.xz",
+      "size": 40944,
+      "sha256": "08deb210f65066655791c8d2f1b1a40907abce6e0e0e07e6d2942426c5b4f3b8",
+      "snapshot_sha1": "66f90a6fdb4f496e76038f57c20254c59e56af22"
+    },
+    {
+      "path": "direct/libgcrypt20_1.11.0-7+deb13u1/libgcrypt20_1.11.0-7+deb13u1.dsc",
+      "size": 3149,
+      "sha256": "727fae4a95bafe8b2094f75d880d3c63f8066865cb552422492cafd675887c80",
+      "snapshot_sha1": "f76b859771f52513980cec88c41b9d61d20d89e6"
+    },
+    {
+      "path": "direct/libgcrypt20_1.11.0-7+deb13u1/libgcrypt20_1.11.0.orig.tar.bz2",
+      "size": 4180345,
+      "sha256": "09120c9867ce7f2081d6aaa1775386b98c2f2f246135761aae47d81f58685b9c",
+      "snapshot_sha1": "dd2c68e0685bb99249efeeb06046fae15b5214ba"
+    },
+    {
+      "path": "direct/libgcrypt20_1.11.0-7+deb13u1/libgcrypt20_1.11.0.orig.tar.bz2.asc",
+      "size": 228,
+      "sha256": "9fedf4f7bb80d5178d4e26ec2f03ba5fc44eddfc72c2e9966d7d619aeee3df2c",
+      "snapshot_sha1": "8f67baf118e060414f24eeaad8028a5ab396ad98"
+    },
+    {
+      "path": "direct/libgpg-error_1.51-4/libgpg-error_1.51-4.debian.tar.xz",
+      "size": 22332,
+      "sha256": "9d1edd110f540c9f7163035f352836dd968ca38977f31adb073b99b9a05f8c4d",
+      "snapshot_sha1": "4547258ebbd59c4393dca942f59b778f01ad9b7a"
+    },
+    {
+      "path": "direct/libgpg-error_1.51-4/libgpg-error_1.51-4.dsc",
+      "size": 2956,
+      "sha256": "fecb803e22016cbf46b7c0a0d5c23f8a45a2f70fa10d3b3b67b10be917987410",
+      "snapshot_sha1": "444abd7c6d0adc9281c03c340b8feafc83b264cf"
+    },
+    {
+      "path": "direct/libgpg-error_1.51-4/libgpg-error_1.51.orig.tar.bz2",
+      "size": 1085510,
+      "sha256": "be0f1b2db6b93eed55369cdf79f19f72750c8c7c39fc20b577e724545427e6b2",
+      "snapshot_sha1": "0a9386ff70a5d1f771771bf0b8db2b956e292f13"
+    },
+    {
+      "path": "direct/libgpg-error_1.51-4/libgpg-error_1.51.orig.tar.bz2.asc",
+      "size": 228,
+      "sha256": "5e8c9179635b3105f4c07d09168fda9ce039607e926628aec6a06134908be918",
+      "snapshot_sha1": "23a04fdf203aacaae6e283f3bd4c8961a80f4c6e"
+    },
+    {
+      "path": "direct/libidn2_2.3.8-2/libidn2_2.3.8-2.debian.tar.xz",
+      "size": 17532,
+      "sha256": "ab95c2bab110557505ba437bc162f67a5a85fa9d8a2e55501245dc7f0fe2e412",
+      "snapshot_sha1": "a5dd8bd655c42ed46dddfd5a4a056435aa4251b2"
+    },
+    {
+      "path": "direct/libidn2_2.3.8-2/libidn2_2.3.8-2.dsc",
+      "size": 2961,
+      "sha256": "af3327227dbbf12fff281f71b7feb90371d2dbe597f3129e38b93c3faadcea61",
+      "snapshot_sha1": "f209cb443ca61fa0a9f55e603f20c98628f25a4e"
+    },
+    {
+      "path": "direct/libidn2_2.3.8-2/libidn2_2.3.8.orig.tar.gz",
+      "size": 718637,
+      "sha256": "bbad1678d35d28e2c62e6a2577083829461402d9e47b908791c55314a5cb5e04",
+      "snapshot_sha1": "87921bc183615550cba1ea88ac3235e045cfffc5"
+    },
+    {
+      "path": "direct/libidn2_2.3.8-2/libidn2_2.3.8.orig.tar.gz.asc",
+      "size": 1223,
+      "sha256": "8995cab7db361d9d6989eab26d9b521c74236960a5d78250121c8d369b013bd8",
+      "snapshot_sha1": "919cb9f0c0e46190ae81a72c4154e22b4aa5847b"
+    },
+    {
+      "path": "direct/libksba_1.6.7-2/libksba_1.6.7-2.debian.tar.xz",
+      "size": 14872,
+      "sha256": "28f0ef1f9dd2a7f1cef23e49393d750d50aade01476462d8d5225a23e4ad9929",
+      "snapshot_sha1": "23fcd59333b1299a825c668e8f3ee2461def8bff"
+    },
+    {
+      "path": "direct/libksba_1.6.7-2/libksba_1.6.7-2.dsc",
+      "size": 2482,
+      "sha256": "47f8b314c6b74fdcfb42390327dc0441c6ba6bfdb4511ca12e2b4478fc452e1c",
+      "snapshot_sha1": "b2a95338610f74e04ad3505a00f6380a7f58cb25"
+    },
+    {
+      "path": "direct/libksba_1.6.7-2/libksba_1.6.7.orig.tar.bz2",
+      "size": 706437,
+      "sha256": "cf72510b8ebb4eb6693eef765749d83677a03c79291a311040a5bfd79baab763",
+      "snapshot_sha1": "781acfb012cbb5328f41efcf82f723524e8d0128"
+    },
+    {
+      "path": "direct/libksba_1.6.7-2/libksba_1.6.7.orig.tar.bz2.asc",
+      "size": 228,
+      "sha256": "cd704f8100151752b12776fa87dac42a3f99334ed155bcbcbaeda8e786581316",
+      "snapshot_sha1": "e7a68cfebe3d459b0016e6b572a7d68ee1a0b4eb"
+    },
+    {
+      "path": "direct/liblocale-gettext-perl_1.07-7/liblocale-gettext-perl_1.07-7.debian.tar.xz",
+      "size": 6516,
+      "sha256": "83ecf7ec5fee525b75d1114d8542c5d01e18b08f3a4cdd7d991cbf2a333db2d0",
+      "snapshot_sha1": "b83920d15b2eb91f6f132458bb51d2531fdb61d0"
+    },
+    {
+      "path": "direct/liblocale-gettext-perl_1.07-7/liblocale-gettext-perl_1.07-7.dsc",
+      "size": 2458,
+      "sha256": "2d79df99c4c459114e162660c2db1c7383bf15d6391f621e859cae68fbfc5b66",
+      "snapshot_sha1": "86fb917220c9284a040a9964407d705c2ae149d9"
+    },
+    {
+      "path": "direct/liblocale-gettext-perl_1.07-7/liblocale-gettext-perl_1.07.orig.tar.gz",
+      "size": 8651,
+      "sha256": "909d47954697e7c04218f972915b787bd1244d75e3bd01620bc167d5bbc49c15",
+      "snapshot_sha1": "a23d0b35269c8db49418fa8585a8dbbed6b8fefa"
+    },
+    {
+      "path": "direct/libmaxminddb_1.12.2-1/libmaxminddb_1.12.2-1.debian.tar.xz",
+      "size": 6912,
+      "sha256": "39e24b93cdebcb869fc0b45020ff86b0a318ac463fcbcb33f0ea3f12d7bb091a",
+      "snapshot_sha1": "4984d5309b1d0948c94795e74834a1bf722ee2f6"
+    },
+    {
+      "path": "direct/libmaxminddb_1.12.2-1/libmaxminddb_1.12.2-1.dsc",
+      "size": 2235,
+      "sha256": "eff18dd8d9b1f191c206faa166acae9224453dc9a18e03f65b24f65b0d456f69",
+      "snapshot_sha1": "ef990462615d0c186621b23adcd83d0f4a7727c2"
+    },
+    {
+      "path": "direct/libmaxminddb_1.12.2-1/libmaxminddb_1.12.2.orig.tar.gz",
+      "size": 369848,
+      "sha256": "c0b20260a54cf4cebd3b879ac8e487cf2eac218fe6a5f64f1e2c3032b564fdd8",
+      "snapshot_sha1": "bd4453061f38aa265f96f7e99b5c78d5d3033747"
+    },
+    {
+      "path": "direct/libmd_1.1.0-2/libmd_1.1.0-2.debian.tar.xz",
+      "size": 8244,
+      "sha256": "3b6ff35fc921eb5450fa9bf2d300c9e058e3771f96f8f13f759768fadd53324c",
+      "snapshot_sha1": "7073624fcfe38f68b4faddd51c3af703883946a2"
+    },
+    {
+      "path": "direct/libmd_1.1.0-2/libmd_1.1.0-2.dsc",
+      "size": 2280,
+      "sha256": "46cc951cd6d71bbfeff4522de66f968fb92601ec4cc622b07f6ac0a2a36ac5f0",
+      "snapshot_sha1": "1240d4d6fa5945654e74f7e4e7084c79b57f3171"
+    },
+    {
+      "path": "direct/libmd_1.1.0-2/libmd_1.1.0.orig.tar.xz",
+      "size": 271228,
+      "sha256": "1bd6aa42275313af3141c7cf2e5b964e8b1fd488025caf2f971f43b00776b332",
+      "snapshot_sha1": "72718d5ffad112b702ba84fd40900486f8179642"
+    },
+    {
+      "path": "direct/libmd_1.1.0-2/libmd_1.1.0.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "402fd3024e43ab975733d09e661804a58ca58697194e4b15216b1217cfe1dadb",
+      "snapshot_sha1": "36302180a69e21afb53f5e30c1c2df3d75db61a9"
+    },
+    {
+      "path": "direct/libmnl_1.0.5-3/libmnl_1.0.5-3.debian.tar.xz",
+      "size": 10168,
+      "sha256": "b5629925e76672654cff2f8c067961c72613c347f053a2b3fe381487bb36139c",
+      "snapshot_sha1": "37197ca73f2802dc8c3d9c53193de542f1778d21"
+    },
+    {
+      "path": "direct/libmnl_1.0.5-3/libmnl_1.0.5-3.dsc",
+      "size": 2501,
+      "sha256": "a9449e856f44552d40dc91957416f1f21d4996de0736182655b2111fcd0b05b3",
+      "snapshot_sha1": "7e54255624abc22a090cc8aa840071a298b56775"
+    },
+    {
+      "path": "direct/libmnl_1.0.5-3/libmnl_1.0.5.orig.tar.bz2",
+      "size": 314791,
+      "sha256": "274b9b919ef3152bfb3da3a13c950dd60d6e2bcd54230ffeca298d03b40d0525",
+      "snapshot_sha1": "63c6456b77f7978a7b37e62c1b38346b2ef2d91c"
+    },
+    {
+      "path": "direct/libmnl_1.0.5-3/libmnl_1.0.5.orig.tar.bz2.asc",
+      "size": 833,
+      "sha256": "7175ee1de6c831e6d7ffae3540af7fcd9c64f302351af55ff12966ecbe6a5b71",
+      "snapshot_sha1": "6b2a71ca7734c93fca2dabfcd8dbadce2b80d2a5"
+    },
+    {
+      "path": "direct/libnetfilter-conntrack_1.1.0-1/libnetfilter-conntrack_1.1.0-1.debian.tar.xz",
+      "size": 10052,
+      "sha256": "bd7553a977026a8512d3f81963ca2a9af6d5d83287e89a9ee08f74e5fe090e50",
+      "snapshot_sha1": "711afe4b0e6052fa503e566893e0ba499ec0ab2b"
+    },
+    {
+      "path": "direct/libnetfilter-conntrack_1.1.0-1/libnetfilter-conntrack_1.1.0-1.dsc",
+      "size": 2794,
+      "sha256": "4441e11c1a599a2ea1ac26740ab20b1558f7f7b431304d29516dfcbe4f3358f3",
+      "snapshot_sha1": "d3ccfb40bae3e5af114804d3cbdf5ca8e23c44d3"
+    },
+    {
+      "path": "direct/libnetfilter-conntrack_1.1.0-1/libnetfilter-conntrack_1.1.0.orig.tar.xz",
+      "size": 340332,
+      "sha256": "67edcb4eb826c2f8dc98af08dabff68f3b3d0fe6fb7d9d0ac1ee7ecce0fe694e",
+      "snapshot_sha1": "8cc762765688f9a22e5df1cab93b312c7f81cf44"
+    },
+    {
+      "path": "direct/libnetfilter-conntrack_1.1.0-1/libnetfilter-conntrack_1.1.0.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "4b7c1b889bd6fc1b77131c09d54d06a6e12e0501052a5db9ce6bffed71157799",
+      "snapshot_sha1": "30667f5d45ebdd9bccfa05016ea0ee2f2518597a"
+    },
+    {
+      "path": "direct/libnfnetlink_1.0.2-3/libnfnetlink_1.0.2-3.debian.tar.xz",
+      "size": 6948,
+      "sha256": "494be799cba8ce4c1d4442b2fb3e6ca7c4cf20b9687a9e51784a1cd7faab5f8d",
+      "snapshot_sha1": "2ababbb42c33379c003aa39ac93c6a9d58dbaec7"
+    },
+    {
+      "path": "direct/libnfnetlink_1.0.2-3/libnfnetlink_1.0.2-3.dsc",
+      "size": 2449,
+      "sha256": "8e7c88352275339f45469a901634af2ca2a4b7f8fdecdaec53dcc1437d259b88",
+      "snapshot_sha1": "ff87d2016a8d9117df5f5e5d5c4b10303bd1a2ef"
+    },
+    {
+      "path": "direct/libnfnetlink_1.0.2-3/libnfnetlink_1.0.2.orig.tar.bz2",
+      "size": 298844,
+      "sha256": "b064c7c3d426efb4786e60a8e6859b82ee2f2c5e49ffeea640cfe4fe33cbc376",
+      "snapshot_sha1": "1fc7023b970ac59410bc60120db9371c2946ff4f"
+    },
+    {
+      "path": "direct/libnfnetlink_1.0.2-3/libnfnetlink_1.0.2.orig.tar.bz2.asc",
+      "size": 566,
+      "sha256": "2ed73b9069ab761168bb11694b8507dbb65e194697d5674dabc8af08a76ac552",
+      "snapshot_sha1": "8ff043a9079ffde4b46d03447897d15a2ba20dff"
+    },
+    {
+      "path": "direct/libnftnl_1.2.9-1/libnftnl_1.2.9-1.debian.tar.xz",
+      "size": 11476,
+      "sha256": "19240df10e687dfb6553865de1375b4333c66b9ee4b58a2e31a1990ecc87a332",
+      "snapshot_sha1": "6e57903ee3e06d540f786bffe82a8d4439ebb306"
+    },
+    {
+      "path": "direct/libnftnl_1.2.9-1/libnftnl_1.2.9-1.dsc",
+      "size": 2510,
+      "sha256": "579fe22c431ab4add875e177193fd3fbe34ce856e24c901f278e4937a459bc34",
+      "snapshot_sha1": "f2683b0bcf4cd115f03dd073eeb58e43ab488c7e"
+    },
+    {
+      "path": "direct/libnftnl_1.2.9-1/libnftnl_1.2.9.orig.tar.xz",
+      "size": 345708,
+      "sha256": "e8c216255e129f26270639fee7775265665a31b11aa920253c3e5d5d62dfc4b8",
+      "snapshot_sha1": "67f6106de304fc5933ab63e5a2b7058f78667277"
+    },
+    {
+      "path": "direct/libnftnl_1.2.9-1/libnftnl_1.2.9.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "7b931be802b8d056dd936edd6f7a80dddf67ab0dacdb3507b7e44dfeb5e424ee",
+      "snapshot_sha1": "e39660605cc3e20994ea1b83cfee01186bac4d6a"
+    },
+    {
+      "path": "direct/libonig_6.9.9-1/libonig_6.9.9-1.debian.tar.xz",
+      "size": 8960,
+      "sha256": "01be609556b8e1f175464054bf87f7d64dc06ae01b2f78a6f731a837a4582a19",
+      "snapshot_sha1": "77d1e73c3ad98fc365868733f5063df16c3344e6"
+    },
+    {
+      "path": "direct/libonig_6.9.9-1/libonig_6.9.9-1.dsc",
+      "size": 1862,
+      "sha256": "c20de5d65f043340e776db59d6cfd1599a9e5260f853e48cef9149e13c4bfe06",
+      "snapshot_sha1": "cc12d03e61e76bb4590de560ab60b1b4abd449fd"
+    },
+    {
+      "path": "direct/libonig_6.9.9-1/libonig_6.9.9.orig.tar.gz",
+      "size": 645616,
+      "sha256": "001aa1202e78448f4c0bf1a48c76e556876b36f16d92ce3207eccfd61d99f2a0",
+      "snapshot_sha1": "83e7f2e1142baa9a545e7e1c49a0c81e8828e31e"
+    },
+    {
+      "path": "direct/libpipeline_1.5.8-1/libpipeline_1.5.8-1.debian.tar.xz",
+      "size": 10048,
+      "sha256": "08ba6f17afe9a7692d6e25e46dc5fdb270837e5eb895d2cd3e1fd2e8fba2fbec",
+      "snapshot_sha1": "185c3d3f58957d2322b2f26beda6165b7d552440"
+    },
+    {
+      "path": "direct/libpipeline_1.5.8-1/libpipeline_1.5.8-1.dsc",
+      "size": 2415,
+      "sha256": "2d740d57232fa296975b77384c99ff52b785ad32751ce3d881a277a6490707c2",
+      "snapshot_sha1": "1bf880f4c21416fbf3087eb588dc5304b2c957e1"
+    },
+    {
+      "path": "direct/libpipeline_1.5.8-1/libpipeline_1.5.8.orig.tar.gz",
+      "size": 1070254,
+      "sha256": "1b1203ca152ccd63983c3f2112f7fe6fa5afd453218ede5153d1b31e11bb8405",
+      "snapshot_sha1": "9fdf097ec8f4143c019793089b0107abf53e1809"
+    },
+    {
+      "path": "direct/libpipeline_1.5.8-1/libpipeline_1.5.8.orig.tar.gz.asc",
+      "size": 833,
+      "sha256": "a201417b3e370feccda30a9395f5e7d1ea8d9793419f5cce339f47ddb1c626e4",
+      "snapshot_sha1": "4efbddfbf5e8b54c6796454ed38c2d83066d58df"
+    },
+    {
+      "path": "direct/libpsl_0.21.2-1.1/libpsl_0.21.2-1.1.debian.tar.xz",
+      "size": 12120,
+      "sha256": "0eccab147b6dfbfb7f5ad40fb5bd9f888d72a0fe44e7d1801811c34a9acad1a7",
+      "snapshot_sha1": "4dc62f44cb904d29a0c26cfb770605a3f6ebbb02"
+    },
+    {
+      "path": "direct/libpsl_0.21.2-1.1/libpsl_0.21.2-1.1.dsc",
+      "size": 2285,
+      "sha256": "b9b5496ca2bffb827cb0b2d997469908a2b7a7475c20a11c02f9dcd1ed2a0cc9",
+      "snapshot_sha1": "afe3a20cff43619cfc7f1c13ad317a79e94a7e5c"
+    },
+    {
+      "path": "direct/libpsl_0.21.2-1.1/libpsl_0.21.2.orig.tar.xz",
+      "size": 1870352,
+      "sha256": "11e34380f2c81d6e72c710464aae3b680df4ddcc1007826c630fb03c7ca6aa54",
+      "snapshot_sha1": "eff866df9906dd254f1a54cc0e51f051cc42e61d"
+    },
+    {
+      "path": "direct/libseccomp_2.6.0-2/libseccomp_2.6.0-2.debian.tar.xz",
+      "size": 20800,
+      "sha256": "ed705ec85719403e77d004c99c0b06b795f090c66fcae265c4bcf37ffea9cc27",
+      "snapshot_sha1": "2e7b2ad26b39ade9ee22652047d2c2c40a04991b"
+    },
+    {
+      "path": "direct/libseccomp_2.6.0-2/libseccomp_2.6.0-2.dsc",
+      "size": 2622,
+      "sha256": "d05f94536558d34fa339326c6f958a3357b51efac8234470b5d97b69472db765",
+      "snapshot_sha1": "6cfdde70eba246af6ae8fc25814318164e80f72f"
+    },
+    {
+      "path": "direct/libseccomp_2.6.0-2/libseccomp_2.6.0.orig.tar.gz",
+      "size": 685655,
+      "sha256": "83b6085232d1588c379dc9b9cae47bb37407cf262e6e74993c61ba72d2a784dc",
+      "snapshot_sha1": "2eb0222d379756bd5f0a52c0488a20e3311bbf00"
+    },
+    {
+      "path": "direct/libseccomp_2.6.0-2/libseccomp_2.6.0.orig.tar.gz.asc",
+      "size": 833,
+      "sha256": "52e338fa958128293cbd25d2be189e34da41c4f4abbb1b641cf58f373c001f94",
+      "snapshot_sha1": "a3a445eac376025b8b55998ac7c9ceb92db9a0d3"
+    },
+    {
+      "path": "direct/libselinux_3.8.1-1/libselinux_3.8.1-1.debian.tar.xz",
+      "size": 37812,
+      "sha256": "1af25952374f083cf3d6d0edd5beb938f2e53c30eb404afa1e32fcd1cb127db7",
+      "snapshot_sha1": "5999a5d34d86dbf2379f1a41abe8cb9706721d8d"
+    },
+    {
+      "path": "direct/libselinux_3.8.1-1/libselinux_3.8.1-1.dsc",
+      "size": 3013,
+      "sha256": "e430b782a396e266f86c32fa779efadebfd40e6a0d10ddbd786fc47905f723b9",
+      "snapshot_sha1": "6af7920fefad36d817bb5f4e39507de9a08668dd"
+    },
+    {
+      "path": "direct/libselinux_3.8.1-1/libselinux_3.8.1.orig.tar.gz",
+      "size": 204411,
+      "sha256": "ec2d2789f931152d21c1db1eb4bc202ce4eccede34d9be9e360e3b45243cee2c",
+      "snapshot_sha1": "e039453ee0b5ebb980ddf082a2b1024171913834"
+    },
+    {
+      "path": "direct/libselinux_3.8.1-1/libselinux_3.8.1.orig.tar.gz.asc",
+      "size": 833,
+      "sha256": "7f983714a780d89f7677e7ba140ce29974022b8ba225f60246b6c33de1477dd6",
+      "snapshot_sha1": "f43f4b604b59642e23e41713fb7ba465094f5fd3"
+    },
+    {
+      "path": "direct/libsemanage_3.8.1-1/libsemanage_3.8.1-1.debian.tar.xz",
+      "size": 37572,
+      "sha256": "6d1e5bd4d06bbd25ced1b75fba394c3e2157bd604cf1cd33fb581793d70bd7b8",
+      "snapshot_sha1": "b3faa24ae0a937771fa9338e66650cacc22e2a53"
+    },
+    {
+      "path": "direct/libsemanage_3.8.1-1/libsemanage_3.8.1-1.dsc",
+      "size": 2992,
+      "sha256": "b22bfc4ab2cd47fac46cc9e45d418bb30eb540c3e5c1052d6c669f53e180e4e5",
+      "snapshot_sha1": "74bd19c38e0821c833f2c3b70f0dd14e5dad7b20"
+    },
+    {
+      "path": "direct/libsemanage_3.8.1-1/libsemanage_3.8.1.orig.tar.gz",
+      "size": 184618,
+      "sha256": "7b39127b219cc70bfd935a4af6b0f2ba83d4b35c916f253c7e942c23ab490f07",
+      "snapshot_sha1": "6cd27679ad83becede4ac4d92beea54dabbe695a"
+    },
+    {
+      "path": "direct/libsemanage_3.8.1-1/libsemanage_3.8.1.orig.tar.gz.asc",
+      "size": 833,
+      "sha256": "5b4856cb5823fba1b247ff1b5355692706da68a4df61a936d1b33b1f9e9b2f3d",
+      "snapshot_sha1": "13e857e719133b658b5ce7870e2fd8629364ce9e"
+    },
+    {
+      "path": "direct/libsepol_3.8.1-1/libsepol_3.8.1-1.debian.tar.xz",
+      "size": 21432,
+      "sha256": "7aac515a941f8dd19581b16c664b3098962e6a8ed7fa0afdafd306a85c667619",
+      "snapshot_sha1": "7ba9eb7910f59be4932f4d0b1a0bd8d35f0aaa46"
+    },
+    {
+      "path": "direct/libsepol_3.8.1-1/libsepol_3.8.1-1.dsc",
+      "size": 2347,
+      "sha256": "0351ffc8c3f66918c9e4ecae9244ae2af27857d8795e424e384ddda794718c34",
+      "snapshot_sha1": "fc4625ed3b1317ca6ced73b6a64a9438fa7946f5"
+    },
+    {
+      "path": "direct/libsepol_3.8.1-1/libsepol_3.8.1.orig.tar.gz",
+      "size": 513830,
+      "sha256": "0e78705305f955abd4c0654d37a5477ee26349ab74db9e2b03a7868897ae1ddf",
+      "snapshot_sha1": "7ae668832ae5456c363bda01cc2698c5d142102f"
+    },
+    {
+      "path": "direct/libsepol_3.8.1-1/libsepol_3.8.1.orig.tar.gz.asc",
+      "size": 833,
+      "sha256": "183f6cf96054986704d4224f89518e9139370385c43a533078f45ca688dca8b6",
+      "snapshot_sha1": "6ef55c7f475df3fca85be45bd6570e539d8fa255"
+    },
+    {
+      "path": "direct/libsodium_1.0.18-1+deb13u1/libsodium_1.0.18-1+deb13u1.debian.tar.xz",
+      "size": 8252,
+      "sha256": "86110bbca36b16567bc35971486c4e6bd4aaf59e74310bc0faf76840ac4e2afe",
+      "snapshot_sha1": "f72094a4c2a735f7dc7c1f783e59563dccd18cc9"
+    },
+    {
+      "path": "direct/libsodium_1.0.18-1+deb13u1/libsodium_1.0.18-1+deb13u1.dsc",
+      "size": 1945,
+      "sha256": "6954dd20ba6576b98802cd89fb7661c724d86e628da4af6cea6fac195534b628",
+      "snapshot_sha1": "eae2117cf5f787eb0c4b6fc414df406d9ed591f0"
+    },
+    {
+      "path": "direct/libsodium_1.0.18-1+deb13u1/libsodium_1.0.18.orig.tar.gz",
+      "size": 1619527,
+      "sha256": "d59323c6b712a1519a5daf710b68f5e7fde57040845ffec53850911f10a5d4f4",
+      "snapshot_sha1": "cd8a76b79aeb077e8d3eea478ea6241972593dfd"
+    },
+    {
+      "path": "direct/libssh2_1.11.1-1+deb13u2/libssh2_1.11.1-1+deb13u2.debian.tar.xz",
+      "size": 20956,
+      "sha256": "ee81e3ea0d65fdbc979c50f1433966d0139e33ac09242d7dc7c83567139126a7",
+      "snapshot_sha1": "df9b9e0ab4548a6fb65d1a8a656b43d5f5a4f28e"
+    },
+    {
+      "path": "direct/libssh2_1.11.1-1+deb13u2/libssh2_1.11.1-1+deb13u2.dsc",
+      "size": 2351,
+      "sha256": "f584c22bccd948a432cc56f64adb896af2cb26d9b38bcaac13cdc7907e766599",
+      "snapshot_sha1": "69e72fe5f7d7b989fb9ca76f32ee3e3e62b779be"
+    },
+    {
+      "path": "direct/libssh2_1.11.1-1+deb13u2/libssh2_1.11.1.orig.tar.gz",
+      "size": 1093012,
+      "sha256": "d9ec76cbe34db98eec3539fe2c899d26b0c837cb3eb466a56b0f109cabf658f7",
+      "snapshot_sha1": "61c721696f08bf91d23dd59b766bac65e9a78b04"
+    },
+    {
+      "path": "direct/libssh2_1.11.1-1+deb13u2/libssh2_1.11.1.orig.tar.gz.asc",
+      "size": 488,
+      "sha256": "f5618c9356a1d5a8059d6cf64015d86547f06b2b8b1f542fbbaf381a736c8075",
+      "snapshot_sha1": "d1d810ea2c4807fe71b0b66c784bd874ad5b9c67"
+    },
+    {
+      "path": "direct/libtasn1-6_4.20.0-2+deb13u1/libtasn1-6_4.20.0-2+deb13u1.debian.tar.xz",
+      "size": 19196,
+      "sha256": "c1ba650436b6a9fc5fac5ea494ab20caf7adb29a3713067e8b665d2f2f325cb1",
+      "snapshot_sha1": "fa7965b3141871d5556df3b87ce7af13ad4f0e41"
+    },
+    {
+      "path": "direct/libtasn1-6_4.20.0-2+deb13u1/libtasn1-6_4.20.0-2+deb13u1.dsc",
+      "size": 2697,
+      "sha256": "3f8b0e7ddd5325278b1164f260e45e785e5907309d76b703c8716d068f9cd7e9",
+      "snapshot_sha1": "2783dd78e3576d56d88d38d12ee89f4e4ba6d903"
+    },
+    {
+      "path": "direct/libtasn1-6_4.20.0-2+deb13u1/libtasn1-6_4.20.0.orig.tar.gz",
+      "size": 1783873,
+      "sha256": "92e0e3bd4c02d4aeee76036b2ddd83f0c732ba4cda5cb71d583272b23587a76c",
+      "snapshot_sha1": "ef6a358e16e056476b4be121ed2fb2ce11d791ed"
+    },
+    {
+      "path": "direct/libtasn1-6_4.20.0-2+deb13u1/libtasn1-6_4.20.0.orig.tar.gz.asc",
+      "size": 1223,
+      "sha256": "0faa628b6a3e4bb84ca5f00f127c6dfa1fc96a7ad88030dd7aa048753cf4b201",
+      "snapshot_sha1": "b59bd89f65680b9da67ebea07982c4d763188170"
+    },
+    {
+      "path": "direct/libtext-charwidth-perl_0.04-11/libtext-charwidth-perl_0.04-11.debian.tar.xz",
+      "size": 3016,
+      "sha256": "2590d0b6ee7b9cea5396debb96190077210874b4847e844f9eb0d8a4d87ba19c",
+      "snapshot_sha1": "3dc03cffc924b2770bf424c2d94a1778891ec67f"
+    },
+    {
+      "path": "direct/libtext-charwidth-perl_0.04-11/libtext-charwidth-perl_0.04-11.dsc",
+      "size": 2162,
+      "sha256": "8a4f6e7a44880f8b4dd8f3dc0c97a39c6fef979f99899de4962c9ccfe84a2577",
+      "snapshot_sha1": "fca06bf0f28d8e8e9811bd2f2cd7b4bd98c9f902"
+    },
+    {
+      "path": "direct/libtext-charwidth-perl_0.04-11/libtext-charwidth-perl_0.04.orig.tar.bz2",
+      "size": 8327,
+      "sha256": "2990c13c3f4a5479d7dbc5a94b86c23798cf0dc7df54ffe54e065f072558b6ed",
+      "snapshot_sha1": "e68f5862b857f708b5119595cbcd72e82377c92e"
+    },
+    {
+      "path": "direct/libtext-iconv-perl_1.7-8/libtext-iconv-perl_1.7-8.debian.tar.xz",
+      "size": 3528,
+      "sha256": "bc2f6085dbcce7694dd824e2a09f67ef02c4a01c5c4e84313ee6de0b35bf6e5f",
+      "snapshot_sha1": "8c3df2346e4d20de5fc129b9e26de96ddd976f0c"
+    },
+    {
+      "path": "direct/libtext-iconv-perl_1.7-8/libtext-iconv-perl_1.7-8.dsc",
+      "size": 2095,
+      "sha256": "0c108758e75f87c95d8ca8e4b75c4d41aa1cd9cca90bd71f5ce9c09db1752448",
+      "snapshot_sha1": "ab05eb69c7843cdc77f57603d57ecfcf042e304f"
+    },
+    {
+      "path": "direct/libtext-iconv-perl_1.7-8/libtext-iconv-perl_1.7.orig.tar.bz2",
+      "size": 9977,
+      "sha256": "815c5169b7afc40bc6f681b4c615ff8fb0e073d87422280c8c759a4666567490",
+      "snapshot_sha1": "ceff114e5347c95eb4139f344c83bc7767bb9e4b"
+    },
+    {
+      "path": "direct/libtext-wrapi18n-perl_0.06-10/libtext-wrapi18n-perl_0.06-10.debian.tar.xz",
+      "size": 3452,
+      "sha256": "751073476ee62cc3430ff0afcab74a4e02b432199d7612e1fd63105fc89ec378",
+      "snapshot_sha1": "57141644dc09c7f44672d0df6a9a66b606c54bff"
+    },
+    {
+      "path": "direct/libtext-wrapi18n-perl_0.06-10/libtext-wrapi18n-perl_0.06-10.dsc",
+      "size": 1829,
+      "sha256": "726c08c23af488c28b70600a5c1632468f1535cb50dcd5255cc153a4f8558ed9",
+      "snapshot_sha1": "48c1902de8d2f19800e52009d5c3ed23537e8c5f"
+    },
+    {
+      "path": "direct/libtext-wrapi18n-perl_0.06-10/libtext-wrapi18n-perl_0.06.orig.tar.gz",
+      "size": 3797,
+      "sha256": "432c2a801efe9f12d631124c1163439eac4c99449ba13d80133c45ecacc627f5",
+      "snapshot_sha1": "dae37dc31e79c9b531234ded95a2db440eb01a89"
+    },
+    {
+      "path": "direct/libtirpc_1.3.6+ds-1/libtirpc_1.3.6+ds-1.debian.tar.xz",
+      "size": 11924,
+      "sha256": "3aecc6669961a233b6adda8a1d2136777b68dcf64c61dd6986262199b2e5b95b",
+      "snapshot_sha1": "b03e3ed80533e70ad6e872834d42c9e589190057"
+    },
+    {
+      "path": "direct/libtirpc_1.3.6+ds-1/libtirpc_1.3.6+ds-1.dsc",
+      "size": 2154,
+      "sha256": "737f9f15b21f8ea4226a2aa8c18c956e69e6eb3546c4c8ec9f5194380e2cd4e6",
+      "snapshot_sha1": "b1514b8adbbf52ab92b7ea962036dd74b1b54512"
+    },
+    {
+      "path": "direct/libtirpc_1.3.6+ds-1/libtirpc_1.3.6+ds.orig.tar.gz",
+      "size": 704513,
+      "sha256": "f9eeeb368d733e11f18ddb750a41bdf9089ba5f9476404da848c2cd295624f0d",
+      "snapshot_sha1": "bf97081e84102d60e2c11216044f0a19dfa2e2a5"
+    },
+    {
+      "path": "direct/libunistring_1.3-2/libunistring_1.3-2.debian.tar.xz",
+      "size": 28480,
+      "sha256": "feaf9761d365430178ea46feefeb602b435c21acf5924918e2257238e0378fc9",
+      "snapshot_sha1": "296a2e0fb41c78ece677214334d35dc9538ddd28"
+    },
+    {
+      "path": "direct/libunistring_1.3-2/libunistring_1.3-2.dsc",
+      "size": 2215,
+      "sha256": "0c09938cace7fbbf36c73af8bc2243fd2f70d3fe336539e8d4c10d0e61742571",
+      "snapshot_sha1": "fccacc11ee45d9a30933cb8fac837a72524b4a04"
+    },
+    {
+      "path": "direct/libunistring_1.3-2/libunistring_1.3.orig.tar.xz",
+      "size": 2753448,
+      "sha256": "f245786c831d25150f3dfb4317cda1acc5e3f79a5da4ad073ddca58886569527",
+      "snapshot_sha1": "55a0c8607ee3753a0cf716135b95f87482946e5b"
+    },
+    {
+      "path": "direct/libunistring_1.3-2/libunistring_1.3.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "62201b5b7ce9c0b033c50cefa5d7769dff4b7cee8205572e0cf917653cae9e33",
+      "snapshot_sha1": "ef6aece774a9b4a55e5110a5452ed6ef146f663b"
+    },
+    {
+      "path": "direct/liburcu_0.15.2-2/liburcu_0.15.2-2.debian.tar.xz",
+      "size": 18816,
+      "sha256": "be7dbd5e0ce9c18bc7a3073acf265a890b24e6741fa2b749d0025dec9abda277",
+      "snapshot_sha1": "84b6fd02a153437c21de64311115e1332cfb191d"
+    },
+    {
+      "path": "direct/liburcu_0.15.2-2/liburcu_0.15.2-2.dsc",
+      "size": 2294,
+      "sha256": "0b96c347fe81db8e8bd0da890d6b1633b864b23a403de065cc813008e42b6ae4",
+      "snapshot_sha1": "f12a575af58b19ec573113a96a47bd7e372ed165"
+    },
+    {
+      "path": "direct/liburcu_0.15.2-2/liburcu_0.15.2.orig.tar.bz2",
+      "size": 684018,
+      "sha256": "59f36f2b8bda1b7620a7eced2634f26c549444818a8313025a3bb09c0766a61d",
+      "snapshot_sha1": "51580af533e69869238122872cc8138716c64ba1"
+    },
+    {
+      "path": "direct/liburcu_0.15.2-2/liburcu_0.15.2.orig.tar.bz2.asc",
+      "size": 488,
+      "sha256": "ed81e1f48d6a29df65ed136631e5da369c61aa376accf32ccefce95282b94268",
+      "snapshot_sha1": "3b05b093fb832132485346a7e6a2f0904f704e07"
+    },
+    {
+      "path": "direct/libuv1_1.50.0-2/libuv1_1.50.0-2.debian.tar.xz",
+      "size": 23088,
+      "sha256": "171ce8415710798742ed0921928618932ecc3b8b3fa9e75ac62fe10df4d461ea",
+      "snapshot_sha1": "7cb0f3af8ec2963f0caede9968728ee547cbee4e"
+    },
+    {
+      "path": "direct/libuv1_1.50.0-2/libuv1_1.50.0-2.dsc",
+      "size": 2112,
+      "sha256": "5691ae93bdd0c9b147e76290bc8816c805f565b6a52ad23691a31b6092056abc",
+      "snapshot_sha1": "f385cb0d5704523f100c1cf95eb295372818e98c"
+    },
+    {
+      "path": "direct/libuv1_1.50.0-2/libuv1_1.50.0.orig.tar.gz",
+      "size": 1345158,
+      "sha256": "ec9de6ecf2a780fd2afb3b007947d2cd57c3bb17f3b9e721a66774980d35cd4d",
+      "snapshot_sha1": "6485caf9ce8bc449178acdded6f0fcd787343f00"
+    },
+    {
+      "path": "direct/libxcrypt_1%3A4.4.38-1/libxcrypt_4.4.38-1.debian.tar.xz",
+      "size": 8512,
+      "sha256": "6b87bcb5325e417ab3f4c01c364233444b4c9008a69ec1d6fababb3f6e693a5e",
+      "snapshot_sha1": "a153f83a63de70924cdd8c04d06f6e3edef57505"
+    },
+    {
+      "path": "direct/libxcrypt_1%3A4.4.38-1/libxcrypt_4.4.38-1.dsc",
+      "size": 1573,
+      "sha256": "feba1874a84616791c1c17f9a290c9e97562b2904b3b0200edc82a2db54f3f07",
+      "snapshot_sha1": "554bbfe851512b6f83b8035d8608591d8311d1cf"
+    },
+    {
+      "path": "direct/libxcrypt_1%3A4.4.38-1/libxcrypt_4.4.38.orig.tar.xz",
+      "size": 394216,
+      "sha256": "6a275a356622c64ba9f693892215dbb399c003a7a4afeed9c4c74070eaab20f4",
+      "snapshot_sha1": "1ddb65a7d360d026586ee83b35430b0d1da39b34"
+    },
+    {
+      "path": "direct/libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3/libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3.debian.tar.xz",
+      "size": 58040,
+      "sha256": "3b6d265f482d6a8fbe3c056d2006fb3b563b4a838f7258b388ac5f0b29206921",
+      "snapshot_sha1": "1d87d64579a19726bc00c1dd2d25dc85384d9586"
+    },
+    {
+      "path": "direct/libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3/libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3.dsc",
+      "size": 3085,
+      "sha256": "04b1da890535b11e3db231f39114ee09e643badceff79441d749d0ca78efaaa5",
+      "snapshot_sha1": "37c391a7c000ea7515c9745db1a2b286186f8f50"
+    },
+    {
+      "path": "direct/libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3/libxml2_2.12.7+dfsg+really2.9.14.orig.tar.xz",
+      "size": 2351200,
+      "sha256": "4fe913dec8b1ab89d13b489b419a8203176ea39e931eaa0d25b17eafb9c279e9",
+      "snapshot_sha1": "b41615e638174b4e36845c68d4b305dd6a6b541f"
+    },
+    {
+      "path": "direct/libzstd_1.5.7+dfsg-1/libzstd_1.5.7+dfsg-1.debian.tar.xz",
+      "size": 23036,
+      "sha256": "5e88424d919941291f79e1bfada6cb1a6f748671d9de7d4b7d931f361f183a15",
+      "snapshot_sha1": "899c78a644062eefb4cb056a23e22c5aed8cd4f4"
+    },
+    {
+      "path": "direct/libzstd_1.5.7+dfsg-1/libzstd_1.5.7+dfsg-1.dsc",
+      "size": 2371,
+      "sha256": "8f6ab97fa772d921334e50fa5756a0951e23c718dc913e43a228f28c1a23adf9",
+      "snapshot_sha1": "5882e87bb6e8f39c83044b4aefa3b819b1310e67"
+    },
+    {
+      "path": "direct/libzstd_1.5.7+dfsg-1/libzstd_1.5.7+dfsg.orig.tar.xz",
+      "size": 1834780,
+      "sha256": "0c092ef267edce57ba7f3f2645c861f72eaf5e76273c6c3632869423464b90a5",
+      "snapshot_sha1": "232037627d9d8bd80033e4316bdb62f737c9968f"
+    },
+    {
+      "path": "direct/linux-base_4.12.1/linux-base_4.12.1.dsc",
+      "size": 1754,
+      "sha256": "4940b5cc720d791c6a8d23c7d060c4a80941707140913924c29974753baccc8b",
+      "snapshot_sha1": "4c774152ed2175fad9aed2484c6c9e7b3e4d74c3"
+    },
+    {
+      "path": "direct/linux-base_4.12.1/linux-base_4.12.1.tar.xz",
+      "size": 29524,
+      "sha256": "453e136acc4568f02319795d0280ee32e792fb46a1e79b361b720cb70abe9c58",
+      "snapshot_sha1": "3aaf15769b70a423adde7dbb8507e61c0911013b"
+    },
+    {
+      "path": "direct/lmdb_0.9.31-1/lmdb_0.9.31-1.debian.tar.xz",
+      "size": 6460,
+      "sha256": "926309e655186f7107c70b7b2d5020215aefd08b0902b1c8282e123c9584080a",
+      "snapshot_sha1": "40e79e73e2c584bb28ee24b6eb043ad90806dafb"
+    },
+    {
+      "path": "direct/lmdb_0.9.31-1/lmdb_0.9.31-1.dsc",
+      "size": 2030,
+      "sha256": "76262c17115458e3ab423cc7eeb7d16cee46d5ca76a660a8f2bdbab93473457b",
+      "snapshot_sha1": "d6cd8527dbac3f34c2b7d9c9294965782789d30b"
+    },
+    {
+      "path": "direct/lmdb_0.9.31-1/lmdb_0.9.31.orig.tar.gz",
+      "size": 145086,
+      "sha256": "d35d4f6f46313d62fd342c9dcbf574432919ce5e802d2b6cbe2ebd549821e5c4",
+      "snapshot_sha1": "60f1e774e19f61b2aeb54ccac9158fa67251be5c"
+    },
+    {
+      "path": "direct/logrotate_3.22.0-1/logrotate_3.22.0-1.debian.tar.xz",
+      "size": 23700,
+      "sha256": "9751c549d1a4e3366d8db98d400233b9a9aecb7e89205e8c47bdd0db478e2974",
+      "snapshot_sha1": "02ae703256a84fb435b416598962da070a7b33b9"
+    },
+    {
+      "path": "direct/logrotate_3.22.0-1/logrotate_3.22.0-1.dsc",
+      "size": 2230,
+      "sha256": "679a77b557ae9444c7c4b1fc9ae9b207aea7ed600da27e6b84ee6a725cfd57ed",
+      "snapshot_sha1": "e410e80a8d78168a71ff5983f4429620dcd04da7"
+    },
+    {
+      "path": "direct/logrotate_3.22.0-1/logrotate_3.22.0.orig.tar.gz",
+      "size": 239604,
+      "sha256": "93154424e73094d923a54de0d358007457282df7e14ee999a7c10d153e2c347e",
+      "snapshot_sha1": "a43045c6705a7454f890a0046358a059727703b0"
+    },
+    {
+      "path": "direct/logrotate_3.22.0-1/logrotate_3.22.0.orig.tar.gz.asc",
+      "size": 833,
+      "sha256": "c0f27afdca8f99f847aa181bd0d6093845ef72c24c77f84f83b498826ec39d60",
+      "snapshot_sha1": "604799bd5b012c00f7f2939ed24cdf5204a5cd29"
+    },
+    {
+      "path": "direct/lsof_4.99.4+dfsg-2/lsof_4.99.4+dfsg-2.debian.tar.xz",
+      "size": 12936,
+      "sha256": "407bfacdcf15bdc9d1b6f6ba4a18f876ab04fdef63488d3ad093b31b1275e6b8",
+      "snapshot_sha1": "2a1bd1c7bc7d4c43163076548d04b3d00db2d40c"
+    },
+    {
+      "path": "direct/lsof_4.99.4+dfsg-2/lsof_4.99.4+dfsg-2.dsc",
+      "size": 1925,
+      "sha256": "36bd99dab7ee0a1a7072efbf2cdd0ede3a863fe3dab7784f221b2c6c34a39628",
+      "snapshot_sha1": "012ca1d5ce91a66db9077ce32cfc529cc0ce50cc"
+    },
+    {
+      "path": "direct/lsof_4.99.4+dfsg-2/lsof_4.99.4+dfsg.orig.tar.xz",
+      "size": 668592,
+      "sha256": "dc3e7f51cf03bc7fbcdd9e62d4a52825682092031bd1ae08b15fe7f4f582aebf",
+      "snapshot_sha1": "cdd0ddf86fb267d35abf68b0b0558d50b4c0f4c4"
+    },
+    {
+      "path": "direct/lz4_1.10.0-4/lz4_1.10.0-4.debian.tar.xz",
+      "size": 8080,
+      "sha256": "8d276c3254182c2c9cf319b9a6504cf257c56b441f37d3db8ad97d33d46a0911",
+      "snapshot_sha1": "1a12361295cb206d28afa6461cfe1e2466bfd1e8"
+    },
+    {
+      "path": "direct/lz4_1.10.0-4/lz4_1.10.0-4.dsc",
+      "size": 1941,
+      "sha256": "394c635aa75a21cd5896680e48821c05336645072ae866b2717d53f36b9ba851",
+      "snapshot_sha1": "6d870247eeda54129ef9a6b7a81d7f8d5377ff31"
+    },
+    {
+      "path": "direct/lz4_1.10.0-4/lz4_1.10.0.orig.tar.gz",
+      "size": 387114,
+      "sha256": "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b",
+      "snapshot_sha1": "e6a01c6d457365f9e26bc440394daab80ab0aff0"
+    },
+    {
+      "path": "direct/man-db_2.13.1-1/man-db_2.13.1-1.debian.tar.xz",
+      "size": 75260,
+      "sha256": "fcde6e90b95bc33218fd65e4bd5ec79a2765bc43ae04f27ae9347deec78091b0",
+      "snapshot_sha1": "b974330a2016ccd33209ea59961b847f755d8ad7"
+    },
+    {
+      "path": "direct/man-db_2.13.1-1/man-db_2.13.1-1.dsc",
+      "size": 2550,
+      "sha256": "fef403307d02f4d71f6074c713a2a883d5e17acb6efba1654d2744756f46bcba",
+      "snapshot_sha1": "038596b4dc26dd13ea1201b64564287006c6435f"
+    },
+    {
+      "path": "direct/man-db_2.13.1-1/man-db_2.13.1.orig.tar.xz",
+      "size": 2110328,
+      "sha256": "8afebb6f7eb6bb8542929458841f5c7e6f240e30c86358c1fbcefbea076c87d9",
+      "snapshot_sha1": "f4ca21be6b6b75a83601f7589f57e3e0a57b5e06"
+    },
+    {
+      "path": "direct/man-db_2.13.1-1/man-db_2.13.1.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "4c7ff278ae2de1ac858857a9c308629574f6f9c00fc404619afd7f18a850d156",
+      "snapshot_sha1": "f0e99a293ddbb8333b331e9d21e6adafde46101c"
+    },
+    {
+      "path": "direct/mawk_1.3.4.20250131-1/mawk_1.3.4.20250131-1.debian.tar.xz",
+      "size": 16008,
+      "sha256": "23dea8244bf4f116ec3cd202ab5d4693207d82d986cd0a3d79442b916be4e2b7",
+      "snapshot_sha1": "6ce8be9766f59cec41c4463ea632649eed5676fc"
+    },
+    {
+      "path": "direct/mawk_1.3.4.20250131-1/mawk_1.3.4.20250131-1.dsc",
+      "size": 2969,
+      "sha256": "147dd01670e2ebf61f3c78470e0025b87d14e69c7ba9cfafd54da32a355dea84",
+      "snapshot_sha1": "8f63fbdec6d94845289d707e25efdb74f0a1ac8e"
+    },
+    {
+      "path": "direct/mawk_1.3.4.20250131-1/mawk_1.3.4.20250131.orig.tar.gz",
+      "size": 433213,
+      "sha256": "51bcb82d577b141d896d9d9c3077d7aaa209490132e9f2b9573ba8511b3835be",
+      "snapshot_sha1": "cc9d8dfb14c35a4d06e4ef3cf694d8e960e266e3"
+    },
+    {
+      "path": "direct/mawk_1.3.4.20250131-1/mawk_1.3.4.20250131.orig.tar.gz.asc",
+      "size": 729,
+      "sha256": "bc83f127727edb42a91d516770c8d0d3cdb5f6e541aa3cb5213b79dae494db95",
+      "snapshot_sha1": "77ccc0eef274106391fe509ab0adfcfcc745a676"
+    },
+    {
+      "path": "direct/media-types_13.0.0/media-types_13.0.0.dsc",
+      "size": 1647,
+      "sha256": "a664c287e8d358da16bae998374c546cf0eaf3e0416f7059a56818eefe018546",
+      "snapshot_sha1": "fc114491f55ef1f7dbfc35f82d6369a105bb9e4a"
+    },
+    {
+      "path": "direct/media-types_13.0.0/media-types_13.0.0.tar.xz",
+      "size": 62960,
+      "sha256": "bcd40584a3e092fd33e45f324e10652a400fea3b0e206d286d1c2d6414d763e7",
+      "snapshot_sha1": "2439f40ce263e8e1259911dd02bbca0787d4f83e"
+    },
+    {
+      "path": "direct/nano_8.4-1+deb13u1/nano_8.4-1+deb13u1.debian.tar.xz",
+      "size": 35792,
+      "sha256": "5aac3813554a9b8136fa8ce825261298de12cf2c71a5ad5235670411b3c72a5b",
+      "snapshot_sha1": "748b3d450d3424d764a485e49ec1069035669597"
+    },
+    {
+      "path": "direct/nano_8.4-1+deb13u1/nano_8.4-1+deb13u1.dsc",
+      "size": 2191,
+      "sha256": "1d78da46bdda24af2a4d5ac2617f003a631ae685efbaca828a59c00ebcf1febf",
+      "snapshot_sha1": "f1c00ebcbdf7f073ee3bd2391a8681de15214175"
+    },
+    {
+      "path": "direct/nano_8.4-1+deb13u1/nano_8.4.orig.tar.xz",
+      "size": 1691256,
+      "sha256": "5ad29222bbd55624d87ea677928b3106a743114d6c6f9b41f36c97be2a8e628d",
+      "snapshot_sha1": "d6ce71d56d6f92000a20c554697816cca019377c"
+    },
+    {
+      "path": "direct/nano_8.4-1+deb13u1/nano_8.4.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "b2726ed18311fdb65da1e2ead64f7ee680992f38de7e4a2b91a56c8cf34510bd",
+      "snapshot_sha1": "4ff971f9af96a252a884f93ccc247ef7e6979e85"
+    },
+    {
+      "path": "direct/ncurses_6.5+20250216-2/ncurses_6.5+20250216-2.debian.tar.xz",
+      "size": 50420,
+      "sha256": "546930a8992ae3325d8c38378f290265d969cf6333cfae9648ac6d69e1e8a8a6",
+      "snapshot_sha1": "025a3164026bef20a1872b0cc9107236d5738a4a"
+    },
+    {
+      "path": "direct/ncurses_6.5+20250216-2/ncurses_6.5+20250216-2.dsc",
+      "size": 3890,
+      "sha256": "00539cc2bc6bb84be1b8a8a5decf606682e14b6f39b76b9aa090e65d2c2d4580",
+      "snapshot_sha1": "69f4cedccc8fe157ec94ea231017d65e37cde091"
+    },
+    {
+      "path": "direct/ncurses_6.5+20250216-2/ncurses_6.5+20250216.orig.tar.gz",
+      "size": 3774714,
+      "sha256": "b37baafa436e7133bb12a185cb8f60e1599b1947e9f0181c76f3190acf28b6eb",
+      "snapshot_sha1": "e9a1792b02cd603c5a094dadc5046d5440723c4b"
+    },
+    {
+      "path": "direct/ncurses_6.5+20250216-2/ncurses_6.5+20250216.orig.tar.gz.asc",
+      "size": 729,
+      "sha256": "64f4d17923322176c44079f18f170e2164a59d551d7e4e9c1a6e4eebedc5dd6f",
+      "snapshot_sha1": "df154cc6de3378e3705f4db1ce663d38a9c765d9"
+    },
+    {
+      "path": "direct/netbase_6.5/netbase_6.5.dsc",
+      "size": 899,
+      "sha256": "e8691899f57c06fcc383b0f2214b662137df539227d9d7811dc8223f32ebe4c7",
+      "snapshot_sha1": "9fbe719ac17e35471b0080d3e062caaf7c9eec7a"
+    },
+    {
+      "path": "direct/netbase_6.5/netbase_6.5.tar.xz",
+      "size": 32544,
+      "sha256": "9116047aebbaa1698934052d01c6e09b4c3aed643e93df63d2ddcbec243c26d1",
+      "snapshot_sha1": "612d7dca9318a34aaaa70aaa140775d61aec9f82"
+    },
+    {
+      "path": "direct/nettle_3.10.1-1/nettle_3.10.1-1.debian.tar.xz",
+      "size": 25036,
+      "sha256": "2d40d02ddac5985d8833532a17a0ef96cb685ee0547ee9617ec13793b22e34c6",
+      "snapshot_sha1": "a893d45b20ec91e65f1a8645e50619e788e277b7"
+    },
+    {
+      "path": "direct/nettle_3.10.1-1/nettle_3.10.1-1.dsc",
+      "size": 2053,
+      "sha256": "7b440850ce04b341363f3f5e23dfb9f96ebf7d52e0ef7ba2d07120c90ca61b3c",
+      "snapshot_sha1": "9f8922b81b23705fcacf6c8f5dcd6727523250b2"
+    },
+    {
+      "path": "direct/nettle_3.10.1-1/nettle_3.10.1.orig.tar.gz",
+      "size": 2643267,
+      "sha256": "b0fcdd7fc0cdea6e80dcf1dd85ba794af0d5b4a57e26397eee3bc193272d9132",
+      "snapshot_sha1": "7b2881587b42d0748de55a39491c14f96adde821"
+    },
+    {
+      "path": "direct/newt_0.52.25-1/newt_0.52.25-1.debian.tar.xz",
+      "size": 39884,
+      "sha256": "9cca738ec014bce35aad2d7a9546f5492716f45230e5e27591aaa509959fa4d3",
+      "snapshot_sha1": "506e39d6c7b36ccb73705b9662bbf74eeec748d5"
+    },
+    {
+      "path": "direct/newt_0.52.25-1/newt_0.52.25-1.dsc",
+      "size": 2459,
+      "sha256": "ba252653a3bc7ef6557303c728cdb1cf327956f89b7dbe6577bf0fb9343fe5db",
+      "snapshot_sha1": "a330b9c2779b62b64cb77c19c1142b2ec7560cf0"
+    },
+    {
+      "path": "direct/newt_0.52.25-1/newt_0.52.25.orig.tar.xz",
+      "size": 141920,
+      "sha256": "93221ec1f76c824eef797f396559d70655a5f9ed9aa57166a906857789c62bd2",
+      "snapshot_sha1": "9ebf765b7c15c217e084830388b7f123ffbaaa94"
+    },
+    {
+      "path": "direct/nftables_1.1.3-1/nftables_1.1.3-1.debian.tar.xz",
+      "size": 22996,
+      "sha256": "d111dd45f264ba2bf8421012402c67d410d7a27fb83cb096cad642d07d00a454",
+      "snapshot_sha1": "9e76f47bea8d7032c6de970b2d31b727baa1ec38"
+    },
+    {
+      "path": "direct/nftables_1.1.3-1/nftables_1.1.3-1.dsc",
+      "size": 2749,
+      "sha256": "2e6fe6c8987ef9787dac2b591d62f7d30baca4bd1597ea13550b8cf898a68a7e",
+      "snapshot_sha1": "395dd347c19951414a1297e39cd033193e6e1ec4"
+    },
+    {
+      "path": "direct/nftables_1.1.3-1/nftables_1.1.3.orig.tar.xz",
+      "size": 990172,
+      "sha256": "9c8a64b59c90b0825e540a9b8fcb9d2d942c636f81ba50199f068fde44f34ed8",
+      "snapshot_sha1": "bbbbc4ed241a5fd16c4e6280cc0c96c6cb47326b"
+    },
+    {
+      "path": "direct/nftables_1.1.3-1/nftables_1.1.3.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "8dd055c0d5593502eb91d83ba01c1432d391d30f64d817e73dd39c795bd881fc",
+      "snapshot_sha1": "004cf813bb6b5e8ea2242acf6766d40e44bbfa4d"
+    },
+    {
+      "path": "direct/nghttp2_1.64.0-1.1+deb13u2/nghttp2_1.64.0-1.1+deb13u2.debian.tar.xz",
+      "size": 44444,
+      "sha256": "9dacf0e0eb1870bc6bf30b03733639ef6729f402bed9482e6ac5cabb52ce2f5f",
+      "snapshot_sha1": "9cf765906c1c898d091902b32df1ffabd749f7bb"
+    },
+    {
+      "path": "direct/nghttp2_1.64.0-1.1+deb13u2/nghttp2_1.64.0-1.1+deb13u2.dsc",
+      "size": 2546,
+      "sha256": "a290ecb88f9a58a8d701e54af0694bb4f5f09268683a32e264c4c770f30e1c9f",
+      "snapshot_sha1": "b6905e71a4038eb9d167aa73aa3474b5fca68c4f"
+    },
+    {
+      "path": "direct/nghttp2_1.64.0-1.1+deb13u2/nghttp2_1.64.0.orig.tar.gz",
+      "size": 1069782,
+      "sha256": "b452dc69a1fcbc9375389b8b154175d8b7b125cdd713fc426774c2b79a1ebd77",
+      "snapshot_sha1": "422ab3102d4d22ff363fbababe9f66e2ae38db45"
+    },
+    {
+      "path": "direct/nghttp3_1.8.0-1/nghttp3_1.8.0-1.debian.tar.xz",
+      "size": 8228,
+      "sha256": "fc0cfa954de5b8fef85bd13e1edcbfccb463ce211905e925921b608390c840c9",
+      "snapshot_sha1": "517335e8b99fb935c83e1f1539e42ed7a33afcc5"
+    },
+    {
+      "path": "direct/nghttp3_1.8.0-1/nghttp3_1.8.0-1.dsc",
+      "size": 1603,
+      "sha256": "ffc623e78be62361a82f0a2e7b9a19ff0bcdfc371b8bcc1842039499a12adba2",
+      "snapshot_sha1": "9add331c308c2b7d75de6b9d6aedd4326f310469"
+    },
+    {
+      "path": "direct/nghttp3_1.8.0-1/nghttp3_1.8.0.orig.tar.xz",
+      "size": 398640,
+      "sha256": "a9dd28970977e6802a3eaf2cfaeae6d0fae60c8d2c0f2c4ce600036a7998ee9a",
+      "snapshot_sha1": "fe62ddc33fdcfde3be1ea71159c25be73707cde0"
+    },
+    {
+      "path": "direct/nghttp3_1.8.0-1/nghttp3_1.8.0.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "c2549dd50a5ad392610d108244357c1cc750fd5bf4a5ef91de1d94d11c49b0cf",
+      "snapshot_sha1": "b37831e95a6c305cada10abe0ae8f70c11b566cf"
+    },
+    {
+      "path": "direct/ngtcp2_1.11.0-1+deb13u1/ngtcp2_1.11.0-1+deb13u1.debian.tar.xz",
+      "size": 10324,
+      "sha256": "5d45f3e07ebaf4fff773d6ec32eee78c8514e17bac67dee8e268fa97af440854",
+      "snapshot_sha1": "e053e30efb46e5b65aac402dab3b7c751c9ae21f"
+    },
+    {
+      "path": "direct/ngtcp2_1.11.0-1+deb13u1/ngtcp2_1.11.0-1+deb13u1.dsc",
+      "size": 2609,
+      "sha256": "f14f724e9031e0565be0d75b8bb3b693887f5111e1901ed32401eb860e3ac004",
+      "snapshot_sha1": "639fe60a33efbc8b2f927dabc837436484cc954b"
+    },
+    {
+      "path": "direct/ngtcp2_1.11.0-1+deb13u1/ngtcp2_1.11.0.orig.tar.xz",
+      "size": 652904,
+      "sha256": "382c15bf66b630f26021631b25b7eb1feac42c67c1d6826189d61091dfaa4d09",
+      "snapshot_sha1": "adcdbb69d93488640aadf30fb977c58123c80238"
+    },
+    {
+      "path": "direct/ngtcp2_1.11.0-1+deb13u1/ngtcp2_1.11.0.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "56193493ac1e2a05dbf48d7b4480a2590d7fbdb2439475fd7c5087bc31cb988d",
+      "snapshot_sha1": "dfab8f6aab7a6a34a3ea5b1ae48bf76f4e4a011d"
+    },
+    {
+      "path": "direct/npth_1.8-3/npth_1.8-3.debian.tar.xz",
+      "size": 8668,
+      "sha256": "b2ec0499de431042120dd56338f9f7ae600b1cbc00dcb71efe39d62d8960cb73",
+      "snapshot_sha1": "b5e66e1f8ac428eef8de619138f138387b52da9d"
+    },
+    {
+      "path": "direct/npth_1.8-3/npth_1.8-3.dsc",
+      "size": 2188,
+      "sha256": "4d447cdfdc0034465181f7285ae7d52f4e1b7ca9a60f4fec4effae556d6d5c46",
+      "snapshot_sha1": "4bf085025924d7ab03389ac09faac68c2ba40c96"
+    },
+    {
+      "path": "direct/npth_1.8-3/npth_1.8.orig.tar.bz2",
+      "size": 317739,
+      "sha256": "8bd24b4f23a3065d6e5b26e98aba9ce783ea4fd781069c1b35d149694e90ca3e",
+      "snapshot_sha1": "6f60ce8540453e120d715f269d0c7cfd9e0b0d24"
+    },
+    {
+      "path": "direct/npth_1.8-3/npth_1.8.orig.tar.bz2.asc",
+      "size": 390,
+      "sha256": "1a2bd2f85ad832d5166e616cbf336b072c6bdc20335146c5adccd3e2795a24bc",
+      "snapshot_sha1": "e6c509297055e228696b3d2efe46bfc6d9197007"
+    },
+    {
+      "path": "direct/openldap_2.6.10+dfsg-1/openldap_2.6.10+dfsg-1.debian.tar.xz",
+      "size": 170112,
+      "sha256": "2dc95ade5655d67c9043e45b5601734fdb7f668267682d087b595a80de24a500",
+      "snapshot_sha1": "15c0b615a0d3c06e26ea75e80b68f2203d69bba2"
+    },
+    {
+      "path": "direct/openldap_2.6.10+dfsg-1/openldap_2.6.10+dfsg-1.dsc",
+      "size": 3285,
+      "sha256": "05cdd431ef995904f094f4464ca78d5d3b2abdbe4eefacd72446ff8443a2ffac",
+      "snapshot_sha1": "c1d91b58b5793b65781128f929818b16a7c31519"
+    },
+    {
+      "path": "direct/openldap_2.6.10+dfsg-1/openldap_2.6.10+dfsg.orig.tar.xz",
+      "size": 3754560,
+      "sha256": "e871102bda1e42155fd4d6be4825a297e1c593cb0907b84fc7dde888dc847877",
+      "snapshot_sha1": "fedb1576cd4dcfe9838d6ac4b00592698a97b086"
+    },
+    {
+      "path": "direct/openssh_1%3A10.0p1-7+deb13u4/openssh_10.0p1-7+deb13u4.debian.tar.xz",
+      "size": 215600,
+      "sha256": "102e1065030c6002acabd7f896eeba1462bf54b4d7393bac34b0308312868ec6",
+      "snapshot_sha1": "5322cbd663e2d9e72726ec01a88ebd49c767a517"
+    },
+    {
+      "path": "direct/openssh_1%3A10.0p1-7+deb13u4/openssh_10.0p1-7+deb13u4.dsc",
+      "size": 3763,
+      "sha256": "73fed3fd77d60925ed342bcb0afd3c037e4ea0d39333107bf617aa90f859910f",
+      "snapshot_sha1": "7651f1e593d7286556598700aa1bbc38273616bf"
+    },
+    {
+      "path": "direct/openssh_1%3A10.0p1-7+deb13u4/openssh_10.0p1.orig.tar.gz",
+      "size": 1972675,
+      "sha256": "021a2e709a0edf4250b1256bd5a9e500411a90dddabea830ed59cef90eb9d85c",
+      "snapshot_sha1": "ac4205e827aea383bf316a33a0e2d5b66b85fcf8"
+    },
+    {
+      "path": "direct/openssh_1%3A10.0p1-7+deb13u4/openssh_10.0p1.orig.tar.gz.asc",
+      "size": 833,
+      "sha256": "f71cf3240516ce59c2240532143982fcd97e2e286e6eb1eb6c3080a1ec012a04",
+      "snapshot_sha1": "9623202a5dd2cee22dc5bdbe73144d15730b1f97"
+    },
+    {
+      "path": "direct/openssl_3.5.6-1~deb13u1/openssl_3.5.6-1~deb13u1.debian.tar.xz",
+      "size": 52364,
+      "sha256": "ce467b7e373870add5e85fc5e591240557f536424c839a7b2678f20c4227030f",
+      "snapshot_sha1": "c5b2b7f2ebe99d7562305db48795d1b9e87f8985"
+    },
+    {
+      "path": "direct/openssl_3.5.6-1~deb13u1/openssl_3.5.6-1~deb13u1.dsc",
+      "size": 2707,
+      "sha256": "e80c41b4a11930ff4ab52be1bd63d47c3657f0e129cb2f3ab1f086e5ad9596c6",
+      "snapshot_sha1": "745646f457f1a255a5b7cfb2676a06cd4d24e58c"
+    },
+    {
+      "path": "direct/openssl_3.5.6-1~deb13u1/openssl_3.5.6.orig.tar.gz",
+      "size": 53121812,
+      "sha256": "deae7c80cba99c4b4f940ecadb3c3338b13cb77418409238e57d7f31f2a3b736",
+      "snapshot_sha1": "3dc26853ca7683237a869d01745dae48fb63ed82"
+    },
+    {
+      "path": "direct/openssl_3.5.6-1~deb13u1/openssl_3.5.6.orig.tar.gz.asc",
+      "size": 833,
+      "sha256": "581c536bd4c5bf7e325feaa90d6ce01c3da297737b5be3213c4e8087323fb623",
+      "snapshot_sha1": "9e66b9879c7b021d9b169e2078909256cf9f3f49"
+    },
+    {
+      "path": "direct/p11-kit_0.25.5-3/p11-kit_0.25.5-3.debian.tar.xz",
+      "size": 24184,
+      "sha256": "3800ea81e4615898813f533834ad37ec270f6f7d4c9413c84e712075a197849c",
+      "snapshot_sha1": "f87543129b0f9879d2c2e2d9d85ce82a70e7304e"
+    },
+    {
+      "path": "direct/p11-kit_0.25.5-3/p11-kit_0.25.5-3.dsc",
+      "size": 2538,
+      "sha256": "65e21a68dd942741bba82f5bf20901f616b64de91a976d92a54a0cb314896544",
+      "snapshot_sha1": "793354334de312a68b5c0dfc3e36eb93a731333d"
+    },
+    {
+      "path": "direct/p11-kit_0.25.5-3/p11-kit_0.25.5.orig.tar.xz",
+      "size": 1002056,
+      "sha256": "04d0a86450cdb1be018f26af6699857171a188ac6d5b8c90786a60854e1198e5",
+      "snapshot_sha1": "c3a1607be931656bbc8a9e2ba3209ee1d3314f99"
+    },
+    {
+      "path": "direct/p11-kit_0.25.5-3/p11-kit_0.25.5.orig.tar.xz.asc",
+      "size": 228,
+      "sha256": "066c92b9d2accb2fda6a2f71e676fb6526fcc153051b1f04ee7d7c8c96a09989",
+      "snapshot_sha1": "e4a151a95afd2daeaff936bb3ea4752557644e69"
+    },
+    {
+      "path": "direct/pam_1.7.0-5/pam_1.7.0-5.debian.tar.xz",
+      "size": 145640,
+      "sha256": "d776d7cb6fc8b08273f96b7f843299356ef13c6756e30468c594ab28faf1701c",
+      "snapshot_sha1": "e27bfdcceb1294670f95467e4ce4e2455ce841c7"
+    },
+    {
+      "path": "direct/pam_1.7.0-5/pam_1.7.0-5.dsc",
+      "size": 2210,
+      "sha256": "5c127aa18c7cb52ec9ee91fa2099453b3a851bcc0088e79045384a2a508b341c",
+      "snapshot_sha1": "dc44d975a3cee93b2e116db4682b90abc8a11f31"
+    },
+    {
+      "path": "direct/pam_1.7.0-5/pam_1.7.0.orig.tar.xz",
+      "size": 507824,
+      "sha256": "57dcd7a6b966ecd5bbd95e1d11173734691e16b68692fa59661cdae9b13b1697",
+      "snapshot_sha1": "935f3a737f834ac94a6600e4e3619de47e0cfa6a"
+    },
+    {
+      "path": "direct/pam_1.7.0-5/pam_1.7.0.orig.tar.xz.asc",
+      "size": 801,
+      "sha256": "7a8ea18ec7d9dd1f8cbf9055c32128cbca8241aa63e9fea44d56ce6f0e15e441",
+      "snapshot_sha1": "0cc8ae9ba7a17610041e702b70eaba8765f93ced"
+    },
+    {
+      "path": "direct/pcre2_10.46-1~deb13u1/pcre2_10.46-1~deb13u1.diff.gz",
+      "size": 8729,
+      "sha256": "b1e614d7d31b26314754c563079b6e8400e50fe7a35d21cc0945f41c45965c45",
+      "snapshot_sha1": "73a5b15c4204a8788040848fb85faf37f3017fc7"
+    },
+    {
+      "path": "direct/pcre2_10.46-1~deb13u1/pcre2_10.46-1~deb13u1.dsc",
+      "size": 2377,
+      "sha256": "15fd556b0182dac4decee5408ab4908654bb6a7f2002774a46e908c1ec7937b8",
+      "snapshot_sha1": "70d60f3aaff0248e6a87f836a5fac291e0d57536"
+    },
+    {
+      "path": "direct/pcre2_10.46-1~deb13u1/pcre2_10.46.orig.tar.gz",
+      "size": 2718545,
+      "sha256": "8d28d7f2c3b970c3a4bf3776bcbb5adfc923183ce74bc8df1ebaad8c1985bd07",
+      "snapshot_sha1": "6858f0eb287c8285f53a038c8a95dc43ba51c653"
+    },
+    {
+      "path": "direct/perl_5.40.1-6+deb13u1/perl_5.40.1-6+deb13u1.debian.tar.xz",
+      "size": 186360,
+      "sha256": "5ee76db601d6f4638433ab9b0f5bd5cfb15b102a79d902ff282e762becb7e724",
+      "snapshot_sha1": "1c181a089b69ccda8f7adce847dd5d8984e247a7"
+    },
+    {
+      "path": "direct/perl_5.40.1-6+deb13u1/perl_5.40.1-6+deb13u1.dsc",
+      "size": 2404,
+      "sha256": "92d1cfb32167d77fada7284f1c291de72f93eb896f5cfd58247d020182b403a8",
+      "snapshot_sha1": "735f1a33e381a4037b22f895726d2ffce281b39a"
+    },
+    {
+      "path": "direct/perl_5.40.1-6+deb13u1/perl_5.40.1.orig-regen-configure.tar.xz",
+      "size": 421056,
+      "sha256": "4ea023d08101443f6ed9dc3bdd9bb5f5e08087678dc9e443d195df22da36209a",
+      "snapshot_sha1": "82d1edc45031c917619d2c412c6d5c34a50fde0a"
+    },
+    {
+      "path": "direct/perl_5.40.1-6+deb13u1/perl_5.40.1.orig.tar.xz",
+      "size": 13930924,
+      "sha256": "dfa20c2eef2b4af133525610bbb65dd13777ecf998c9c5b1ccf0d308e732ee3f",
+      "snapshot_sha1": "4ffe5246c791df884363aed05ba81ba41cb02084"
+    },
+    {
+      "path": "direct/popt_1.19+dfsg-2/popt_1.19+dfsg-2.debian.tar.xz",
+      "size": 12292,
+      "sha256": "900f50322e4f657b2d67be3ea57e08df3775dcbb7e92133ee744695a7c13e778",
+      "snapshot_sha1": "e27a51f3cfe972e85783b6cd2d5ec9cde39e81d8"
+    },
+    {
+      "path": "direct/popt_1.19+dfsg-2/popt_1.19+dfsg-2.dsc",
+      "size": 2060,
+      "sha256": "4968f80f8674718cb43ce3b175f2e1d410790546e964724596613ecbc3952155",
+      "snapshot_sha1": "a063c8ed7fdfeab185aaddfe568c017c8c514617"
+    },
+    {
+      "path": "direct/popt_1.19+dfsg-2/popt_1.19+dfsg.orig.tar.xz",
+      "size": 353032,
+      "sha256": "4cd0cd2963d0c4078f65949599d97135c15ee6c09cf3a36a9a1b2753025bb06b",
+      "snapshot_sha1": "e90c9837494f9523f6078e90fe9ee081c002cd6e"
+    },
+    {
+      "path": "direct/procps_2%3A4.0.4-9/procps_4.0.4-9.debian.tar.xz",
+      "size": 45932,
+      "sha256": "4821ca009f83b05522bc97ddac82661898938323ef0808416bca7830ce19bd97",
+      "snapshot_sha1": "d0129f2f423db17a6012bf90e17a0f3e1f25274e"
+    },
+    {
+      "path": "direct/procps_2%3A4.0.4-9/procps_4.0.4-9.dsc",
+      "size": 2124,
+      "sha256": "0ea43605b8d5d7ac4306af0dcd2d01e237cbaba6603b0cf248dd7cfd4364ac7a",
+      "snapshot_sha1": "fc0381a50c53b2520c68d75f242370cc730c17e4"
+    },
+    {
+      "path": "direct/procps_2%3A4.0.4-9/procps_4.0.4.orig.tar.xz",
+      "size": 1401540,
+      "sha256": "22870d6feb2478adb617ce4f09a787addaf2d260c5a8aa7b17d889a962c5e42e",
+      "snapshot_sha1": "2b859acd7060e9898ac457dbd26dbebf563cc44b"
+    },
+    {
+      "path": "direct/protobuf-c_1.5.1-1/protobuf-c_1.5.1-1.debian.tar.xz",
+      "size": 4576,
+      "sha256": "1da0623adb42dd51a87b94c1a0f0e652d57d865c59c15cf43e034c4aa1690663",
+      "snapshot_sha1": "a6ea3e6dc116283dd2e0786f2fc37a897ad77c84"
+    },
+    {
+      "path": "direct/protobuf-c_1.5.1-1/protobuf-c_1.5.1-1.dsc",
+      "size": 2060,
+      "sha256": "3909be2fc4586eb21d3249dc35320f7794cf070d6196d116c59ef4676553f6ed",
+      "snapshot_sha1": "f314e6cbb15e5fa4a6801b30251e5b5744fcdcd8"
+    },
+    {
+      "path": "direct/protobuf-c_1.5.1-1/protobuf-c_1.5.1.orig.tar.gz",
+      "size": 531693,
+      "sha256": "20d1dc257da96f8ddff8be4dd9779215bbd0a6069ed53bbe9de38fa7629be06b",
+      "snapshot_sha1": "86aabf3836ff55f3abe866a0ffd1a6edd4318c58"
+    },
+    {
+      "path": "direct/python-bcrypt_4.2.0-2.1/python-bcrypt_4.2.0-2.1.debian.tar.xz",
+      "size": 11408,
+      "sha256": "e1b837e763cb706aef239f3edfa00ae9b2d67a4b2468cd1c9bc3e5e07ae98cec",
+      "snapshot_sha1": "60253c526990a7dbab439d731361396a32ffe2a4"
+    },
+    {
+      "path": "direct/python-bcrypt_4.2.0-2.1/python-bcrypt_4.2.0-2.1.dsc",
+      "size": 2308,
+      "sha256": "47326d431b98e697256eac290dbce8a06ab3d4927565bc791eb0f0e4d75c395e",
+      "snapshot_sha1": "4ace8e2b78de71b83586fd763d99e1864b5e8a46"
+    },
+    {
+      "path": "direct/python-bcrypt_4.2.0-2.1/python-bcrypt_4.2.0.orig.tar.xz",
+      "size": 15772,
+      "sha256": "77ed4d042731752c411ee8bcd59f9d01cf5b947c2713ce50964d06ca56ce87ea",
+      "snapshot_sha1": "6c2d1e17f99f0054e0e5de031840f98e39feb547"
+    },
+    {
+      "path": "direct/python3-defaults_3.13.5-1/python3-defaults_3.13.5-1.dsc",
+      "size": 2346,
+      "sha256": "206e2f527ca126e46f007b3dd668ae9d35a03c7653bee137a03161df33063d2c",
+      "snapshot_sha1": "04ff231dcc27c4a1125dcfa96a9da843bb8cd7da"
+    },
+    {
+      "path": "direct/python3-defaults_3.13.5-1/python3-defaults_3.13.5-1.tar.gz",
+      "size": 146839,
+      "sha256": "6260f7e3b3df0c5fc60a95b26bd2da5993c6f8fcd901bab74c1c43df45d361dd",
+      "snapshot_sha1": "3989b9bd4f62ba0664e069590b41f16ce85117aa"
+    },
+    {
+      "path": "direct/python3.13_3.13.5-2+deb13u5/python3.13_3.13.5-2+deb13u5.debian.tar.xz",
+      "size": 299640,
+      "sha256": "a51f456e654ce2c9b40cc1db8005e5041cdb0b2c3aa96ab0871c49fe95280366",
+      "snapshot_sha1": "412b8df93c26d980ddcb4407728ec93504a898fa"
+    },
+    {
+      "path": "direct/python3.13_3.13.5-2+deb13u5/python3.13_3.13.5-2+deb13u5.dsc",
+      "size": 4298,
+      "sha256": "4be84e20fb902354fa86955e2fbea6e8bdbd158f54833423488308a9b3532662",
+      "snapshot_sha1": "c6d5fe11260ea54c96caeda6dbf817983980fff0"
+    },
+    {
+      "path": "direct/python3.13_3.13.5-2+deb13u5/python3.13_3.13.5.orig.tar.xz",
+      "size": 22856016,
+      "sha256": "93e583f243454e6e9e4588ca2c2662206ad961659863277afcdb96801647d640",
+      "snapshot_sha1": "dbf3aed444cbb2221eabfb52688aa371423aa0ba"
+    },
+    {
+      "path": "direct/python3.13_3.13.5-2+deb13u5/python3.13_3.13.5.orig.tar.xz.asc",
+      "size": 963,
+      "sha256": "da6e013d98dcf8fc6696cdb2872b0051fc8fdeb632f73ef9f54d7b5a68647401",
+      "snapshot_sha1": "c41a1ec1f69513d48f9f1ac8e0aaa6614d9511c0"
+    },
+    {
+      "path": "direct/readline_8.2-6/readline_8.2-6.debian.tar.xz",
+      "size": 38396,
+      "sha256": "d1cf806644dbce298cf929f1cc9b3af5a50cd7db97b6f69db280c1eb2f544376",
+      "snapshot_sha1": "1a8c9b290d6c20c6c6ef27e41136720b4ba59ef4"
+    },
+    {
+      "path": "direct/readline_8.2-6/readline_8.2-6.dsc",
+      "size": 2810,
+      "sha256": "6f94c7144d6b6b1ff88aaebd81480e87f8773b7638031782aac12ef93ffd2e71",
+      "snapshot_sha1": "11fada837fc736ca00a95e3a91d85491bec07c99"
+    },
+    {
+      "path": "direct/readline_8.2-6/readline_8.2.orig.tar.gz",
+      "size": 3043952,
+      "sha256": "3feb7171f16a84ee82ca18a36d7b9be109a52c04f492a053331d7d1095007c35",
+      "snapshot_sha1": "97ad98be243a857b639c0f3da2fe7d81c6d1d36e"
+    },
+    {
+      "path": "direct/rsync_3.5.0+ds1-0+deb13u2/rsync_3.5.0+ds1-0+deb13u2.debian.tar.xz",
+      "size": 91120,
+      "sha256": "01a96c672e41ad50a03b3f8db243cd0c182c9cf5319079aacd2fb660d30bbe0b",
+      "snapshot_sha1": "be3c1e21bd18aed9a6d48dc583054bf4ff45cbcb"
+    },
+    {
+      "path": "direct/rsync_3.5.0+ds1-0+deb13u2/rsync_3.5.0+ds1-0+deb13u2.dsc",
+      "size": 2201,
+      "sha256": "b0e48635fb856621184c8c8ec468db43018f8ba7260b666ff9bc8c0ddef05bc8",
+      "snapshot_sha1": "83076a3fe0da6842ef8a763ddd2a353170c51fa0"
+    },
+    {
+      "path": "direct/rsync_3.5.0+ds1-0+deb13u2/rsync_3.5.0+ds1.orig.tar.xz",
+      "size": 1135808,
+      "sha256": "d5de0c8a95b00e0f50038ba04526bcbd5fe4f3ff97b4035bb97b084398bfbb60",
+      "snapshot_sha1": "a7825c2f75be948bc1c9ad145f4273ca9a074751"
+    },
+    {
+      "path": "direct/rtmpdump_2.4+20151223.gitfa8646d.1-2/rtmpdump_2.4+20151223.gitfa8646d.1-2.debian.tar.xz",
+      "size": 8096,
+      "sha256": "26d47de07d16285e4ca55b0828cbbf1ba35e671f9b3500a87e301fe755d26882",
+      "snapshot_sha1": "f057d66580d48b4ce069e0470c49e4b976803060"
+    },
+    {
+      "path": "direct/rtmpdump_2.4+20151223.gitfa8646d.1-2/rtmpdump_2.4+20151223.gitfa8646d.1-2.dsc",
+      "size": 2299,
+      "sha256": "a296819cd2ab5880b67ad963ef0867cb10e462f4403e52565aa863eb05bb1370",
+      "snapshot_sha1": "18a5f721af485184ba7344af8ac78d46e778d065"
+    },
+    {
+      "path": "direct/rtmpdump_2.4+20151223.gitfa8646d.1-2/rtmpdump_2.4+20151223.gitfa8646d.1.orig.tar.gz",
+      "size": 142213,
+      "sha256": "5c032f5c8cc2937eb55a81a94effdfed3b0a0304b6376147b86f951e225e3ab5",
+      "snapshot_sha1": "de95f3e73c8a2b0b6dc3985bf1b6de326a7b535f"
+    },
+    {
+      "path": "built-using/rust-buffered-reader_1.3.1-2/rust-buffered-reader_1.3.1-2.debian.tar.xz",
+      "size": 3152,
+      "sha256": "69920a1b197e791c524091dfdb612f7752bb2c9bc7e143b3de9eacef5bd52722",
+      "snapshot_sha1": "e2c29348f92d638ead99f3f6479135b78e891359"
+    },
+    {
+      "path": "built-using/rust-buffered-reader_1.3.1-2/rust-buffered-reader_1.3.1-2.dsc",
+      "size": 2569,
+      "sha256": "337fbf51f0fa38ee87b8c71c1e8117d946b300fc86b1b621447b76f08e21714c",
+      "snapshot_sha1": "c5b2868e85dfc1c056933c596257e001444530f5"
+    },
+    {
+      "path": "built-using/rust-buffered-reader_1.3.1-2/rust-buffered-reader_1.3.1.orig.tar.gz",
+      "size": 63723,
+      "sha256": "cd098763fdb64579407a8c83cf0d751e6d4a7e161d0114c89cc181a2ca760ec8",
+      "snapshot_sha1": "1fcfece9cec2455d0bd337975ebb80a09ff5bc0a"
+    },
+    {
+      "path": "direct/rust-du-dust_1.2.0-2/rust-du-dust_1.2.0-2.debian.tar.xz",
+      "size": 3692,
+      "sha256": "852a20cadae8773650f8f4a5bde37fd212e2f11955c53d02847b6f10926eccd7",
+      "snapshot_sha1": "a73ff40111ed5cda34e88f6cb64bdae2af31b465"
+    },
+    {
+      "path": "direct/rust-du-dust_1.2.0-2/rust-du-dust_1.2.0-2.dsc",
+      "size": 2327,
+      "sha256": "15c97f5ca47078db48e84e6657969a16d90a4b4745e94a92d86cb82f1f7e9997",
+      "snapshot_sha1": "ddaaa4e0974e3b9c7efa49aa452d1d967e6854d7"
+    },
+    {
+      "path": "direct/rust-du-dust_1.2.0-2/rust-du-dust_1.2.0.orig.tar.gz",
+      "size": 116522,
+      "sha256": "2d70c1bd0f51804e912349472cfd02f079ccabbc5d2d2feb94a71a197750a3db",
+      "snapshot_sha1": "5a4bd2f4f27e556bc5569a2a5765503a3529a498"
+    },
+    {
+      "path": "direct/rust-just_1.40.0-1/rust-just_1.40.0-1.debian.tar.xz",
+      "size": 4184,
+      "sha256": "a9fa593a21c987b3c833b836f5f3fae2af27ca3d2a2db4499c9b9087aa7404fc",
+      "snapshot_sha1": "f1174be73598ad32751939af79d8bb00220487b4"
+    },
+    {
+      "path": "direct/rust-just_1.40.0-1/rust-just_1.40.0-1.dsc",
+      "size": 3649,
+      "sha256": "421757e16af9c6b69ac477897e90eef902dc14e80da3390a512549396152d240",
+      "snapshot_sha1": "0d5512dd48628a390de3c0a3b953a54f1a736417"
+    },
+    {
+      "path": "direct/rust-just_1.40.0-1/rust-just_1.40.0.orig.tar.gz",
+      "size": 276476,
+      "sha256": "ecd0393c6da660eb7f6fee2b66c84cd2700013d830b17e5c207d77de9f8b690e",
+      "snapshot_sha1": "152e71b7a7c453909daac85623a43f45cefbb8ca"
+    },
+    {
+      "path": "built-using/rust-nettle-sys_2.3.1-1/rust-nettle-sys_2.3.1-1.debian.tar.xz",
+      "size": 3956,
+      "sha256": "cc9e694f1d34c121fc0c7a2ebbb65418c95addeebb45ca4bc2225e6fd09530bf",
+      "snapshot_sha1": "28e3bebd603801750006777d7daad1fdbdab2567"
+    },
+    {
+      "path": "built-using/rust-nettle-sys_2.3.1-1/rust-nettle-sys_2.3.1-1.dsc",
+      "size": 2528,
+      "sha256": "c18bdfa50fb184563e1bc0fc5a90d8bd5129d4067bbf2ec8de3b93ba7cc18b09",
+      "snapshot_sha1": "c01ec4dc722cd6e4adeb0ecb0875ce972c184ebd"
+    },
+    {
+      "path": "built-using/rust-nettle-sys_2.3.1-1/rust-nettle-sys_2.3.1.orig.tar.gz",
+      "size": 81980,
+      "sha256": "61a3f5406064d310d59b1a219d3c5c9a49caf4047b6496032e3f930876488c34",
+      "snapshot_sha1": "28522cef04993c6d618ea1b04e6b4c48e07c133e"
+    },
+    {
+      "path": "built-using/rust-nettle_7.3.0-1/rust-nettle_7.3.0-1.debian.tar.xz",
+      "size": 2564,
+      "sha256": "a8327eb1cef117b9276f3ad644a82567dd2d93445da24a2a0ffb9b4c6b69f2a9",
+      "snapshot_sha1": "5386d41821fe41036aac3c9a6569fd2dfe234199"
+    },
+    {
+      "path": "built-using/rust-nettle_7.3.0-1/rust-nettle_7.3.0-1.dsc",
+      "size": 2378,
+      "sha256": "a737b98e97a2572c11fd4e8d5abcd7b8a0272084cb88dbee596aed6e079bc866",
+      "snapshot_sha1": "a964e6cc974334d24b20a8a785def127a7217a0e"
+    },
+    {
+      "path": "built-using/rust-nettle_7.3.0-1/rust-nettle_7.3.0.orig.tar.gz",
+      "size": 580277,
+      "sha256": "b9fdccf3eae7b161910d2daa2f0155ca35041322e8fe5c5f1f2c9d0b12356336",
+      "snapshot_sha1": "ee60156db73d6e687df81ddb8a816e3345577bfd"
+    },
+    {
+      "path": "built-using/rust-nix_0.29.0-2/rust-nix_0.29.0-2.debian.tar.xz",
+      "size": 18900,
+      "sha256": "31da1b9cfc53691e716c2043e9a0cccb28b69a82c3f465d3f874826be2df6976",
+      "snapshot_sha1": "77c86b4b6b2616783942fc60fc208ae3194be2e6"
+    },
+    {
+      "path": "built-using/rust-nix_0.29.0-2/rust-nix_0.29.0-2.dsc",
+      "size": 2730,
+      "sha256": "45997eb67861c7a63bbb1fd0b4549957cd40204f3366d571632f4ce5c03d4867",
+      "snapshot_sha1": "af785a2e8e5d737593782c59f68f47d144ab2d3b"
+    },
+    {
+      "path": "built-using/rust-nix_0.29.0-2/rust-nix_0.29.0.orig.tar.gz",
+      "size": 318248,
+      "sha256": "71e2746dc3a24dd78b3cfcb7be93368c6de9963d30f43a6a73998a9cf4b17b46",
+      "snapshot_sha1": "aa9b7bb1a8f9168d8137bfb23f5e4e8d9ea8ec8c"
+    },
+    {
+      "path": "built-using/rust-option-ext_0.2.0-1/rust-option-ext_0.2.0-1.debian.tar.xz",
+      "size": 1948,
+      "sha256": "76269b6f552322460698379c066fb26841f4e17907ba046f8c0224321f3bcded",
+      "snapshot_sha1": "dc550be9f341e592e3efa0b92776995ab558ac32"
+    },
+    {
+      "path": "built-using/rust-option-ext_0.2.0-1/rust-option-ext_0.2.0-1.dsc",
+      "size": 2187,
+      "sha256": "40f2a28580e4a09249ba97cd0b5e453040aae77d78deead8bb79ab05467804de",
+      "snapshot_sha1": "aa500865efbac110184543da457ae90d2504e92b"
+    },
+    {
+      "path": "built-using/rust-option-ext_0.2.0-1/rust-option-ext_0.2.0.orig.tar.gz",
+      "size": 7345,
+      "sha256": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
+      "snapshot_sha1": "0550dda1fd0ef19ad27f4444c960c836525ee50d"
+    },
+    {
+      "path": "direct/rust-ripgrep_14.1.1-1/rust-ripgrep_14.1.1-1.debian.tar.xz",
+      "size": 6524,
+      "sha256": "8f02ab0099a2828683e87c836a4fb03e5362859fc463e91440d302b3aa5f2984",
+      "snapshot_sha1": "a7f6196bc414d399074d9e4a2d42f74d1fda0fae"
+    },
+    {
+      "path": "direct/rust-ripgrep_14.1.1-1/rust-ripgrep_14.1.1-1.dsc",
+      "size": 2524,
+      "sha256": "b95adec59f113444b16f4b8f28bfb0208ad842ccdb175583ec0fa8ce9771d5c3",
+      "snapshot_sha1": "76c09192c750b2c330db36b92a4849af5d16d044"
+    },
+    {
+      "path": "direct/rust-ripgrep_14.1.1-1/rust-ripgrep_14.1.1.orig.tar.gz",
+      "size": 213636,
+      "sha256": "f77b8032dc584527975f34aa5a897d0ef5a785573fda778771a614ff9da501d9",
+      "snapshot_sha1": "bdc875594d6271e01ad6e128e7ee0bf439a8f2c5"
+    },
+    {
+      "path": "built-using/rust-sequoia-openpgp_2.0.0-2+deb13u1/rust-sequoia-openpgp_2.0.0-2+deb13u1.debian.tar.xz",
+      "size": 9908,
+      "sha256": "817b79e4f22a69844a0a4e44e4154ba8d4f85ccd488f563dd67d08a8d350eb74",
+      "snapshot_sha1": "c892b91f18c3169126e995a6102b4f52a26599a9"
+    },
+    {
+      "path": "built-using/rust-sequoia-openpgp_2.0.0-2+deb13u1/rust-sequoia-openpgp_2.0.0-2+deb13u1.dsc",
+      "size": 3712,
+      "sha256": "b3ff010f9ae8faeb8e459f89b6fa6de66647556de239c8d46e3a410f047bc1fc",
+      "snapshot_sha1": "65187341b86cab45df01428c4af769b58973dca0"
+    },
+    {
+      "path": "built-using/rust-sequoia-openpgp_2.0.0-2+deb13u1/rust-sequoia-openpgp_2.0.0.orig.tar.gz",
+      "size": 3049067,
+      "sha256": "015e5fc3d023418b9db98ca9a7f3e90b305872eeafe5ca45c5c32b5eb335c1e8",
+      "snapshot_sha1": "f6f57af8419ec25748629bb2957572a36ce695b7"
+    },
+    {
+      "path": "built-using/rust-sequoia-policy-config_0.8.0-1/rust-sequoia-policy-config_0.8.0-1.debian.tar.xz",
+      "size": 2936,
+      "sha256": "9a00e0db1ee576be1ec7832be469e45c7afc537c73041299e7381c64c3c4bbeb",
+      "snapshot_sha1": "d2914dede64d92f79ffe2c0a7286688444f22c99"
+    },
+    {
+      "path": "built-using/rust-sequoia-policy-config_0.8.0-1/rust-sequoia-policy-config_0.8.0-1.dsc",
+      "size": 2880,
+      "sha256": "b2b5d077d8245969c0872bc30e015f8f72b4569d1bc6090efe1ffa5c7719da87",
+      "snapshot_sha1": "47ffe83a2d96f2582bf8df0968bf1009ac4e17b8"
+    },
+    {
+      "path": "built-using/rust-sequoia-policy-config_0.8.0-1/rust-sequoia-policy-config_0.8.0.orig.tar.gz",
+      "size": 102267,
+      "sha256": "8e016b708d64857b6a97e1a331d9471b73e30ed450d247628e1a0ce236b1e597",
+      "snapshot_sha1": "e84e4707f67cd5f0d93344629a95b758ba17ee39"
+    },
+    {
+      "path": "direct/rust-sequoia-sqv_1.3.0-3/rust-sequoia-sqv_1.3.0-3.debian.tar.xz",
+      "size": 3876,
+      "sha256": "be04e0365bc1206617a3e55d507bfce2e972819fb737e23a1112a717cc89b9bc",
+      "snapshot_sha1": "b087e30e5a26d8e07eec12b6a3f921b0e0d4bad9"
+    },
+    {
+      "path": "direct/rust-sequoia-sqv_1.3.0-3/rust-sequoia-sqv_1.3.0-3.dsc",
+      "size": 2704,
+      "sha256": "98ad852ed30d42d3b0d6ce40d2f56a96fb443cc6fa2caeaa12516fe5bbe544af",
+      "snapshot_sha1": "2fa9c040526922b732991ab5e752c7f4b32c2006"
+    },
+    {
+      "path": "direct/rust-sequoia-sqv_1.3.0-3/rust-sequoia-sqv_1.3.0.orig.tar.gz",
+      "size": 140759,
+      "sha256": "8924571d26720b245292ad3c450e4061fcb24890461874790549747bffa35e60",
+      "snapshot_sha1": "9178a31edda5e16a872c6c26593d3f0092473154"
+    },
+    {
+      "path": "built-using/rustc_1.85.0+dfsg3-1/rustc_1.85.0+dfsg3-1.debian.tar.xz",
+      "size": 146724,
+      "sha256": "aa398a4a046d266eb2fd22df96b43c01ce190e1e09175929e44881faedd73aa4",
+      "snapshot_sha1": "85bec55dd0dd6e63b54c2710660541bda2d26087"
+    },
+    {
+      "path": "built-using/rustc_1.85.0+dfsg3-1/rustc_1.85.0+dfsg3-1.dsc",
+      "size": 4366,
+      "sha256": "d8221d3e2f3526b5911cb763a9afb2f2b3e6fc598b8279ca164c7db52022e56a",
+      "snapshot_sha1": "3cbd9ff6428c06e8efd3fff96ce7acc691fac6d6"
+    },
+    {
+      "path": "built-using/rustc_1.85.0+dfsg3-1/rustc_1.85.0+dfsg3.orig-extra.tar.xz",
+      "size": 230724,
+      "sha256": "664df803dead620ebe459dc37fae7a5bc4aabe09d9bae0dd81762ea18225a36d",
+      "snapshot_sha1": "af0d5fbe39f5a1097852c697c3b36b40b9940a17"
+    },
+    {
+      "path": "built-using/rustc_1.85.0+dfsg3-1/rustc_1.85.0+dfsg3.orig.tar.xz",
+      "size": 83014324,
+      "sha256": "8cfaf52ab168a12c3082b5956bcc16c8969d8791b2fe54ed5192672b25518af2",
+      "snapshot_sha1": "aa985c57f710439dff08f3c695e8c405219d4967"
+    },
+    {
+      "path": "direct/sed_4.9-2+deb13u1/sed_4.9-2+deb13u1.debian.tar.xz",
+      "size": 63644,
+      "sha256": "9c9aacda91e02802f33fb6a1a6e86f80be1bc67b92a4dae009e78f77e26e130a",
+      "snapshot_sha1": "c06297931461cd71d87fbf5115980a5a2722d5c7"
+    },
+    {
+      "path": "direct/sed_4.9-2+deb13u1/sed_4.9-2+deb13u1.dsc",
+      "size": 2047,
+      "sha256": "9fcc5dffe5e712b4631757c057228ae57919aec1cca1c91a80e76719167f443b",
+      "snapshot_sha1": "a20e0007bcf83fd3d4af77f6dfc40067dfb620b9"
+    },
+    {
+      "path": "direct/sed_4.9-2+deb13u1/sed_4.9.orig.tar.xz",
+      "size": 1397092,
+      "sha256": "6e226b732e1cd739464ad6862bd1a1aba42d7982922da7a53519631d24975181",
+      "snapshot_sha1": "8ded1b543f1f558cbd5d7b713602f6a8ee84bde4"
+    },
+    {
+      "path": "direct/sensible-utils_0.0.25/sensible-utils_0.0.25.dsc",
+      "size": 1718,
+      "sha256": "7d0deb8fca88c2e095a838b4ba2443c5c07f1501907b331a7ef051178c90a5a8",
+      "snapshot_sha1": "3f9112c1e14242805206d553b20059c8ea6caad0"
+    },
+    {
+      "path": "direct/sensible-utils_0.0.25/sensible-utils_0.0.25.tar.xz",
+      "size": 76132,
+      "sha256": "b905fcb981397db693bbcdda2ba9af712552a092f3bacd621112ccc98ddce4bd",
+      "snapshot_sha1": "e0832e6a9f108c9604439530bf39d4a7d15dc69b"
+    },
+    {
+      "path": "direct/shadow_1%3A4.17.4-2/shadow_4.17.4-2.debian.tar.xz",
+      "size": 167792,
+      "sha256": "97eaf0b3682a8a1a1ae6e4c4fac00885a7433d2487e636bde7c1c406e66bdb23",
+      "snapshot_sha1": "995c806c27f295af2fc46c9b7b565ada9b6ce9e9"
+    },
+    {
+      "path": "direct/shadow_1%3A4.17.4-2/shadow_4.17.4-2.dsc",
+      "size": 2851,
+      "sha256": "920de0d3be5303f2c0511d5531c1815abc258b15af8f9c511c8aa6d8e1a91a86",
+      "snapshot_sha1": "e4d18b937f954167778fbeb365b5661658a97780"
+    },
+    {
+      "path": "direct/shadow_1%3A4.17.4-2/shadow_4.17.4.orig.tar.xz",
+      "size": 2326584,
+      "sha256": "554801054694ff7d8a7abdf0d6ece34e2f16e111673cc01b8c9ee1278451181e",
+      "snapshot_sha1": "6472ed66405924de1f564d0a18f01f12e5ce44d0"
+    },
+    {
+      "path": "direct/shadow_1%3A4.17.4-2/shadow_4.17.4.orig.tar.xz.asc",
+      "size": 488,
+      "sha256": "82437d2b54790b3a6734c526b757e693cd0c734ec6afd69f9a9cf0eb1dad8dc4",
+      "snapshot_sha1": "7bd20c7d3f803fa040e0778ff8fb01423b61fbdb"
+    },
+    {
+      "path": "direct/slang2_2.3.3-5/slang2_2.3.3-5.debian.tar.xz",
+      "size": 60404,
+      "sha256": "2d86ebf1fae6b19347b418ce67316b4711d0aeb1dffc7b2c6ba3cba74c209e7e",
+      "snapshot_sha1": "5a34653960f75db37a1e9d977a69fdc09c257ced"
+    },
+    {
+      "path": "direct/slang2_2.3.3-5/slang2_2.3.3-5.dsc",
+      "size": 2266,
+      "sha256": "794817e0287e6270527cac0904e2f5ba1097e85c17f8ca5d64b43f80265e5f60",
+      "snapshot_sha1": "aa5f8eafb01814c68b094e1fc6fecabe89a5c99b"
+    },
+    {
+      "path": "direct/slang2_2.3.3-5/slang2_2.3.3.orig.tar.xz",
+      "size": 1347116,
+      "sha256": "d86128b264933ad88c295b3a58127c2f29c8cb68334dd2e6a310b0a36436c64f",
+      "snapshot_sha1": "bbc1f91966d4608c3cb5fa971f7280b2a4c728d5"
+    },
+    {
+      "path": "direct/sqlite3_3.46.1-7+deb13u1/sqlite3_3.46.1-7+deb13u1.debian.tar.xz",
+      "size": 35840,
+      "sha256": "2f2135b8b9ca37d607422f0f590ab45dc64c17fed71bb019fd1f69894637ce21",
+      "snapshot_sha1": "71815333990a39a4110932f87a890c3375a0cee0"
+    },
+    {
+      "path": "direct/sqlite3_3.46.1-7+deb13u1/sqlite3_3.46.1-7+deb13u1.dsc",
+      "size": 2673,
+      "sha256": "d96b624e3d5319aec6030e31c1047372f06dd23b7c76e18e312b1a0b355b2b52",
+      "snapshot_sha1": "ede2da441591aac00e38b507289faad320b76e7c"
+    },
+    {
+      "path": "direct/sqlite3_3.46.1-7+deb13u1/sqlite3_3.46.1.orig-www.tar.xz",
+      "size": 5861820,
+      "sha256": "648df41a8e532882b1905df45919aae4bafaf74c455f66bc86f1f52f45c8b8f0",
+      "snapshot_sha1": "17c0f982c06df44a531d8ef3aef8b226b65cf6cd"
+    },
+    {
+      "path": "direct/sqlite3_3.46.1-7+deb13u1/sqlite3_3.46.1.orig.tar.xz",
+      "size": 8456776,
+      "sha256": "d0cdd2ece271b29e7ce18095745d892517ee26d0f270065b3a25c2e9eb11639c",
+      "snapshot_sha1": "0a1dee600409dded148a8595d8f8b7b7c6a3c2a9"
+    },
+    {
+      "path": "direct/sudo_1.9.16p2-3+deb13u5/sudo_1.9.16p2-3+deb13u5.debian.tar.xz",
+      "size": 71404,
+      "sha256": "0d7e447ee7f952aec07a826a37471bc35864551dc45c2f293dc25f3f5cc3e7b2",
+      "snapshot_sha1": "dc1173365727dc3173b83efc6075a73103871464"
+    },
+    {
+      "path": "direct/sudo_1.9.16p2-3+deb13u5/sudo_1.9.16p2-3+deb13u5.dsc",
+      "size": 3025,
+      "sha256": "f675b95dddac9faf382a5df6112e596ac7e042419a8d87d16af0cc73225efb76",
+      "snapshot_sha1": "59b84a8455a56cf8cf7de183b2fa6ed75a16a9ff"
+    },
+    {
+      "path": "direct/sudo_1.9.16p2-3+deb13u5/sudo_1.9.16p2.orig.tar.gz",
+      "size": 5398419,
+      "sha256": "976aa56d3e3b2a75593307864288addb748c9c136e25d95a9cc699aafa77239c",
+      "snapshot_sha1": "56d9978587a5eec56d9488f80fb234a381ae2eec"
+    },
+    {
+      "path": "direct/sudo_1.9.16p2-3+deb13u5/sudo_1.9.16p2.orig.tar.gz.asc",
+      "size": 833,
+      "sha256": "52f2a33420ffe6cc2e150f056e51fccf9f3abb6e82c094c7b7b89401ffb62c01",
+      "snapshot_sha1": "00a97d3d10673dfe1f33633fc6992c479015c201"
+    },
+    {
+      "path": "direct/systemd_257.13-1~deb13u1/systemd_257.13-1~deb13u1.debian.tar.xz",
+      "size": 183128,
+      "sha256": "9c6e435d613b996efcdb3b7dd9a4cebaa745333a3f64dc722f3fad646f1fdc1a",
+      "snapshot_sha1": "6f9f1a95623f849371303ee6fd11b95c2b7a2493"
+    },
+    {
+      "path": "direct/systemd_257.13-1~deb13u1/systemd_257.13-1~deb13u1.dsc",
+      "size": 8696,
+      "sha256": "1b3405d671a82d1e20c9d99f52d4336aafe8543b28d04e91b7f1f586d3a667c7",
+      "snapshot_sha1": "fc07f2628e44c0ddbcc964768730cab7b094d627"
+    },
+    {
+      "path": "direct/systemd_257.13-1~deb13u1/systemd_257.13.orig.tar.gz",
+      "size": 16543653,
+      "sha256": "1eb7d5f9ff8a426ff880a3cded9ce819613ba8003ac5ddde9eca162f14ddabe7",
+      "snapshot_sha1": "a30ac2421a76ec05eeb4627e19d94f653279dff0"
+    },
+    {
+      "path": "direct/sysvinit_3.14-4/sysvinit_3.14-4.debian.tar.xz",
+      "size": 122156,
+      "sha256": "2ba0aa763232112696bce50ee5acc707a515fcbd5b2c194193bfa7a0a525bff6",
+      "snapshot_sha1": "03d7606ab74829d04a9db953e2151c15b4391ca4"
+    },
+    {
+      "path": "direct/sysvinit_3.14-4/sysvinit_3.14-4.dsc",
+      "size": 2375,
+      "sha256": "1cfe65682218077e6f76011f0c5caacc9f2ab214d55893307d4a54c93312ac92",
+      "snapshot_sha1": "f8c0e7ebbc91f5312e19f9d97bd4747d007c6b24"
+    },
+    {
+      "path": "direct/sysvinit_3.14-4/sysvinit_3.14.orig.tar.gz",
+      "size": 516357,
+      "sha256": "4e90a148707cf64113fc97343c053f9c0c9589551936b053999dcc69731f295f",
+      "snapshot_sha1": "23f55970b5e4fbd904934845950713a43d76ba07"
+    },
+    {
+      "path": "direct/tar_1.35+dfsg-3.1/tar_1.35+dfsg-3.1.debian.tar.xz",
+      "size": 21540,
+      "sha256": "0d0278034b82ed84dce04a461879b6e1871e4cb416a0ff04d3d35ff05fc30a53",
+      "snapshot_sha1": "3741fabff56ede7bf8448ef7f5069b25ca36b761"
+    },
+    {
+      "path": "direct/tar_1.35+dfsg-3.1/tar_1.35+dfsg-3.1.dsc",
+      "size": 2017,
+      "sha256": "5bb58d4966d94c99a9f1b182676089ecc05058d62fdb927f5c07539d9cda4077",
+      "snapshot_sha1": "f0a9bdc3c47cf3b0e7864db3e7a8876a9d61ebf1"
+    },
+    {
+      "path": "direct/tar_1.35+dfsg-3.1/tar_1.35+dfsg.orig.tar.xz",
+      "size": 2111608,
+      "sha256": "9ae57e981c1e73c0eebc2b26c9b0c4497fe310ef1d516ea430efb5470b71f7a8",
+      "snapshot_sha1": "d910d9a9dc1252a793ca1837ac4f1080a64fca1f"
+    },
+    {
+      "path": "direct/tmux_3.5a-3/tmux_3.5a-3.debian.tar.xz",
+      "size": 16796,
+      "sha256": "7fb70bc549dd3c19745fae952009403fbce1c546e05a19eca72e1b4bbd1c2f86",
+      "snapshot_sha1": "172bc3a3cca6126f8f2e15017f2c8dd36c1fe488"
+    },
+    {
+      "path": "direct/tmux_3.5a-3/tmux_3.5a-3.dsc",
+      "size": 1958,
+      "sha256": "c330747f6a907a2a6b6e31c86f9169b8d74b492c4ea4a1e2c3506946c6a6d923",
+      "snapshot_sha1": "900125c3c796e7e1c31d3dbfa3d51cf331bb8263"
+    },
+    {
+      "path": "direct/tmux_3.5a-3/tmux_3.5a.orig.tar.gz",
+      "size": 715619,
+      "sha256": "16216bd0877170dfcc64157085ba9013610b12b082548c7c9542cc0103198951",
+      "snapshot_sha1": "16f3fab529d86b7502ec519e5615263a41feaead"
+    },
+    {
+      "path": "direct/tzdata_2026b-0+deb13u1/tzdata_2026b-0+deb13u1.debian.tar.xz",
+      "size": 127092,
+      "sha256": "1396798ec5281c957fa3c59813cf15344ae16d0639d1611ce4ab56c8da5f9402",
+      "snapshot_sha1": "f704f693d2b62fda521cd1e661cb63646473abca"
+    },
+    {
+      "path": "direct/tzdata_2026b-0+deb13u1/tzdata_2026b-0+deb13u1.dsc",
+      "size": 2466,
+      "sha256": "eac9b7a51fa249d8e5ad59989211dadf4a1e82568ad0fa51d644ef0d688cc383",
+      "snapshot_sha1": "92fa1d7cab92966257025a3a693d8db9ea9800bc"
+    },
+    {
+      "path": "direct/tzdata_2026b-0+deb13u1/tzdata_2026b.orig.tar.gz",
+      "size": 473703,
+      "sha256": "114543d9f19a6bfeb5bca43686aea173d38755a3db1f2eec112647ae92c6f544",
+      "snapshot_sha1": "35296933a6e1eb3e1fc2e53bdca217e9876dc578"
+    },
+    {
+      "path": "direct/tzdata_2026b-0+deb13u1/tzdata_2026b.orig.tar.gz.asc",
+      "size": 833,
+      "sha256": "b69ac9d9c926cb5ef80ab0b4bbc2a462eb9b4b36167e4aac649d87b744f7ca8b",
+      "snapshot_sha1": "79760359e3ac03c15a70dc394f6f01ac08ca782e"
+    },
+    {
+      "path": "direct/uchardet_0.0.8-1/uchardet_0.0.8-1.debian.tar.xz",
+      "size": 4816,
+      "sha256": "d6529e3352d85a68bc08c968c46be8d293d7fb68414d440d5f33047051445369",
+      "snapshot_sha1": "b8f300af3a453ea2ff97e999fceab9383e5cc485"
+    },
+    {
+      "path": "direct/uchardet_0.0.8-1/uchardet_0.0.8-1.dsc",
+      "size": 2189,
+      "sha256": "ef8409892723317dd23e7e0a41f1bf17505041614514dfa1a070aa1262c8ab3b",
+      "snapshot_sha1": "add335b127cff02b1ca42a1515183d7621543da9"
+    },
+    {
+      "path": "direct/uchardet_0.0.8-1/uchardet_0.0.8.orig.tar.xz",
+      "size": 222648,
+      "sha256": "e97a60cfc00a1c147a674b097bb1422abd9fa78a2d9ce3f3fdcc2e78a34ac5f0",
+      "snapshot_sha1": "fdc11673bfb0939f48825bf811b64af709339c80"
+    },
+    {
+      "path": "built-using/unicode-data_15.1.0-1/unicode-data_15.1.0-1.debian.tar.xz",
+      "size": 3944,
+      "sha256": "89a8a93f8a02b45f223288f1a8814f19f9d2015fb94a3c055804194a8379b62b",
+      "snapshot_sha1": "ab71446daa5da47de7dcbc2d9325f5d4ceb8b04d"
+    },
+    {
+      "path": "built-using/unicode-data_15.1.0-1/unicode-data_15.1.0-1.dsc",
+      "size": 1794,
+      "sha256": "0c9c98aebcfc90b2fdb83090d892ecce53369a4805aa56e9360b0c6c24932470",
+      "snapshot_sha1": "c6e61b05029b0fe75d9099ed4b3809bfbba5da53"
+    },
+    {
+      "path": "built-using/unicode-data_15.1.0-1/unicode-data_15.1.0.orig.tar.xz",
+      "size": 15772964,
+      "sha256": "67dc72f591397d8b1094b75cec4b56bee1262d2623ac3cf90f23f9581c025367",
+      "snapshot_sha1": "b9e5f1f29155b301592a428dafcb9e8f6b9aeb42"
+    },
+    {
+      "path": "direct/unzip_6.0-29+deb13u1/unzip_6.0-29+deb13u1.debian.tar.xz",
+      "size": 27112,
+      "sha256": "32716adbdf903ee4e7e28f8c9884fc3459b22b2214e0ff4cefc0ab9839f43481",
+      "snapshot_sha1": "e454737ecda044fbfa4172f282d1b437a1257939"
+    },
+    {
+      "path": "direct/unzip_6.0-29+deb13u1/unzip_6.0-29+deb13u1.dsc",
+      "size": 1495,
+      "sha256": "b700df33b987c07f3d6435b175e0c2c924368d8c6e4efdcd2adf730ed69d4405",
+      "snapshot_sha1": "42334eabbc696974f21dfce2a68823e97a76a79c"
+    },
+    {
+      "path": "direct/unzip_6.0-29+deb13u1/unzip_6.0.orig.tar.gz",
+      "size": 1376845,
+      "sha256": "036d96991646d0449ed0aa952e4fbe21b476ce994abc276e49d30e686708bd37",
+      "snapshot_sha1": "abf7de8a4018a983590ed6f5cbd990d4740f8a22"
+    },
+    {
+      "path": "direct/util-linux_2.41.5-0+deb13u1/util-linux_2.41.5-0+deb13u1.debian.tar.xz",
+      "size": 107604,
+      "sha256": "5b327ccd22f0f4ed28a389870aa51d04ecedb8693e52a1d122850f2b3188cbf6",
+      "snapshot_sha1": "44d5f01ef357eca57a89f86125392fed89a8b14b"
+    },
+    {
+      "path": "direct/util-linux_2.41.5-0+deb13u1/util-linux_2.41.5-0+deb13u1.dsc",
+      "size": 4988,
+      "sha256": "43e9b2cbebd10fdc598c4ad10217c8202c28de53af6eafc892c8e9b5cbf3a3a5",
+      "snapshot_sha1": "af0f23320ed30c50ca540273f6f659b152be2c6f"
+    },
+    {
+      "path": "direct/util-linux_2.41.5-0+deb13u1/util-linux_2.41.5.orig.tar.xz",
+      "size": 9474992,
+      "sha256": "f586e35d320ff537aab3ffeca37e9ecd482ccbe013590db4429a414d8aa6a728",
+      "snapshot_sha1": "aad638b4dea74be6227238f5e6398a8f54daefb4"
+    },
+    {
+      "path": "direct/vim_2%3A9.1.1230-2+deb13u2/vim_9.1.1230-2+deb13u2.debian.tar.xz",
+      "size": 241896,
+      "sha256": "9de32237bc1ba6410665b753a6f17a476c4fbf053022cc7080bfb33fa6bbba77",
+      "snapshot_sha1": "16e76b357c4185e8f93bce3027394d7828f1ed4b"
+    },
+    {
+      "path": "direct/vim_2%3A9.1.1230-2+deb13u2/vim_9.1.1230-2+deb13u2.dsc",
+      "size": 3086,
+      "sha256": "55aea44ce4e3527ce4c5c87320847541afd52b79ab7caa0fa7e9bf31e7724e44",
+      "snapshot_sha1": "ddf86ec6a2646b78d09b6a25e17e12f38244c009"
+    },
+    {
+      "path": "direct/vim_2%3A9.1.1230-2+deb13u2/vim_9.1.1230.orig.tar.xz",
+      "size": 12331388,
+      "sha256": "203640cca8fa97603868ef42f34eeb723803ab15fd141b68b1cba54b7993b2bf",
+      "snapshot_sha1": "5791f48be554abc98765f7b665f4d65913450326"
+    },
+    {
+      "path": "direct/xxhash_0.8.3-2/xxhash_0.8.3-2.debian.tar.xz",
+      "size": 5144,
+      "sha256": "13824bfb2b2367225dfe3090d0ae050614f1c470a47db7232a2e9d4b2b14ad31",
+      "snapshot_sha1": "61e2b4577bb87fc219135cf9bd5b95b5e93e935d"
+    },
+    {
+      "path": "direct/xxhash_0.8.3-2/xxhash_0.8.3-2.dsc",
+      "size": 1969,
+      "sha256": "9d1f7aaace7871fbdb8775d756c6eaca84e6ad5d8e9c6ac465b7e0adc06ff90c",
+      "snapshot_sha1": "226be1e33182d1835530149ecbd67c4a6dc4cca8"
+    },
+    {
+      "path": "direct/xxhash_0.8.3-2/xxhash_0.8.3.orig.tar.gz",
+      "size": 1147630,
+      "sha256": "aae608dfe8213dfd05d909a57718ef82f30722c392344583d3f39050c7f29a80",
+      "snapshot_sha1": "6caf7421bbcb2be76006f31ab514d484a8d8b628"
+    },
+    {
+      "path": "direct/xz-utils_5.8.1-1+deb13u2/xz-utils_5.8.1-1+deb13u2.debian.tar.xz",
+      "size": 28044,
+      "sha256": "7dfcff43a8035561c4860a4893f7cf9de5e977e79a90aee4d101053e21912cb0",
+      "snapshot_sha1": "4d9c41375f1fcc5f8ee0f803e8853257e576da7b"
+    },
+    {
+      "path": "direct/xz-utils_5.8.1-1+deb13u2/xz-utils_5.8.1-1+deb13u2.dsc",
+      "size": 2562,
+      "sha256": "f02574465dcb7da3d5b7bdfc20ea350248c3371b0df36bb005152af80d61cdfc",
+      "snapshot_sha1": "183b0cf1dce421176532909902d728165be3748b"
+    },
+    {
+      "path": "direct/xz-utils_5.8.1-1+deb13u2/xz-utils_5.8.1.orig.tar.xz",
+      "size": 1461872,
+      "sha256": "0b54f79df85912504de0b14aec7971e3f964491af1812d83447005807513cd9e",
+      "snapshot_sha1": "c29df8058b6279bfab2744f3e79b2940229207a3"
+    },
+    {
+      "path": "direct/xz-utils_5.8.1-1+deb13u2/xz-utils_5.8.1.orig.tar.xz.asc",
+      "size": 833,
+      "sha256": "4138f4ceca1aa7fd2085fb15a23f6d495d27bca6d3c49c429a8520ea622c27ae",
+      "snapshot_sha1": "3658f92b0eec052a58ca69fa3c12c5b095a05fc6"
+    },
+    {
+      "path": "direct/zip_3.0-15+deb13u1/zip_3.0-15+deb13u1.debian.tar.xz",
+      "size": 12464,
+      "sha256": "c0e284982dcfd6078aa02086dfc786e4f2a5df02ed3a94c6db73cf6c46849136",
+      "snapshot_sha1": "299aede2ff9becfbf4ea53d5a3dc31e3ae8be5ee"
+    },
+    {
+      "path": "direct/zip_3.0-15+deb13u1/zip_3.0-15+deb13u1.dsc",
+      "size": 1471,
+      "sha256": "29ec4bc09dc1c7ee5865a3dbf483a54638cecfc3dccd81eefe2b8c80b9063966",
+      "snapshot_sha1": "11fe90cf5c87b0629846d144abfbf92045422bf7"
+    },
+    {
+      "path": "direct/zip_3.0-15+deb13u1/zip_3.0.orig.tar.gz",
+      "size": 1118845,
+      "sha256": "f0e8bb1f9b7eb0b01285495a2699df3a4b766784c1765a8f1aeedf63c0806369",
+      "snapshot_sha1": "c9f4099ecf2772b53c2dd4a8e508064ce015d182"
+    },
+    {
+      "path": "direct/zlib_1%3A1.3.dfsg+really1.3.1-1+deb13u1/zlib_1.3.dfsg+really1.3.1-1+deb13u1.debian.tar.xz",
+      "size": 17836,
+      "sha256": "4e99de80447700cf16ecf8ed3e77fabb39f085a5fffc66713466ccf07397cc04",
+      "snapshot_sha1": "64f0e544f965d01678d0183559d4ae0a7a8d99ec"
+    },
+    {
+      "path": "direct/zlib_1%3A1.3.dfsg+really1.3.1-1+deb13u1/zlib_1.3.dfsg+really1.3.1-1+deb13u1.dsc",
+      "size": 3271,
+      "sha256": "7954224611bd043d62c094abf81cefcf9d97276479fc495767fcbc92cc6552f2",
+      "snapshot_sha1": "9fc34f82c50cc1042f5cad4a9a3656014d13c967"
+    },
+    {
+      "path": "direct/zlib_1%3A1.3.dfsg+really1.3.1-1+deb13u1/zlib_1.3.dfsg+really1.3.1.orig.tar.gz",
+      "size": 1325737,
+      "sha256": "60dd315c07f616887caa029408308a018ace66e3d142726a97db164b3b8f69fb",
+      "snapshot_sha1": "3b19b81105d3436095134a648c521b678905eaac"
+    },
+    {
+      "path": "direct/zsh_5.9-8/zsh_5.9-8.debian.tar.xz",
+      "size": 103692,
+      "sha256": "001e005ed93c3c93fd3474ddbd473c06770ce470188a299a58aeb73106f1bcb2",
+      "snapshot_sha1": "27d0aa707388b858ea8b235aa3f6a6619ddfa4a1"
+    },
+    {
+      "path": "direct/zsh_5.9-8/zsh_5.9-8.dsc",
+      "size": 2591,
+      "sha256": "70243621157eae194ccfacfc95fb22f23237f8395b0627455a6002788c7efa77",
+      "snapshot_sha1": "20969e0de143fb58b79c7d2db746657facf3ca72"
+    },
+    {
+      "path": "direct/zsh_5.9-8/zsh_5.9.orig.tar.xz",
+      "size": 3332400,
+      "sha256": "9b8d1ecedd5b5e81fbf1918e876752a7dd948e05c1a0dba10ab863842d45acd5",
+      "snapshot_sha1": "bf6b252bc0d8618228eb609c5c19d495ed94e7c7"
+    }
+  ]
+}

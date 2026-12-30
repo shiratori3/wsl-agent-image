@@ -12,6 +12,8 @@
 
 `docker-locked` 投影另核对实际 Core 构建出处、锁、后端配方和独立 Core 摘要，再分别记录投影、OCI 和审核绑定；不得借用 `mkosi-v26` 的结果或签核。静态通过不证明出处或发布授权，也不自动授权 Colab。
 
+[源码附件](audit/debian-core-system.md#源码附件发布路径)已支持离线检查，尚未执行线上发布。源码附件公开授权须在手动派发前取得；作业核对草稿后自动公开并匿名回读，公开后回读失败不能当作未公开。
+
 这些是静态检查，不执行 chroot 中 `just` 动态导航或 WSL，不能报告为 Docker 动态验收、WSL 服务或完整流程实机通过；普通账号输出须使用可信私有父目录。
 
 ## 开发验证
@@ -28,6 +30,8 @@ bash -n lib/provision-apps.sh
 bash -n assets/setup/clash-bridge.sh
 # 使用校验过的附件测试上游脚本与 yq，网络、转换器和用户服务使用替身
 CLASH_TEST_ASSETS=/path/to/components python3 -B -m unittest discover -s tests -p test_clash_bridge.py
+# 可选：只读复用含 cache 和 built-using 的库存，另需约 600 MiB 临时空间
+DEBIAN_SOURCE_CACHE=/path/to/inventory python3 -B -m unittest discover -s tests -p test_debian_sources_release.py
 # 只检查恢复脚本的 Bash 语法，不发送任何信号
 bash -n assets/base/wslg-restart
 ```

@@ -1,0 +1,57 @@
+name: Debian 13 对应源码
+
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed:
+        description: 已核对本次提交、系统锁、源码范围和分发许可，同意公开这批源码附件
+        type: boolean
+        required: true
+        default: false
+
+permissions: {}
+concurrency:
+  group: debian13-sources-4ec0643d6432
+  cancel-in-progress: false
+
+jobs:
+  # 不在公开仓库使用可先于草稿下载的中转制品。仅发布脚本显式接收令牌。
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.reviewed == true &&
+      github.repository == 'shiratori3/wsl-agent-image' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.workflow_ref == 'shiratori3/wsl-agent-image/.github/workflows/debian-sources.yml@refs/heads/main' &&
+      github.workflow_sha == github.sha && github.run_attempt == '1'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: 精确核对来源与提交
+        shell: bash
+        run: |
+          [[ "$GITHUB_REPOSITORY" == shiratori3/wsl-agent-image ]]
+          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_REF_PROTECTED" == true ]]
+          [[ "$GITHUB_WORKFLOW_REF" == shiratori3/wsl-agent-image/.github/workflows/debian-sources.yml@refs/heads/main ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_WORKFLOW_SHA" == "$GITHUB_SHA" ]]
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 按锁下载并逐件回读
+        shell: bash
+        run: |
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          git merge-base --is-ancestor b86471acf4c56ba95e8667a50e2bef62ded7a99b "$GITHUB_SHA"
+          python3 -IBS lib/debian_sources_release.py fetch-and-pack --output "$RUNNER_TEMP/sources"
+      - name: 独立验收三个附件
+        run: python3 -IBS lib/debian_sources_release.py verify-local --directory "$RUNNER_TEMP/sources"
+      - name: 仅在新草稿的附件全部匹配后发布
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCES_REVIEWED: ${{ inputs.reviewed }}
+        run: python3 -IBS lib/debian_sources_publish.py
+      - name: 不带令牌从公开地址回读
+        run: python3 -IBS lib/debian_sources_release.py verify-release

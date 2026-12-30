@@ -23,6 +23,23 @@ Docker 五包单独处理：`containerd.io` 保留原版权；投影补入 Moby 
 
 本次合规基线不继续追取 138 组间接线索，不追 Tini 重链接材料或全量二进制重建。该范围决定不是许可豁免，也不证明额外源码或通知永远无须提供。正式分发前仍需依据实际内容和适用许可确认对应源码、构建安装信息及提供方式；若无法满足，须解决问题或调整分发范围。
 
+## 源码附件发布路径
+
+**尚未发布，未在线实测。** 锁定源码基线 `b86471a`；[原件清单](debian-core-source-files.json)绑定系统锁和上述 559 件。Snapshot 的 SHA-1 仅用于定位原件，验收按可信清单中的文件名、大小和 SHA-256 执行。离线复算附件 `debian13-sources-4ec0643d6432.tar` 为 **621,578,240 字节**，SHA-256 为 `e3eccf229735510abb2db6c0393d4e4c34ae190e34c5a62a86960370871c7c3b`；这是含封装的归档大小，不是上述原件总字节数。摘要固定预期内容，不表示已发布或获准分发。
+
+`.github/workflows/debian-sources.yml` 设计为手动 `workflow_dispatch`，只允许受保护的 `main`，必须勾选 `reviewed`。当前提交须继承该基线并使用同一系统锁；Release 标签目标固定为基线。勾选意味着已同意公开，**作业不会在上传草稿后暂停等待另一次人工确认**，因此须在派发前分别取得运行地点、联网、上传和公开授权。在可信环境、本轮私有工作区中，输出子目录必须不存在；`--cache` 可选，指向含 `cache/` 和 `built-using/` 的本地库存根目录，省略它会联网取材：
+
+```bash
+set -euo pipefail
+python3 -IBS lib/debian_sources_release.py fetch-and-pack \
+  --output "$WORK/sources" --cache "$INVENTORY_ROOT"
+python3 -IBS lib/debian_sources_release.py verify-local --directory "$WORK/sources"
+```
+
+附件只留在同一 Runner 的临时目录，不通过公开仓库的 Actions 制品中转。GitHub 按作业授予 `contents: write`，固定版本的检出步骤不保留凭据；只有发布脚本显式接收令牌。发布期间不要并发修改草稿、附件或标签。脚本核对当前分支，新建草稿，核对标题、正文、目标提交和全部附件摘要，全部匹配才自动公开，然后调用 `python3 -IBS lib/debian_sources_release.py verify-release` 匿名回读。
+
+**匿名回读失败不能撤回已公开的事实**：停止后续发布，记录状态并处理，不能称为未公开或验收通过。若中途失败，先核对草稿、附件和标签；不要直接公开残缺草稿。
+
 ## 维护时复算
 
 在仓库根使用已核验的 WSL 和 deb 缓存，对照[系统输入](debian-core-system.json)、[直接源包映射](debian-core-sources.json)和[应用原件](debian-core-apps.md)。闭包检查需要宿主 `python3-apt`，从 `.tmp/debian13-agent-reproduce/` 读取 WSL 原件；系统审计从 `.tmp/debian13-agent-base/` 读取同一版原件。
