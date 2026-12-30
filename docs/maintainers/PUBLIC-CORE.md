@@ -1,6 +1,12 @@
 # 匿名核验与离线装配 Debian 瘦种子
 
-**当前没有可拉取的获准版本。** [登记表](../../lib/public_seed.py)为空，拉取入口在联网前拒绝。本文不是发布授权或已上线声明；现有[预构建制品试装限制](../../SOURCES.md#预构建制品的试装范围)不变。不要把既有私有包改为公开：GitHub 公开容器包后不能改回私有。
+**Debian 13 amd64 首个公开瘦种子已登记，可匿名拉取。** 构建提交为 `b86471a`，后端为 `docker-locked`。核对[登记表](../../lib/public_seed.py)、[审核记录](audit/debian-core-b86471a.json)和[对应源码 Release](https://github.com/shiratori3/wsl-agent-image/releases/tag/debian13-sources-4ec0643d6432)后，从可信渠道确认下列登记摘要，再按[匿名拉取](#匿名拉取)操作：
+
+```bash
+RELEASE_SHA=8a0934719b9bd641923fa6e2d3c7db2dd52cfc0eb07109d3d3bd8edf9a154fbf
+```
+
+仅独立包 `ghcr.io/shiratori3/wsl-agent-image-core-public` 公开。Full 仍为私有，现有[预构建制品试装限制](../../SOURCES.md#预构建制品的试装范围)不变。不要把既有私有包改为公开：GitHub 公开容器包后不能改回私有。
 
 本项目由个人免费维护，不是 Debian、Docker 或 Git 官方产品，也未获其背书。公开前须核对[系统与许可基线](audit/debian-core.md)，分别获得正式构建和公开上传授权。
 
@@ -46,7 +52,7 @@ python3 -IBS lib/public_projection.py project --source "$SOURCE_DIR" \
 
 ## 公开包上传
 
-公开上传入口 `push_public_seed.py` 正在开发，**尚未发布、GHCR 能力未实测**。仅针对独立公开包，不使用或改变私有包的可见性、凭据及权限。维护者先核实授权、构建出处、后端结果、投影、许可与[源码附件](audit/debian-core-system.md#源码附件发布路径)，按独立可信摘要执行只读预检；`SEED_SHA` 是种子归档摘要，`CORE_SHA` 是可信 Docker Core 归档摘要，`COMMIT` 是构建源码完整提交：
+公开上传入口 `push_public_seed.py` 仅针对独立公开包，不使用或改变私有包的可见性、凭据及权限。维护者先核实授权、构建出处、后端结果、投影、许可与[源码附件](audit/debian-core-system.md#源码附件发布路径)，按独立可信摘要执行只读预检；`SEED_SHA` 是种子归档摘要，`CORE_SHA` 是可信 Docker Core 归档摘要，`COMMIT` 是构建源码完整提交：
 
 ```bash
 python3 -IBS push_public_seed.py \
@@ -62,7 +68,7 @@ mkosi 路线以 `--result "$RESULT" --result-sha256 "$RESULT_SHA"` 替换 `--cor
 
 ### 维护者首次匿名回读
 
-首次发布尚无登记，不能用下节的消费命令，也不要创建临时登记。取得授权且确认独立包公开后，在不带写入凭据的环境中使用[匿名只读客户端](../../lib/public_seed_registry.py)的 `PublicRegistry`：
+新版本登记前不能用下节的消费命令，也不要创建临时登记。取得授权且确认独立包公开后，在不带写入凭据的环境中使用[匿名只读客户端](../../lib/public_seed_registry.py)的 `PublicRegistry`：
 
 1. 从已审核的构建提交、结果、大小与种子摘要复算 `public_seed.manifest(...)`。其 SHA-256 必须与上传前独立留存的清单摘要及上传回执一致。按该摘要调用 `manifest`，逐字节比对响应。
 2. 在空的 `0700` 私有目录，用 `download` 分别按已核准的摘要与大小取回配置和种子。核对配置恰为 `{}`，按种子独立摘要执行 `public_projection.verify`；不执行下载内容。
@@ -80,7 +86,7 @@ python3 -IBS pull_public_core.py \
   --release-sha256 "$RELEASE_SHA" --output "$WORK/verified"
 ```
 
-`RELEASE_SHA` 是独立渠道提供的登记记录摘要，不是个人令牌或归档摘要。输出父目录须本人所有、无链接、无并发写入，目标不存在；验收归档为 `0600`。中断后先确认没有活动进程，按归属清理残留，不消费 `.seed-*` 暂存文件。
+`RELEASE_SHA` 是独立渠道提供的登记记录摘要，不是个人令牌或归档摘要。输出父目录须本人所有、无链接、无并发写入，目标不存在；验收归档为 `0600`。单次下载遇断流等瞬态错误最多重试三次，每次重新取得匿名授权和跳转地址。非零偏移只接受精确匹配的 `206` 范围响应，最终仍核对完整长度和 SHA-256。不能跨进程续传；中断后先确认没有活动进程，按归属清理残留，不消费 `.seed-*` 暂存文件。
 
 ## 补齐缓存并离线装配
 

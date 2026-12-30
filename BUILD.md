@@ -54,7 +54,7 @@ python3 -IB image.py verify --distro debian-13 --profile core "$OUT/files/debian
 
 如需在 GitHub Actions 手动试构建、审批后将原始文件保存到私有 GHCR，或在 Colab 按独立摘要只取 Core，见[私有种子操作手册](docs/maintainers/SEEDS.md)。配置工作流不等于已授权上传、发布或使用云端运行时。
 
-另有未发布的 Debian 公开瘦种子：它不是完整 Core，不含应用运行树或 Lightpanda，也不等于私有 Full。普通用户离线按锁装配其余所选材料，再生成原有三档；不会恢复 Chromium、OpenH264 或其专属依赖。[公开种子路径](docs/maintainers/PUBLIC-CORE.md)区分已登记记录摘要与未发布可信种子归档摘要；二者都不能套用下文完整 Core 的 `--seed-sha256`。当前没有登记版本。
+已登记的 Debian 13 公开瘦种子不是完整 Core，不含应用运行树或 Lightpanda，也不等于私有 Full。普通用户离线按锁装配其余所选材料，再生成原有三档；不会恢复 Chromium、OpenH264 或其专属依赖。[公开种子路径](docs/maintainers/PUBLIC-CORE.md)区分已登记记录摘要与未发布可信种子归档摘要；二者都不能套用下文完整 Core 的 `--seed-sha256`。
 
 `docker-locked` 路线以 `bash build.sh --distro debian-13 --profile core --reproduce OUT` 所生成的未初始化 Core 为输入，以独立可信的 Core 归档摘要投影；实际构建出处仍须维护者核对。其后端配方、锁、Core 归档、投影、OCI 和审核绑定独立于既有 mkosi v26 路线。未登记消费使用 `--public-seed-sha256`；它与已登记的 `--public-release-sha256`、完整 Core 的 `--seed-sha256` 严格互斥，不能代替发布或云端授权。命令和本地、Colab 示例见[公开种子手册](docs/maintainers/PUBLIC-CORE.md#未登记种子的本地或-colab-消费)；文档不代表真实构建或实机验收。
 

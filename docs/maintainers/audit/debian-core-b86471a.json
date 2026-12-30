@@ -1,0 +1,67 @@
+{
+  "maintainer": "shiratori3",
+  "reviewed_at": "2026-12-30T16:49:32+00:00",
+  "scope": "仅 Debian 13 amd64 瘦种子，单人维护者审核；不含 Full、整包或应用运行树。",
+  "record": {
+    "format": "wsl-agent-public-seed-release-v2",
+    "source": "shiratori3/wsl-agent-image",
+    "package": "shiratori3/wsl-agent-image-core-public",
+    "revision": "b86471acf4c56ba95e8667a50e2bef62ded7a99b",
+    "result": {
+      "format": "wsl-agent-docker-core-v1",
+      "backend": "docker-locked",
+      "stage": "core",
+      "distro": "debian-13",
+      "recipe": "da1c92067ce95be5791f333fe585ba4ecec5fe7bb57da54f73753d5dae523ecc",
+      "system_lock_sha256": "4ec0643d64320495966476bf0d92d09d1f20fe18fceb76eda5004753f742c3c0",
+      "archive_sha256": "babcf477ba13417219d0a55a02eaee0728ef809c9f88ae53f486fb1ebd0580af"
+    },
+    "size": 337164131,
+    "digest": "sha256:005cba278ba387197d4b4bed42e9dde673685327628334547273d6ed495e6563",
+    "seed_sha256": "2f3ab01d33de5aa26c35b30d81b269b089a3a41dc89bae85409d4cf7130deab8"
+  },
+  "projection_sha256": "1f71aecf9bb3910a3321714fe9699b77c30641a8ce30d625c84f1a746d6b102c",
+  "docker_notices_sha256": {
+    "usr/share/doc/docker-buildx-plugin/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "usr/share/doc/docker-ce/LICENSE": "7c87873291f289713ac5df48b1f2010eb6963752bbd6b530416ab99fc37914a8",
+    "usr/share/doc/docker-ce/NOTICE": "a249c4197359eee43031d16cecb172326f92ee7b6701af99dfe5c3e5b3d5eca9",
+    "usr/share/doc/docker-ce-cli/LICENSE": "2d81ea060825006fc8f3fe28aa5dc0ffeb80faf325b612c955229157b8c10dc0",
+    "usr/share/doc/docker-ce-cli/NOTICE": "a8c869fbda819afb8d80e0ac19bac52e766bc6c19cb38cf94f52d64c4be2aab6",
+    "usr/share/doc/docker-compose-plugin/LICENSE": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+    "usr/share/doc/docker-compose-plugin/NOTICE": "b7dca0a6b01fa7365e4892877a6321179ee343d72ee87a96cfc222141b99a1e6"
+  },
+  "sources": {
+    "release": "https://github.com/shiratori3/wsl-agent-image/releases/tag/debian13-sources-4ec0643d6432",
+    "assets": [
+      {
+        "digest": "sha256:e3eccf229735510abb2db6c0393d4e4c34ae190e34c5a62a86960370871c7c3b",
+        "name": "debian13-sources-4ec0643d6432.tar",
+        "size": 621578240,
+        "state": "uploaded"
+      },
+      {
+        "digest": "sha256:6104873621f0fcacb4b9f2fcbae970950c60a288133a47eafd27aa442f11e967",
+        "name": "inventory.json",
+        "size": 106424,
+        "state": "uploaded"
+      },
+      {
+        "digest": "sha256:168185be4d2270ff44cbc9ab171c232489e6003d632ed2d9d7152e68026a76e0",
+        "name": "SHA256SUMS",
+        "size": 181,
+        "state": "uploaded"
+      }
+    ],
+    "direct": 162,
+    "built_using": 9,
+    "files": 559,
+    "anonymous_verification": "https://github.com/shiratori3/wsl-agent-image/actions/runs/52758449104"
+  },
+  "anonymous_readback": {
+    "manifest_bytes": 1113,
+    "canonical_match": true,
+    "empty_config": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "seed_size_and_sha256_match": true,
+    "projection_verified": true
+  }
+}

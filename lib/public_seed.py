@@ -22,7 +22,25 @@ TYPE = "application/vnd.wsl-agent.public-seed.v2"
 
 # 单人维护者复算正式结果、投影配方、分发材料及发布回读后登记。
 # 外部摘要只选择已登记记录；不能通过参数、环境变量或从待下载清单自行批准。
-APPROVED_RELEASES = ()
+APPROVED_RELEASES = ({
+    "format": "wsl-agent-public-seed-release-v2",
+    "source": "shiratori3/wsl-agent-image",
+    "package": "shiratori3/wsl-agent-image-core-public",
+    "revision": "b86471acf4c56ba95e8667a50e2bef62ded7a99b",
+    "result": {
+        "format": "wsl-agent-docker-core-v1",
+        "backend": "docker-locked",
+        "stage": "core",
+        "distro": "debian-13",
+        "recipe": "da1c92067ce95be5791f333fe585ba4ecec5fe7bb57da54f73753d5dae523ecc",
+        "system_lock_sha256": "4ec0643d64320495966476bf0d92d09d1f20fe18fceb76eda5004753f742c3c0",
+        "archive_sha256": "babcf477ba13417219d0a55a02eaee0728ef809c9f88ae53f486fb1ebd0580af",
+    },
+    "size": 337164131,
+    "digest": "sha256:005cba278ba387197d4b4bed42e9dde673685327628334547273d6ed495e6563",
+    "seed_sha256": "2f3ab01d33de5aa26c35b30d81b269b089a3a41dc89bae85409d4cf7130deab8",
+    "review_sha256": "6127dd6306c396868827a6b4de57b36b3adddf2b37c60d1d097cac6e0a8c2c57",
+},)
 
 
 def manifest(revision, result, size, seed_sha256):

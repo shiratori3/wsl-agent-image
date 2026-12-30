@@ -25,7 +25,7 @@ Docker 五包单独处理：`containerd.io` 保留原版权；投影补入 Moby 
 
 ## 源码附件发布路径
 
-**尚未发布，未在线实测。** 锁定源码基线 `b86471a`；[原件清单](debian-core-source-files.json)绑定系统锁和上述 559 件。Snapshot 的 SHA-1 仅用于定位原件，验收按可信清单中的文件名、大小和 SHA-256 执行。离线复算附件 `debian13-sources-4ec0643d6432.tar` 为 **621,578,240 字节**，SHA-256 为 `e3eccf229735510abb2db6c0393d4e4c34ae190e34c5a62a86960370871c7c3b`；这是含封装的归档大小，不是上述原件总字节数。摘要固定预期内容，不表示已发布或获准分发。
+**[对应源码 Release](https://github.com/shiratori3/wsl-agent-image/releases/tag/debian13-sources-4ec0643d6432) 已公开并通过匿名回读。** 锁定源码基线 `b86471a`；[原件清单](debian-core-source-files.json)绑定系统锁和上述 559 件。Snapshot 的 SHA-1 仅用于定位原件，验收按可信清单中的文件名、大小和 SHA-256 执行。离线复算附件 `debian13-sources-4ec0643d6432.tar` 为 **621,578,240 字节**，SHA-256 为 `e3eccf229735510abb2db6c0393d4e4c34ae190e34c5a62a86960370871c7c3b`；这是含封装的归档大小，不是上述原件总字节数。
 
 `.github/workflows/debian-sources.yml` 设计为手动 `workflow_dispatch`，只允许受保护的 `main`，必须勾选 `reviewed`。当前提交须继承该基线并使用同一系统锁；Release 标签目标固定为基线。勾选意味着已同意公开，**作业不会在上传草稿后暂停等待另一次人工确认**，因此须在派发前分别取得运行地点、联网、上传和公开授权。在可信环境、本轮私有工作区中，输出子目录必须不存在；`--cache` 可选，指向含 `cache/` 和 `built-using/` 的本地库存根目录，省略它会联网取材：
 

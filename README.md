@@ -36,7 +36,7 @@ Windows 安装、WSL 导入、首次初始化、服务自启、Zed 连接、浏�
 
 构建支持 `core`、`agent`、`full` 三种应用档位，省略 `--profile` 时保持 `full`。以下表格描述 **Full**；Core 和 Agent 的范围、系统 Docker 默认行为及基线信任边界见[系统基线与应用配置](ARCHITECTURE.md#系统基线与应用配置的边界)。10 件基础包与 17 件完整包仅区分 Windows 附件，不选择档位。
 
-私有 Full 与拟公开的 Debian 瘦种子不是同一制品：后者尚未发布，不是完整 Core，不含应用运行树或 Lightpanda；普通用户按锁离线装配所选材料，生成原有三档。详见源码内的[公开拉取说明](docs/maintainers/PUBLIC-CORE.md)；这不是发布授权。
+私有 Full 与已公开的 Debian 13 瘦种子不是同一制品：后者可匿名拉取，不是完整 Core，不含应用运行树或 Lightpanda；普通用户按锁离线装配所选材料，生成原有三档。详见源码内的[公开拉取说明](docs/maintainers/PUBLIC-CORE.md)；整包试装范围不变。
 
 | 层次 | 内置或默认启用 | 需要另行操作 |
 | --- | --- | --- |

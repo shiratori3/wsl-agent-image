@@ -379,6 +379,21 @@ class PublicSeedTests(unittest.TestCase):
                             backend["assemble"](args, image)
         self.assertFalse(self.out.exists())
 
+    def test_first_public_release_review(self):
+        pin = "8a0934719b9bd641923fa6e2d3c7db2dd52cfc0eb07109d3d3bd8edf9a154fbf"
+        record, raw = PUBLIC["approved"](pin)
+        evidence = (ROOT / "docs/maintainers/audit/debian-core-b86471a.json").read_bytes()
+        review = json.loads(evidence)
+        self.assertEqual(SHA(evidence), record["review_sha256"])
+        self.assertEqual(review["record"], {k: v for k, v in record.items() if k != "review_sha256"})
+        self.assertEqual(review["projection_sha256"], json.loads(raw)["annotations"]["io.wsl-agent.projection"])
+        notices = PUBLIC["PROJECTION"]["notices"]()
+        self.assertEqual(review["docker_notices_sha256"], {k: SHA(v) for k, v in notices.items()})
+        for name in ("PUBLIC-CORE.md", "audit/debian-core.md"):
+            text = (ROOT / "docs/maintainers" / name).read_text()
+            self.assertIn(pin, text)
+            self.assertIn(review["sources"]["release"], text)
+
     def test_unapproved_and_external_pin(self):
         with self.assertRaises(ValueError):
             PUBLIC["fetch"](PIN(self.record), self.out)

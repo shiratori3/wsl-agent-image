@@ -15,7 +15,7 @@
 - **Debian 13**：仅限原有内部试装，不转发整包或使用过的便携目录。
 - **Ubuntu 24.04**：仅限原获准者本人内部试装，不得分发。该限制也适用于已核验的 Ubuntu Zed 便携包。
 
-[Debian 13 公开分发审核](docs/maintainers/audit/debian-core.md)记录系统包、应用原件与待核事项。现有证据不足以批准公开分发。拟公开的 Debian 瘦种子尚未发布，不含应用运行树或 Lightpanda，并非私有 Full 或完整 Core；普通用户可按锁离线装配其余材料，生成原有三档。[匿名拉取说明](docs/maintainers/PUBLIC-CORE.md)不是上线声明或发布授权。
+[Debian 13 公开分发审核](docs/maintainers/audit/debian-core.md)记录系统包、应用原件与待核事项。已公开的 Debian 瘦种子不含应用运行树或 Lightpanda，并非私有 Full 或完整 Core；普通用户可按[匿名拉取说明](docs/maintainers/PUBLIC-CORE.md)取得种子，按锁离线装配其余材料，生成原有三档。公开范围不扩展至装配后的整包。
 
 本项目由个人免费维护，非 Debian、Docker 或 Git 官方项目，也未获其背书。许可与来源按变更增量核对并保留证据；单人维护和复核不等于独立第三方审计，未核实事项仍需单独处理。
 
