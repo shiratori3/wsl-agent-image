@@ -223,7 +223,7 @@ just -g proxy sub list        # 查看 Clash 订阅
 
 ### 浏览器调试
 
-两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），用于无头 CDP/Playwright 自动化。它不自启、有兼容性限制，并非图形浏览器；以下上游用法及实际兼容性尚未实测：
+两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），用于无头 CDP/Playwright 自动化，不纳入公开瘦种子。它不自启、有兼容性限制，并非图形浏览器；以下上游用法及实际兼容性尚未实测：
 
 ```bash
 LIGHTPANDA_DISABLE_TELEMETRY=true lightpanda serve --host 127.0.0.1 --port 9222

@@ -249,7 +249,8 @@ def build(inputs: Path, cache: Path, obtain, profile="full"):
         (work / "home").mkdir()
         env = {k: v for k, v in os.environ.items() if k.lower() in ("http_proxy", "https_proxy", "all_proxy", "no_proxy")}
         env.update(HOME=str(work / "home"), PATH="/usr/bin:/bin", GIT_CONFIG_GLOBAL="/dev/null",
-                   GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0", LANG="C.UTF-8")
+                   GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0", GIT_ALLOW_PROTOCOL="file:https",
+                   LANG="C.UTF-8")
         for role, digest in app.UPSTREAM_SHA256.items():
             if role not in roles:
                 continue

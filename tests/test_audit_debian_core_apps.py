@@ -15,6 +15,19 @@ REPORT = json.loads((ROOT / "docs/maintainers/audit/debian-core-apps.json").read
 
 
 class CoreAppAuditTests(unittest.TestCase):
+    def test_projection_excludes_recorded_core_installs(self):
+        projection = runpy.run_path(str(ROOT / "lib/public_projection.py"))
+        image = projection["image_module"]()
+        roots = projection["roots"](image)
+        self.assertEqual(set(REPORT["assembly_only"]), (image["PLAN"]["roles"] - {"licenses"}) | {"chezmoi"})
+        paths = {row["installed"] for group in ("ordinary", "git_evidence_only")
+                 for row in REPORT[group].values()}
+        paths.update(path for group in REPORT["additional_installs"].values() for path in group)
+        paths.update(str(AUDIT["DOC"] / name) for name in ("node.txt", "SHA256SUMS"))
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertTrue(projection["TREE"]["_selected"](path.removeprefix("/"), roots))
+
     def test_locked_selection(self):
         rows = AUDIT["selection"]()
         self.assertEqual(set(rows), set(REPORT["ordinary"]))

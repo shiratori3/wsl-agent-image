@@ -7,6 +7,7 @@
 | 修改内容 | 维护位置 | 首先检查 |
 | --- | --- | --- |
 | 新镜像与版本锁 | [构建](BUILD.md)、[输入清单](COMPONENTS.md) | 两目标的静态预检、上游来源、锁和许可证 |
+| Debian 公开瘦种子 | [投影和拉取](docs/maintainers/PUBLIC-CORE.md)、[审核记录](docs/maintainers/audit/debian-core.md) | 复算系统、源码和应用清单，增量审核差异；单人维护者核准并固定提交、配方、归档和回读证据，不用私有 CI 的审批代替 |
 | 服务、首次登录与网络 | [实例配置](docs/INSTANCE.md)、[架构](ARCHITECTURE.md) | 预览、首次登录与冷启动的区别、默认网络请求 |
 | Windows 菜单和附件 | [预览](docs/maintainers/PREVIEW.md)、[换包](docs/maintainers/WINDOWS-WIZARD.md) | 普通与提升窗口、清单绑定、取消和退出码 |
 | 旧实例迁移 | [升级](docs/maintainers/UPGRADE.md) | 配置合并、直接覆盖范围、两个产品的独立摘要 |

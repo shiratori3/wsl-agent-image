@@ -8,7 +8,7 @@
 
 测试按发行版和 `core`、`agent`、`full` 分别记录；10 件或 17 件是附件规格，不代表档位。`image.py verify` 须传与归档一致的 `--distro` 和 `--profile`，省略档位为 Full。锁定基线的可信摘要、配方失效及调用见[构建指南](../../BUILD.md#锁定系统基线)；静态核验不代替实际构建或实机验收。
 
-受限无特权归档路径的[接口和边界](../../BUILD.md#受限无特权归档路径)单独记录：验证种子独立摘要、同产品与 Core 身份、只读缓存和输出档位，发布后另用匹配目标及档位的 `image.py verify`。Full 还须用独立可信的清单摘要执行 `verify-runtime`；核对普通账号、Linux x86_64、Landlock ABI ≥ 6 和 `libseccomp.so.2` 条件，隔离失败不得裸跑。Core、Agent 不接受运行层。运行层校验与归档校验分别记录，不能凭同目录清单建立信任。
+受限无特权归档路径的[接口和边界](../../BUILD.md#受限无特权归档路径)单独记录：完整 Core 核对同产品身份和独立归档摘要；[Debian 瘦种子](PUBLIC-CORE.md)核对登记摘要、投影标记、延后项缺席与 Docker 通知，不能互换。两条路径都检查只读缓存和输出档位，再用匹配目标及档位的 `image.py verify`。Full 还须用独立可信的清单摘要执行 `verify-runtime`；核对普通账号、Linux x86_64、Landlock ABI ≥ 6 和 `libseccomp.so.2` 条件，隔离失败不得裸跑。Core、Agent 不接受运行层。运行层校验与归档校验分别记录，不能凭同目录清单建立信任。
 
 这些是静态检查，不执行 chroot 中 `just` 动态导航或 WSL，不能报告为 Docker 动态验收、WSL 服务或完整流程实机通过；普通账号输出须使用可信私有父目录。
 
@@ -85,7 +85,7 @@ powershell.exe -NoProfile -NonInteractive -File .\tests\test_preview_wsl.ps1
 
 以下以 Debian 为例；Ubuntu 使用本产品归档、向导和 `ubuntu2404-agent`。两产品母版不预装 GUI，也不含 Chromium、OpenH264 或其专属依赖；按各产品核查包集合、程序数据及各档归档，不能以旧记录代替。分别验 WSLg；人工可视化用 Windows 宿主浏览器访问 `http://localhost:<端口>` 并按 `F12`，依赖 `localhostForwarding=true`，不要擅自修改现有 WSL 配置。不要求 Linux Chromium 沙箱验收；这不改变前述 Full 运行层的 Landlock 和 `libseccomp.so.2` 隔离要求。第 1 步是离线复核；后续步骤会在真实主机上注册实例、写入用户数据或启动服务，不能用离线结果代替。
 
-两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0）用于自动化。按锁与许可核对来源、制品和对应源码。断网 Core 试验不替代各档在 WSL 的 CDP/Playwright 实测。它不是图形浏览器，不自启，不能替代 Windows 宿主浏览器的图形调试验收。上游使用方式如下，仅绑定回环地址，不向网络暴露端口：
+两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0）用于自动化，公开瘦种子不含它。按锁与许可核对来源、制品和对应源码。断网 Core 试验不替代各档在 WSL 的 CDP/Playwright 实测。它不是图形浏览器，不自启，不能替代 Windows 宿主浏览器的图形调试验收。上游使用方式如下，仅绑定回环地址，不向网络暴露端口：
 
 ```bash
 LIGHTPANDA_DISABLE_TELEMETRY=true lightpanda serve --host 127.0.0.1 --port 9222

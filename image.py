@@ -342,7 +342,16 @@ def check_locked_accounts(texts, members):
               f"agent 不应拥有 {group} 组权限")
 
 
-def verify_image(path, *, locked=False):
+def verify_image(path, *, locked=False, public_seed=False):
+    deferred = set()
+    expected_marker = MARKER_TEXT
+    notices = {}
+    if public_seed:
+        check(locked and (DISTRO, PROFILE) == ("debian-13", "core"), "公开种子只接受锁定 Debian Core 投影")
+        policy = runpy.run_path(str(HERE / "lib/public_projection.py"))
+        deferred = policy["roots"](globals())
+        expected_marker = policy["MARKER"]
+        notices = policy["notices"]()
     configs = {MARKER, "usr/lib/os-release", "etc/machine-id", "etc/passwd", "etc/group", "etc/shadow", "etc/wsl.conf",
                "etc/resolv.conf", MISE_CONFIG, *PACKAGE_SOURCES, *SHELL_STARTUP}
     if locked:
@@ -365,6 +374,12 @@ def verify_image(path, *, locked=False):
             check(name not in ("usr/bin/chromium", "usr/bin/chromium-browser", "snap/bin/chromium")
                   and not name.startswith(("usr/lib/chromium/", "var/lib/snapd/snaps/chromium_")),
                   f"发现已移除的浏览器：{name}")
+            if public_seed:
+                check(not policy["TREE"]["_selected"](name, deferred), f"公开种子夹带延后项：{name}")
+                if name in notices:
+                    data = notices.pop(name)
+                    check(item.isfile() and (item.uid, item.gid, item.mode, item.size) == (0, 0, 0o644, len(data))
+                          and archive.extractfile(item).read() == data, f"Docker 通知不符：{name}")
             if item.islnk():
                 archive_name(item.linkname)
             members[name] = item
@@ -483,7 +498,8 @@ def verify_image(path, *, locked=False):
         for pattern in EXCLUDES:
             check(not any(fnmatch.fnmatchcase(item, pattern) or item.startswith(pattern + "/")
                           for item in members), f"归档包含未清理的 {pattern} 内容")
-        check(texts[MARKER] == MARKER_TEXT,
+        check(not notices, "公开种子缺少 Docker 通知")
+        check(texts[MARKER] == expected_marker,
               "镜像构建标记不匹配")
         check(texts["etc/machine-id"] == "",
               "母版不应带有 machine-id")
@@ -530,12 +546,14 @@ def verify_image(path, *, locked=False):
         if FULL:
             service_files = check_services(texts, members, magpie_packages)
         else:
-            missing = LEAN_LINKS.keys() - members.keys()
+            missing = LEAN_LINKS.keys() - members.keys() - deferred
             check(not missing, "缺少运行时命令链接：" + ", ".join(sorted(missing)))
         node = tomllib.loads(texts[MISE_CONFIG])["tools"]["node"]
         check(re.fullmatch(r"\d+\.\d+\.\d+", node), "默认 Node 版本未固定")
         executables = (*EXECUTABLES, AGENT + f".local/share/mise/installs/node/{node}/bin/node")
         for name in (*REQUIRED_FILES, *TOOL_FILES, *service_files, *(UNIT_PATH + unit for unit in USER_UNITS), *executables):
+            if public_seed and policy["TREE"]["_selected"](name, deferred):
+                continue
             item = members.get(name)
             check(item is not None, f"缺少必要文件：{name}")
             if name in (INIT, TERMINAL, WSLG_RESTART, WINDOWS_BIND):
@@ -570,7 +588,7 @@ def verify_image(path, *, locked=False):
             link = members.get(UNIT_PATH + "default.target.wants/" + unit)
             check(link is not None and link.issym() and link.linkname == "../" + unit,
                   f"缺少用户服务启用链接：{unit}")
-        for name in CHEZ_FILES:
+        for name in CHEZ_FILES.keys() - deferred:
             check(members[name].uid == members[name].gid == 0, f"chezmoi 制品属主不符：{name}")
         for name in TOOL_FILES:
             check(members[name].uid == members[name].gid == 0, f"Ubuntu 工具制品属主不符：{name}")
@@ -810,7 +828,9 @@ def main():
     offline = sub.add_parser("archive", allow_abbrev=False, help="无特权离线装配：可信 Core 归档和锁定本地缓存，限静态验收")
     offline.add_argument("--distro", choices=("debian-13", "ubuntu-24.04"), required=True)
     offline.add_argument("--profile", choices=("core", "agent", "full"), required=True)
-    offline.add_argument("--seed-sha256", required=True, help="独立可信的未初始化 Core 归档 SHA-256")
+    trust = offline.add_mutually_exclusive_group(required=True)
+    trust.add_argument("--seed-sha256", help="独立可信的未初始化 Core 归档 SHA-256")
+    trust.add_argument("--public-release-sha256", help="仅 Debian：可信公开瘦种子登记摘要，不接受归档摘要")
     for name in ("seed", "cache", "output"):
         offline.add_argument("--" + name, type=Path, required=True)
     generate = sub.add_parser("build-runtime", allow_abbrev=False, help="隔离生成离线 Full 共享运行层")

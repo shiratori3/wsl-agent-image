@@ -4,6 +4,12 @@
 
 只维护未初始化的 Linux 系统基线和 Core，不运行 WSL，不制作 Windows 包，不在 Colab 构建系统。日常改应用先用已批准的 Core 走 [archive](../../BUILD.md#受限无特权归档路径)，不必触发 CI。当前源码不能再验收旧 Core 时，才从匹配的系统基线生成新 Core。
 
+**默认仍为 Docker。** [mkosi 离线工程](MKOSI.md)是独立、手动、默认关闭的 Debian 试验路径，不触发工作流。下述 Docker 种子格式、发布和 Colab 步骤均不接收 mkosi 候选。
+
+本文的私有自动工作流保留现有受保护分支、独立审批和禁止自审等实现约束；这些约束不适用于公开个人手动路线，不能把两者的门禁或产物互换。公开 Debian 瘦种子尚未发布，不是完整 Core，也不含应用运行树；[公开拉取说明](PUBLIC-CORE.md)不等于发布授权，审核、来源及许可义务仍须落实。
+
+两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），但它不进入公开种子；该无头 CDP/Playwright 浏览器存在兼容性限制，不是图形浏览器，尚未实测。Windows Chrome 和 F12 仍用于图形调试。
+
 ## 上线前必须核准
 
 1. **先审材料和运行地点。** 按[许可范围](../../SOURCES.md#预构建制品的试装范围)核实上游许可、通知、对应源码及托管、接收者和保留期。Debian 仅原内部试装；Ubuntu 仅原获准者本人内部试装，不得分发。私有存储不是授权。GitHub 托管构建、私有存储、Google 托管处理和令牌使用须分别获准，否则相应步骤停止。禁止使用个人目录、已登录副本或历史 Full 补料。
@@ -40,7 +46,45 @@
 3. 入口核对托管 Ubuntu 24.04 x64、首次运行、干净检出、固定探针摘要和受保护分支的当前 SHA。只将已核验的 Git 对象字节经标准输入传递，不让提权后的解释器打开工作区脚本。固定 `sudo -n` 后再次清空环境，清除附加组、继承和环境能力，仅保留 `SYS_ADMIN`、`MKNOD` 并设置 `no_new_privs`。用系统自带的 [setpriv](https://manpages.ubuntu.com/manpages/noble/en/man1/setpriv.1.html) 和 [unshare](https://manpages.ubuntu.com/manpages/noble/en/man1/unshare.1.html) 建立私有挂载、PID、IPC、网络命名空间和独立 proc；不修改宿主策略。
 4. 只在私有临时文件系统中模拟 `proc`、`tmpfs`、独立 `devpts`、设备节点和输入绑定只读重挂，检查网络隔离并逆序卸载。成功必须同时有固定成功回执、零退出码、空错误流和父挂载视图一致。保留运行链接、提交、脱敏结论和零制品证据。权限拒绝、信号、超时、清理不确定、输出异常或验证不全均停止，不能关闭防护、增加权限或改用另一条路径继续。
 
-**通过也不是构建许可。** 探针仍在 VM 初始用户命名空间中持有高权限，能看到宿主文件系统；新网络命名空间不能隔离文件路径形式的 Unix 套接字。这里没有运行外部包、安装脚本、APT 或 chroot，也未验证可信 RootFS 和工具链。将来若要原生构建，须先另审固定工具和输入摘要、只读输入与独立可写区、宿主文件及套接字不可达、代码执行权限和产物验收，另定配方身份，不能直接在 Runner 上运行现有系统安装脚本或复用 Docker 基线身份。
+5. [预检 #3](https://github.com/shiratori3/wsl-agent-image/actions/runs/52510590204)验证了前述能力。仅有未启用回环接口时，`/proc/self/net/route` 可能直接返回文件末尾。两次精确空读后还必须向本地内核查询 IPv4 全表，收到完整、未过滤的零记录终止消息。异常响应、非空畸形表头、IPv4 路由记录均拒绝；IPv6 记录仅允许回环接口上的拒绝路由。不向网络接口发包。
+6. [预检 #4](https://github.com/shiratori3/wsl-agent-image/actions/runs/52515018349)增加了子根隔离检查。只在已核实的私有 `/tmp` 创建 Unix 路径套接字哨兵，不监听、不连接。监督进程另建挂载、UTS 和 PID 空间；子 PID 1 切换到临时根，分离旧根，关闭全部继承描述符，清空环境和当前可用能力。要求当前根、工作目录和 `/proc/1/root` 相同，哨兵不可见；挂载表只允许只读根、只读输入、只读 proc 及限额可写 `/work`。监督进程等待子进程退出，外层检查父视图和哨兵，逆序卸载。52–59 为本段固定失败码，不能仅以 Checkout 清理成功推断探针成功。
+
+**通过也不是构建许可。** 只有固定合成子进程脱离旧根；监督端仍能看到宿主，初始用户命名空间和能力上限未改变。网络命名空间本身不隔离路径套接字，只读 proc 仍可能提供内核信息。验证一个哨兵、关闭描述符和丢弃当前能力，不证明可安全执行外部代码。探针不运行安装脚本、APT、chroot 或任何目标归档中的程序。
+
+## Debian 原生离线选材
+
+仅面向维护者。使用普通 Linux 用户和已审、无并发写入的独立源码树；入口会加载仓库 Python 代码，不能用于不可信检出。下列命令仅核对选材，要求 Python 支持 Linux memfd 和文件封印；构建工程另见 [mkosi](MKOSI.md)：
+
+```bash
+/usr/bin/python3 -IBS lib/native_plan.py plan
+/usr/bin/python3 -IBS lib/native_plan.py audit
+/usr/bin/python3 -IB -m unittest discover -s tests -p 'test_native*.py'
+```
+
+`plan` 只读源码，计算 [Debian 选材](../../lib/native_inputs.py)和[分阶段草案](../../lib/native_plan.py)的身份。`audit` 另从固定的 `.tmp/debian13-agent-reproduce/` 读取原件，不下载、不解包、不运行其中的程序。只打开指定相对路径，拒绝链接、非普通文件、异常属主和组或其他人可写的输入。每阶段最多 1 GiB，在不可执行的匿名内存文件中封印，再按偏移逐件复算 SHA-256；要求 Linux 支持 `MFD_NOEXEC_SEAL`，不回退到工作区文件。需要足够内存，退出作用域即关闭，不留下可转交的缓存快照。
+
+- 基线只取官方 WSL、Docker APT 公钥及系统锁要求的 deb；裁减后的 Debian 锁有 256 行、124 件 deb，其余由基础归档提供。`libatomic1` 保留并标为 manual。须核对已安装集合和标记；系统层在创建 `agent` 之前结束。
+- Core 仅核对 21 件有独立字节摘要的原件（包括许可、对应源码、chezmoi），不读取 zinit、p10k 的 Git bundle。两项提交号不是 bundle 字节证明；须独立批准原件，并在隔离环境核验对象、提交和引用。不能把同目录摘要或本次读数当信任根。
+- 审计退出 0 只表示所列子集通过。`wsl-agent-native-input-draft-v1` 不含可用运行时摘要或产物摘要，不能填入 `SEED_DEBIAN_PIN`，不能复用 Docker `baseline.json`、进入 OCI、发布或作为 Core 种子。正式配方还须绑定受保护的 Git 对象、准确工具链、隔离策略、完整模板与导出器；Core 另绑定实际基线清单及归档的独立摘要。
+
+### 为什么不能直接接入现有安装脚本
+
+[原基线入口](../../build.sh)先在装配环境解包；[系统步骤](../../lib/base.sh)和[应用步骤](../../lib/provision-apps.sh)以 `/proc/1/root` 与当前根不同为 chroot 守卫，与新子根要求相反。不要删除守卫或让宿主 `sudo` 直接执行。锁定的软件包仍有维护脚本和触发器。
+
+优先使用独立、无凭据、断网的一次性构建虚拟机，在客体内解包和安装。原生同内核方案只有证明以下各项后才可另审；缺一即停：
+
+1. 控制面不传 GitHub 令牌、环境变量、代理、宿主解析配置、控制文件或继承句柄。隔离前只处理已签核的输入字节，不把仓库、缓存、宿主设备或管理套接字挂入目标。联网取材与离线安装分开。
+2. 预先获批的不重叠 UID/GID 映射须覆盖所有系统账号及 `agent`，不得映射宿主 root 或实际用户。验证切换身份、附加组、受限设备实际可用性和系统调用策略；不能让安装脚本持有宿主 `SYS_ADMIN`、`MKNOD`。当前只测设备节点元数据，不证明这一点。
+3. 监督超时、资源上限、进程树回收和卸载。安装方不持有宿主输出句柄；停止所有进程后由独立导出器写入有界、全新的普通文件，核对所有者、硬链接、ACL、扩展属性、文件能力及 setuid/setgid 往返。分别按[系统锁与未初始化基线](../../lib/baseline.py)和[锁定 Core](../../image.py)核验；拒绝不明残留或权限降级。
+
+### 公开案例的适用范围
+
+以下是标准 GitHub 托管 Ubuntu 作业的固定源码与成功记录，仅供审查，不导入 Action 或运行其脚本：
+
+- [mkosi Debian 作业](https://github.com/systemd/mkosi/actions/runs/34244500628/job/102123669666)（`ubuntu-24.04`，[工作流 119–146](https://github.com/systemd/mkosi/blob/0808f37d8c9d74c337b341f6b519279b74a0bccf/.github/workflows/ci.yml#L119-L146) → [脚本 121–137](https://github.com/systemd/mkosi/blob/0808f37d8c9d74c337b341f6b519279b74a0bccf/tools/integration-test-setup.sh#L121-L137)）：可借鉴[切根和分离旧根](https://github.com/systemd/mkosi/blob/0808f37d8c9d74c337b341f6b519279b74a0bccf/mkosi/sandbox.py#L1682-L1692)，不能照搬[改宿主安全策略](https://github.com/systemd/mkosi/blob/0808f37d8c9d74c337b341f6b519279b74a0bccf/action.yaml#L62-L84)。
+- [systemd Debian stable 作业](https://github.com/systemd/systemd/actions/runs/44187263088/job/134407002570)（`ubuntu-24.04`，[工作流 181–214](https://github.com/systemd/systemd/blob/d26f3cbfbfb52882012803a15be869b112d55539/.github/workflows/mkosi.yml#L181-L214) → [Meson 3054–3070](https://github.com/systemd/systemd/blob/d26f3cbfbfb52882012803a15be869b112d55539/meson.build#L3054-L3070)）：工具树与产品分开；[同一类 mkosi 准备步骤](https://github.com/systemd/mkosi/blob/131adaca5eb5f1551bc564ae4497ff940890a374/action.yaml#L62-L84)也修改宿主，不是独立的隔离证明。
+- [第三方 mmdebstrap Ubuntu 作业](https://github.com/arfshl/pd-custom-rootfs/actions/runs/25978742150)（`ubuntu-latest`，[内联命令 85–134](https://github.com/arfshl/pd-custom-rootfs/blob/ede56b23c26f2f9b2e4dd1fa326291508f4de9b5/.github/workflows/ubuntu-lts.yml#L85-L134)）：可参考目录构建与封包分段；不接受 HTTP 下载后在宿主安装、绑定宿主 `/dev`、`/proc`、`/sys` 或联网 chroot。
+- [debuerreotype 作业](https://github.com/debuerreotype/debuerreotype/actions/runs/52050229320)（`ubuntu-24.04`，[工作流 80–109](https://github.com/debuerreotype/debuerreotype/blob/3810b6ea2f2921943bd98a65b7e1df5e466f5c31/.github/workflows/ci.yml#L80-L109) → [验证脚本 30](https://github.com/debuerreotype/debuerreotype/blob/3810b6ea2f2921943bd98a65b7e1df5e466f5c31/.validate-debian.sh#L30) → [容器参数 49–65](https://github.com/debuerreotype/debuerreotype/blob/3810b6ea2f2921943bd98a65b7e1df5e466f5c31/docker-run.sh#L49-L65)）：可借鉴快照复核，实际装配在放宽隔离的 Docker 容器内，不是原生先例。
 
 ## Colab 仅拉取 Core
 

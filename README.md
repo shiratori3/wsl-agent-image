@@ -36,11 +36,13 @@ Windows 安装、WSL 导入、首次初始化、服务自启、Zed 连接、浏�
 
 构建支持 `core`、`agent`、`full` 三种应用档位，省略 `--profile` 时保持 `full`。以下表格描述 **Full**；Core 和 Agent 的范围、系统 Docker 默认行为及基线信任边界见[系统基线与应用配置](ARCHITECTURE.md#系统基线与应用配置的边界)。10 件基础包与 17 件完整包仅区分 Windows 附件，不选择档位。
 
+私有 Full 与拟公开的 Debian 瘦种子不是同一制品：后者尚未发布，不是完整 Core，不含应用运行树或 Lightpanda；普通用户按锁离线装配所选材料，生成原有三档。详见源码内的[公开拉取说明](docs/maintainers/PUBLIC-CORE.md)；这不是发布授权。
+
 | 层次 | 内置或默认启用 | 需要另行操作 |
 | --- | --- | --- |
 | 系统 | systemd、Docker CE、Zsh、tmux、just、chezmoi | 首次设置 `root` 与日常账号 `agent` 的密码 |
 | 工具链 | mise、Node 22.23.1、pnpm、Bun、uv、RTK 1.3.0 | DSH 自带 Node 24.22.2，不替换终端默认版本 |
-| 无头浏览器 | Lightpanda 1.0.11（AGPL-3.0），用于无头 CDP/Playwright 自动化 | 按需启动；有兼容性限制，尚未实测 |
+| 无头浏览器 | Lightpanda 1.0.11（AGPL-3.0），用于无头 CDP/Playwright 自动化，不进入公开瘦种子 | 按需启动；有兼容性限制，尚未实测 |
 | 编程与会话 | OpenCode 2.4.5、DSH 0.2.2-rc.5、Paseo 0.22.4、Better Paseo 1.11.0 | 登录自己的服务账号，按需配置 MCP 授权 |
 | Magpie | CLI 0.1.7897、AstrLink Guard 本地脱敏、[28 项技能](assets/apps/README.md#magpie-skills) | 使用前检查各技能的运行依赖 |
 | Magpie 社区插件 | Qoder、Trae（含 Trae CN）、WorkBuddy、商汤小浣熊 | 按需登录，镜像不含供应商登录态 |

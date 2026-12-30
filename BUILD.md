@@ -19,7 +19,7 @@ bash build.sh [--distro debian-13|ubuntu-24.04] --verify-baseline DIR --baseline
 
 以下示例从 Linux amd64 上的源码根目录运行。先看[构建机要求](#准备构建机)。两个产品都可按锁复现，使用独立缓存。Ubuntu 不开放滚动构建。Debian 系统锁已离线裁减 138 包，现有 256 行、124 件 deb，保留 `libatomic1` 并标为 manual；Ubuntu 原本无 Chromium，系统锁不变。旧构建记录不代表当前源码已完成真实构建和验收。
 
-两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0）。它提供有兼容性限制的无头 CDP/Playwright 路径，不是图形浏览器，尚未实测。图形调试使用 [Windows 宿主浏览器](docs/INSTANCE.md#浏览器调试)。
+两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），但不将其放入公开瘦种子。它提供有兼容性限制的无头 CDP/Playwright 路径，不是图形浏览器，尚未实测。图形调试使用 [Windows 宿主浏览器](docs/INSTANCE.md#浏览器调试)。
 
 - `--reproduce OUT`：10 件基础包，含未初始化 RootFS、向导、两份清单、升级程序和四份说明，不收集 Windows 安装附件。清单登记附件不等于附件已随包提供。
 - `--reproduce-full OUT`：在同一产品的基础包上加 7 件。两个 WSL MSI、Dashboard ZIP、Windows Terminal、Zed 安装包及 Linux 服务端这 **6 件**可按锁自动下载。**第七件**是已审的目标专属 Zed 便携 ZIP，不自动下载或制作。先放入对应 Windows 缓存；缺件时保留已验下载并停止。`--windows-offline` 只能跟在完整模式的输出目录后，要求 7 件齐全，仅让附件准备容器断网，不约束拉取 Docker 镜像、获取 Linux 输入或 npm 构建。
@@ -53,6 +53,8 @@ python3 -IB image.py verify --distro debian-13 --profile core "$OUT/files/debian
 此机制与 Debian 的[滚动系统缓存](#复用系统层母版)独立，不混用；也不是 Ubuntu `reuse` 的最终 RootFS。锁定复现使用 Docker；另有受限的[无特权归档路径](#受限无特权归档路径)。
 
 如需在 GitHub Actions 手动试构建、审批后将原始文件保存到私有 GHCR，或在 Colab 按独立摘要只取 Core，见[私有种子操作手册](docs/maintainers/SEEDS.md)。配置工作流不等于已授权上传、发布或使用云端运行时。
+
+另有未发布的 Debian 公开瘦种子：它不是完整 Core，不含应用运行树或 Lightpanda，也不等于私有 Full。普通用户离线按锁装配其余所选材料，再生成原有三档；不会恢复 Chromium、OpenH264 或其专属依赖。`image.py archive` 的[公开种子路径](docs/maintainers/PUBLIC-CORE.md#补齐缓存并离线装配)使用 `--public-release-sha256`，不要套用下文完整 Core 的 `--seed-sha256`。当前没有登记版本。
 
 ### 受限无特权归档路径
 
