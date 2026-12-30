@@ -17,7 +17,9 @@ bash build.sh [--distro debian-13|ubuntu-24.04] --verify-baseline DIR --baseline
 
 `--profile` 必须放在 `--distro` 之后、`--baseline` 或操作之前；省略为 `full`，兼容旧调用。它也适用于 `--check-target [--full]`。`image.py pack`、`verify` 和 Ubuntu `reuse` 在子命令后接受 `--profile`，省略同样为 `full`。`--full` 在目标预检中表示检查完整 Windows 附件，**不是**应用档位。10 件与 17 件分别是基础包与 Windows 附件齐全的交付规格，与三种档位正交。内容和限制集中见[系统基线与应用配置](ARCHITECTURE.md#系统基线与应用配置的边界)。
 
-以下示例从 Linux amd64 上的源码根目录运行。先看[构建机要求](#准备构建机)。两个产品都可按锁复现，使用独立缓存。Ubuntu 不开放滚动构建，不预装 Linux Chromium 和沙箱包，保留 WSLg；网页用 [Windows Chrome 手动调试](docs/INSTANCE.md#ubuntu-浏览器调试)。
+以下示例从 Linux amd64 上的源码根目录运行。先看[构建机要求](#准备构建机)。两个产品都可按锁复现，使用独立缓存。Ubuntu 不开放滚动构建。Debian 系统锁已离线裁减 138 包，现有 256 行、124 件 deb，保留 `libatomic1` 并标为 manual；Ubuntu 原本无 Chromium，系统锁不变。旧构建记录不代表当前源码已完成真实构建和验收。
+
+两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0）。它提供有兼容性限制的无头 CDP/Playwright 路径，不是图形浏览器，尚未实测。图形调试使用 [Windows 宿主浏览器](docs/INSTANCE.md#浏览器调试)。
 
 - `--reproduce OUT`：10 件基础包，含未初始化 RootFS、向导、两份清单、升级程序和四份说明，不收集 Windows 安装附件。清单登记附件不等于附件已随包提供。
 - `--reproduce-full OUT`：在同一产品的基础包上加 7 件。两个 WSL MSI、Dashboard ZIP、Windows Terminal、Zed 安装包及 Linux 服务端这 **6 件**可按锁自动下载。**第七件**是已审的目标专属 Zed 便携 ZIP，不自动下载或制作。先放入对应 Windows 缓存；缺件时保留已验下载并停止。`--windows-offline` 只能跟在完整模式的输出目录后，要求 7 件齐全，仅让附件准备容器断网，不约束拉取 Docker 镜像、获取 Linux 输入或 npm 构建。
@@ -175,7 +177,7 @@ bash build.sh --distro ubuntu-24.04 \
 - 使用 `archive.ubuntu.com/ubuntu` 的 `noble`、`snapshot.ubuntu.com/ubuntu/20261224T000000Z` 的 `noble-updates` 和 `noble-security`，均为 main、universe、amd64。另用 `download.docker.com/linux/ubuntu` 的 noble stable amd64，[Docker 公钥](https://download.docker.com/linux/ubuntu/gpg)主指纹为 `9DC858229FC7DD38854AE2D88D81803C0EBFCD88`。`system/docker.asc` 为原件，`metadata/docker.gpg` 为去掉 ASCII 装甲后的公钥。
 - `metadata/lists/` 保存四份 `InRelease` 和七份压缩 `Packages`，文件名取 HTTPS 地址去掉协议并把 `/` 换成 `_`。[`noble_cache.py`](lib/noble_cache.py) 固定本批元数据摘要，验证签名及索引内的 SHA-256，并逐一匹配锁中的来源、版本、架构、包名、摘要和 `system/<SHA256>.deb`。Docker 仓库与发布清单会滚动；保留已核验的整套缓存，不能以同名新索引冒充旧证据。
 - 解锁更新时，先独立审核新签名和摘要。在隔离的 APT 状态目录中使用基础归档的 `var/lib/dpkg/status`、`var/lib/apt/extended_states` 和上述索引。以 `apt-get -s --no-install-recommends --no-remove --with-new-pkgs upgrade` 求得升级项，再与 `lib/base.sh` 的 Ubuntu 系统包、Docker 包合并做 `install` 模拟。保留基础包原有自动标记，显式要求的包设为手动，新依赖设为自动。按包名排序写出六列：包名、版本、架构、标记、SHA-256、URL；基础归档未变的包末两列为 `- -`。锁和摘要必须一起复审，不能以本地缓存反推信任值。
-- 本批从 523 项起步，保留 340 项、升级 183 项、新装 31 项，不删除包。其中 `libatomic1` 是独立版 pnpm 的运行依赖。`lib/system.ubuntu-24.04.lock` 的 SHA-256 为 `76badb27715edf144f34b2545f0902c12dfcd46703f6576a7205c29b39fd8540`。`--verify-cache` 不重跑 APT，也不证明可运行；内部 `audit-noble` 用无网络的私有命名空间装配并逐项核对 dpkg 与 APT 标记，不提供产品输出。
+- 2026-12-26 批次从 523 项起步，保留 340 项、升级 183 项、新装 31 项，不删除包。其中 `libatomic1` 是独立版 pnpm 的运行依赖。本次只裁减 Debian，Ubuntu 锁仍为 554 行，`lib/system.ubuntu-24.04.lock` 的 SHA-256 为 `76badb27715edf144f34b2545f0902c12dfcd46703f6576a7205c29b39fd8540`；日后调整 Ubuntu 锁须重新审核。`--verify-cache` 不重跑 APT，也不证明可运行；内部 `audit-noble` 用无网络的私有命名空间装配并逐项核对 dpkg 与 APT 标记，不提供产品输出。
 - 同一缓存还须包含 `tools/` 下按原名保存的两份 [Ubuntu 工具归档](COMPONENTS.md#ubuntu-独立工具)。`--verify-cache` 同时核对归档、程序及许可。旧缓存只需补齐这两份已锁定的归档，不能用系统上的同名程序替代。
 
 `audit-noble` 不是独立的断网入口。验证时由外层 Docker 使用 `--pull=never --network none --memory 3200m --memory-swap 3520m --cpus 1.5 --pids-limit 240`，沿用锁定装配镜像及项目命名空间参数。只读挂载已核验的基础归档、输入和必要源码，临时根目录位于一次性容器内。不要把该阶段单独放到可联网的宿主上运行。
@@ -194,7 +196,7 @@ Ubuntu 和 Docker 软件包各自的版权声明、许可及对应源码义务�
 
 ### Mint Chromium 隔离评估（未采用）
 
-2026-12-26 在独立容器中评估 Linux Mint 22 Wilma 的 `upstream` 组件。**不建议现阶段采用**。本节只记录证据，不是安装步骤或产品锁；没有把 Mint 密钥、软件源或包加入 Ubuntu 产品。
+2026-12-26 在独立容器中评估 Linux Mint 22 Wilma 的 `upstream` 组件。本节是历史证据，不是安装步骤或产品锁；没有把 Mint 密钥、软件源或包加入 Ubuntu 产品。当前决定是两产品移除 Chromium，而非暂缓采用此方案。
 
 - [Mint 官方配置](https://github.com/linuxmint/mintsources/blob/master/usr/share/mintsources/wilma/mintsources.conf) 指定基础为 Noble、仓库为 `http://packages.linuxmint.com`，签名主指纹 `302F0738F465C1535761F965A6616109451BBBF2`。本次站点 HTTPS 握手失败；使用官方配置的 HTTP 地址，信任依据是独立指纹和签名，不是传输。经 Ubuntu 公钥服务器获取的密钥和已校验的 `linuxmint-keyring` 所带密钥都验过 `Release.gpg`。签名的 `Release` 日期为 2026-12-22，未声明 `Valid-Until`。其 SHA-256 为 `869fb94b78e7318fc04aad9932590f76301ddfe7f7afc3fac8fd6eb7d1198a3c`。
 - `Release` → `upstream/binary-amd64/Packages.xz` → `chromium` 的摘要链通过。包版本 `159.0.8154.112~linuxmint1+mint22.3`，SHA-256 `afa9121deebfb79dab4260732b5c2860e054ab71de1af9c283bb7ca0a8f9c2c7`。上游版本号与当时 [Linux 稳定版](https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Linux&num=10) 一致，不等于已逐项确认补丁。包内 `copyright` 的上游名称和来源指向 `mintsystem`，尚不足以核实浏览器及第三方组件的分发义务。
@@ -211,7 +213,7 @@ bash build.sh --distro ubuntu-24.04 --check-target --full
 bash build.sh --distro ubuntu-24.04 --inspect-base --base "${BASE:?}" --base-sha256 "${SHA256:?}"
 ```
 
-前两条检查各自的完整 Windows 附件清单和源码绑定，均要求两个 WSL MSI 和唯一默认项，Ubuntu 另查该产品的便携版锁。不下载文件、不提权、不创建缓存，不代表实际附件已备齐。省略 `--full` 只查基础目标。第三条仅在已有本地 tar 或 gzip 归档且从可信渠道独立获得摘要时使用。它顺序读取而不解包，检查两处发行信息、amd64 的 dpkg、密钥环路径、产品标记、预置用户与 UID/GID 1000 冲突，并区分 Chromium 与 Snap 过渡包。它不能证明上游签名、密钥内容、所有归档成员的安全性或软件包可安装。预置账户冲突要另选或审阅基础归档，不自动删除账户。
+前两条检查各自的完整 Windows 附件清单和源码绑定，均要求两个 WSL MSI 和唯一默认项，Ubuntu 另查该产品的便携版锁。不下载文件、不提权、不创建缓存，不代表实际附件已备齐。省略 `--full` 只查基础目标。第三条仅在已有本地 tar 或 gzip 归档且从可信渠道独立获得摘要时使用。它顺序读取而不解包，检查两处发行信息、amd64 的 dpkg、密钥环路径、产品标记、预置用户与 UID/GID 1000 冲突，并拒绝含 Chromium、其沙箱、Snap 过渡包或 `libopenh264-8` 的基础归档。它不能证明上游签名、密钥内容、所有归档成员的安全性或软件包可安装。预置账户冲突要另选或审阅基础归档，不自动删除账户。
 
 `image.py pack --distro ubuntu-24.04` 从未初始化的 RootFS **目录**封包，锁定复现的装配阶段也使用这个入口。已有可信**归档**则用 `reuse`。单独封包和 `verify` 通过不证明执行过锁定复现或获准发布。目标专属的升级附件摘要须独立审核：Debian 的值在 `Prepare-WSL.ps1`，Ubuntu 的值在 `image.py` 的 `delivery_files()`，不可从待交付附件自动回填。
 
@@ -282,7 +284,7 @@ bash build.sh --reproduce-full "$OUT"
 
 默认基础归档是 `.tmp/debian13-agent-base/Debian_WSL_AMD64_v1.26.0.0.wsl`，对应 [Debian 官方 WSL 归档](https://salsa.debian.org/debian/WSL/-/jobs/9606244/artifacts/raw/Debian_WSL_AMD64_v1.26.0.0.wsl)（Debian 13.5 amd64）。每次解包前校验源码固定的 SHA-256；缺失或不符即停止，不自动下载、覆盖或换版。优先从可信制品准备该归档；容器构建时单独只读挂载。使用其他本地归档须同时指定 `--base PATH --base-sha256 SHA256`，不改变默认缓存。可参考 [Microsoft WSL 发行版清单](https://github.com/microsoft/WSL/blob/master/distributions/DistributionInfo.json) 的 `ModernDistributions.Debian` 核对来源与摘要，确认版本为 Debian 13 amd64。不要用已登录实例的导出物。
 
-`--inputs` 须指向已备齐的完整本地输入：[`provision.py` 的 `FILES`](assets/apps/provision.py) 所列 17 件应用制品及普通文件 `SHA256SUMS`，并按[组件说明](COMPONENTS.md)准备 `--verify-agy` 的完整 `out/`（含许可）置于 `components/`。技能包另按锁准备，不加入应用的 `SHA256SUMS`。应用输入和许可详见[应用说明](assets/apps/README.md)。没有独立的一键应用输入准备入口；自动准备由复现流程内部完成，因此此路径适合已有可信完整制品的维护者，不能只运行 `prepare_skills.py` 就视为输入已备齐。清单只能检错，固定上游制品另与源码摘要比对，来源和许可仍需独立核实。
+`--inputs` 须指向已备齐的完整本地输入：[`provision.py` 的 `FILES`](assets/apps/provision.py) 所列 18 件应用制品及普通文件 `SHA256SUMS`，并按[组件说明](COMPONENTS.md)准备 `--verify-agy` 的完整 `out/`（含许可）置于 `components/`。技能包另按锁准备，不加入应用的 `SHA256SUMS`。应用输入和许可详见[应用说明](assets/apps/README.md)。没有独立的一键应用输入准备入口；自动准备由复现流程内部完成，因此此路径适合已有可信完整制品的维护者，不能只运行 `prepare_skills.py` 就视为输入已备齐。清单只能检错，固定上游制品另与源码摘要比对，来源和许可仍需独立核实。
 
 在源码根目录先创建[独立工作目录](#临时输出与正式交付)，把 `INPUTS` 设为上述输入目录的绝对路径。以下命令均从源码根目录运行，`sudo` 须保留当前工作目录。构建和封包需要 root；封包输出默认归 root 所有，若当前用户没有读取权限，请由构建管理员复核。两个输出目录必须不同且均不存在，父目录须已存在。
 

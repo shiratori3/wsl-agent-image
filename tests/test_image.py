@@ -46,8 +46,6 @@ class ImageTests(unittest.TestCase):
         self.put("usr/lib/os-release", 'ID={id}\nVERSION_ID="{version}"\nVERSION_CODENAME={codename}\n'.format(**image.SPEC))
         (self.root / "etc/os-release").symlink_to("../usr/lib/os-release")
         packages = ["dpkg", "libatomic1"]
-        if self.distro == "debian-13":
-            packages.extend(("chromium", "chromium-sandbox"))
         self.put("var/lib/dpkg/status", "".join(
             f"Package: {name}\nStatus: install ok installed\nArchitecture: amd64\n\n"
             for name in packages))
@@ -62,6 +60,8 @@ class ImageTests(unittest.TestCase):
             (self.root / startup).chmod(0o644)
         for path in (*image.REQUIRED_FILES, *image.EXECUTABLES):
             self.put(path, "fixture\n")
+            if path in image.LIGHTPANDA_FILES:
+                (self.root / path).chmod(0o644)
             if path in image.EXECUTABLES:
                 (self.root / path).chmod(0o755)
         for path, (_, mode) in image.TOOL_FILES.items():
@@ -166,6 +166,7 @@ image.CHEZ_FILES = {k: (hashlib.sha256(b'fixture\\n').hexdigest(), mode)
 image.TOOL_FILES = {k: (hashlib.sha256(b'fixture\\n').hexdigest(), mode)
                     for k, (_, mode) in image.TOOL_FILES.items()}
 image.OPTIONAL_FILES = {k: hashlib.sha256(k.encode()).hexdigest() for k in image.OPTIONAL_FILES}
+image.LIGHTPANDA_FILES = dict.fromkeys(image.LIGHTPANDA_FILES, hashlib.sha256(b'fixture\\n').hexdigest())
 sys.exit(image.main())
 """
         profile = [] if self.profile == "full" else ["--profile", self.profile]
@@ -200,12 +201,12 @@ sys.exit(image.main())
         if self.distro == "ubuntu-24.04":
             self.assertIn("仅供本人内部试装", notice)
             self.assertIn("未做 Windows 或 WSL 实机验证", notice)
-            for text in ("Windows Chrome", "http://localhost:5173/", "F12", "保留 WSLg", "不预装 Linux Chromium",
+            for text in ("http://localhost:5173/",
                          "未接入部署向导", "旧说明", "当前向导已支持该包"):
                 self.assertIn(text, detail)
-        else:
-            self.assertIn("预装 Chromium 及其沙箱", detail)
-            self.assertIn("just -g config run chromium --ozone-platform=x11", detail)
+        for text in ("Windows", "F12", "WSLg", "Lightpanda"):
+            self.assertIn(text, detail)
+        self.assertNotIn("just -g config run chromium", detail)
         for path, text in docs.items():
             self.assertIn(spec["title"], text)
             self.assertIn(f"`{win_archive}`", text, path)
@@ -227,9 +228,20 @@ sys.exit(image.main())
         for name in image.DOCUMENTS[1:]:
             self.assertIn(f"]({name}", docs[root / "请先阅读.md"])
 
-    def test_debian_still_requires_chromium(self):
-        (self.root / "usr/bin/chromium").unlink()
-        self.assertIn("缺少必要文件：usr/bin/chromium", self.pack().stderr)
+    def test_debian_rejects_chromium(self):
+        self.put("usr/bin/chromium", "obsolete")
+        self.assertIn("已移除的浏览器", self.pack().stderr)
+
+    def test_lightpanda_locked_bytes(self):
+        for name in image.LIGHTPANDA_FILES:
+            path = self.root / name
+            path.write_bytes(b"tampered")
+            self.assertIn("Lightpanda 制品摘要不符", self.pack().stderr)
+            path.write_bytes(b"fixture\n")
+            mode = path.stat().st_mode & 0o777
+            path.chmod(0o641 if name in image.EXECUTABLES else 0o744)
+            self.assertIn("Lightpanda 文件类型、属主或权限不符", self.pack().stderr)
+            path.chmod(mode)
 
     def test_document_templates_and_optional_zed(self):
         docs = self.base / "docs"

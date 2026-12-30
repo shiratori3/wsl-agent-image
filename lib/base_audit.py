@@ -135,7 +135,11 @@ def inspect_base(path: Path, digest: str, distro: str) -> str:
     _check_release(data, spec)
     _check_accounts(data)
     packages = _packages(data[STATUS])
-    native = "chromium" in packages and "chromium-sandbox" in packages
-    return (f"{distro} {spec['codename']} amd64，SHA-256={digest.lower()}，{keyring} 存在，"
-            f"原生 chromium + chromium-sandbox 包：{'齐全' if native else '不齐全'}，"
-            f"chromium-browser（Snap 过渡，不计入原生）：{'已安装' if 'chromium-browser' in packages else '未安装'}")
+    check_browser_packages(packages)
+    return f"{distro} {spec['codename']} amd64，SHA-256={digest.lower()}，{keyring} 存在"
+
+
+def check_browser_packages(packages):
+    removed = {"chromium", "chromium-common", "chromium-sandbox", "chromium-browser", "libopenh264-8"}
+    if unexpected := packages & removed:
+        raise ValueError("含已移除的浏览器包：" + ", ".join(sorted(unexpected)))

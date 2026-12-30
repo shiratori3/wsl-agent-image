@@ -90,6 +90,8 @@ class ArchiveApps(unittest.TestCase):
             builder["SOURCES"][name] = ("fixture", sha(name.encode()))
             (self.apps / name).write_text(name)
         app.LIBGIT2_SHA256 = builder["SOURCES"][app.LIBGIT2_SOURCE][1]
+        app.LIGHTPANDA_SOURCE_SHA256 = builder["SOURCES"][app.LIGHTPANDA_SOURCE][1]
+        app.LIGHTPANDA_LICENSE_SHA256 = builder["NOTICES"]["lightpanda"][1]
         components = self.cache / "components"
         components.mkdir()
         packages = {}
@@ -146,6 +148,7 @@ class ArchiveApps(unittest.TestCase):
                     self.assertEqual(items[git + "link"], (None, 0o777, 1000, "zinit.zsh"))
                     self.assertNotIn(str(work), items[git + ".git/config"][0].read_text())
                     self.assertEqual(items[local + "bin/bunx"], (None, 0o777, 1000, "bun"))
+                    self.assertEqual(items[local + "bin/lightpanda"][1:], (0o755, 1000, None))
                     node = local + f"share/mise/installs/node/{app.NODE}/bin/"
                     self.assertEqual(items[node + "npm"][3], "../lib/node_modules/npm/bin/npm-cli.js")
                     self.assertTrue(items[node + "node"][1] & 0o100)

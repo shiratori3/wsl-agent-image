@@ -139,7 +139,7 @@ class Apps(unittest.TestCase):
         source.mkdir()
         paths = {role: source / name for name, role in app.FILES.items()}
         # 各类归档使用真实 tar/zip/git 逻辑，应用程序本体全部是不会执行的 fixture。
-        for name in ("mise", "magpie"):
+        for name in ("mise", "magpie", "lightpanda"):
             file(paths[name])
         for name, version in (("node", app.NODE), ("node-dsh", app.NODE_DSH)):
             directory = root / name / f"node-v{version}-linux-x64"
@@ -195,6 +195,7 @@ class Apps(unittest.TestCase):
             file(root / "licenses" / f"{name}.txt")
         file(root / "licenses/gitstatus-v1.5.4-source.tar.gz")
         lib_source = file(root / "licenses" / app.LIBGIT2_SOURCE)
+        browser_source = file(root / "licenses" / app.LIGHTPANDA_SOURCE)
         archive(root / "licenses", paths["licenses"])
         manifest = source / "SHA256SUMS"
         manifest.write_text("".join(f"{sha(path)}  {path.name}\n" for path in paths.values()))
@@ -210,6 +211,8 @@ class Apps(unittest.TestCase):
             patch.object(app, "UPSTREAM_SHA256", {role: sha(paths[role]) for role in app.UPSTREAM_SHA256}),
             patch.object(app, "MODEL_SHA256", model_digests),
             patch.object(app, "LIBGIT2_SHA256", sha(lib_source)),
+            patch.object(app, "LIGHTPANDA_SOURCE_SHA256", sha(browser_source)),
+            patch.object(app, "LIGHTPANDA_LICENSE_SHA256", sha(root / "licenses/lightpanda.txt")),
             patch.multiple(app, HOME=home, MISE=home / ".local/share/mise", ZINIT=home / ".local/share/zinit",
                            MAGPIE=home / ".config/magpie", UNITS=home / ".config/systemd/user",
                            BETTER_PASEO_TREE=app.better_paseo_digest(plugin),
@@ -259,6 +262,7 @@ class Apps(unittest.TestCase):
         self.assertEqual(paths, [f"Environment=PATH=%h/.local/bin:%h/.local/share/mise/installs/node/{app.NODE}/bin:"
                                  "%h/.local/share/mise/shims:%h/.local/share/pnpm/bin:/usr/local/bin:/usr/bin:/bin"])
         self.assertEqual((home / ".local/share/mise/shims/node").resolve(strict=True), home / ".local/bin/mise")
+        self.assertEqual(sha(home / ".local/bin/lightpanda"), sha(snapshots / "lightpanda"))
         self.assertTrue((home / ".local/share/pnpm/bin/paseo").resolve(strict=True).is_file())
         self.assertTrue((home / ".local/lib/dsh/node/bin/node").is_file())
         for name in ("LICENSE", "LICENSE-ENGINE"):

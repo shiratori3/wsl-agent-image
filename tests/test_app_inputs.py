@@ -88,7 +88,9 @@ class InputsTest(unittest.TestCase):
 
     def test_build(self):
         self.assertEqual(set(builder.URLS), set(app.UPSTREAM_SHA256))
-        self.assertEqual(len(app.FILES), 17)
+        self.assertEqual(len(app.FILES), 18)
+        self.assertEqual(builder.URLS["lightpanda"],
+                         "https://github.com/lightpanda-io/browser/releases/download/1.0.11/lightpanda-x86_64-linux")
         calls = []
         npm = []
         source = self.root / builder.BETTER_SOURCE

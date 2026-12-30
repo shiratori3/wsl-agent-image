@@ -8,7 +8,7 @@ SYSTEM_PACKAGES=(
   ca-certificates gpg systemd systemd-sysv dbus-user-session libpam-systemd
   zsh git openssh-client curl unzip rsync ripgrep file zip man-db lsof tmux
   btop vim less jq iproute2 iputils-ping xz-utils
-  python3 python3-bcrypt dnsmasq-base bind9-dnsutils sudo
+  python3 python3-bcrypt dnsmasq-base bind9-dnsutils sudo libatomic1
 )
 DOCKER_PACKAGES=(docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin)
 
@@ -27,12 +27,11 @@ case "$AGENT_PROFILE" in full|agent|core) ;; *) die "未知配置：$AGENT_PROFI
 case "$AGENT_DISTRO" in
   debian-13)
     OS_ID=debian OS_VERSION=13 OS_SUITE=trixie IMAGE_NAME=debian13-agent SYSTEM_LOCK=system.lock
-    SYSTEM_PACKAGES+=(du-dust just chromium chromium-sandbox)
+    SYSTEM_PACKAGES+=(du-dust just)
     ;;
   ubuntu-24.04)
     OS_ID=ubuntu OS_VERSION=24.04 OS_SUITE=noble IMAGE_NAME=ubuntu2404-agent SYSTEM_LOCK=system.ubuntu-24.04.lock
-    # 独立版 pnpm 在 Noble 上动态加载 libatomic.so.1，其他系统包不保证带入。
-    SYSTEM_PACKAGES+=(ubuntu-keyring libatomic1)
+    SYSTEM_PACKAGES+=(ubuntu-keyring)
     ;;
   *) die "未知发行版：$AGENT_DISTRO" ;;
 esac

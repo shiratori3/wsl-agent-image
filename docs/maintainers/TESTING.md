@@ -73,7 +73,13 @@ powershell.exe -NoProfile -NonInteractive -File .\tests\test_preview_wsl.ps1
 
 ## 验收最终交付包
 
-以下以 Debian 为例，保留 Chromium 沙箱验收。Ubuntu 使用本产品归档、向导和 `ubuntu2404-agent`，验收时改查 WSLg 及 Windows Chrome 经 localhost 和 F12 手动调试，不要求 Linux Chromium 或沙箱包。第 1 步是离线复核；后续步骤会在真实主机上注册实例、写入用户数据或启动服务，不能用离线结果代替。
+以下以 Debian 为例；Ubuntu 使用本产品归档、向导和 `ubuntu2404-agent`。两产品母版不预装 GUI，也不含 Chromium、OpenH264 或其专属依赖；按各产品核查包集合、程序数据及各档归档，不能以旧记录代替。分别验 WSLg；人工可视化用 Windows 宿主浏览器访问 `http://localhost:<端口>` 并按 `F12`，依赖 `localhostForwarding=true`，不要擅自修改现有 WSL 配置。不要求 Linux Chromium 沙箱验收；这不改变前述 Full 运行层的 Landlock 和 `libseccomp.so.2` 隔离要求。第 1 步是离线复核；后续步骤会在真实主机上注册实例、写入用户数据或启动服务，不能用离线结果代替。
+
+两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0）用于自动化，按锁与许可核对来源、制品和对应源码，并分别验证无头 CDP/Playwright 的实际兼容范围；目前尚未实测。它不是图形浏览器，不自启，不能替代 Windows 宿主浏览器的图形调试验收。上游使用方式如下，尚未实测，仅绑定回环地址，不向网络暴露端口：
+
+```bash
+LIGHTPANDA_DISABLE_TELEMETRY=true lightpanda serve --host 127.0.0.1 --port 9222
+```
 
 以下服务、配置历史和内存项针对 Full。精简档应改验对应档位的首次改密、绑定、系统 Docker 默认状态、命令与组件存在或缺席，以及同发行版同档位升级边界，不将不存在的服务或模板历史作为验收项。分别记录实测条件，不能用 Full 的结果推断其他档位。
 
@@ -81,7 +87,7 @@ powershell.exe -NoProfile -NonInteractive -File .\tests\test_preview_wsl.ps1
 2. 导入会注册新的 WSL 实例并创建虚拟磁盘。用**最终 `.tar.gz`** 在清单指定的 WSL Dashboard 中选择本地 RootFS，换名导入到独立空目录。记录测试实例名和 Dashboard 版本，核对默认用户 `agent`。**在 Dashboard 或 Zed 手动选择测试实例名，不要用向导选 `3` 或双击 `Start-Zed.cmd`**，这两个入口固定指向产品默认实例，可能打开正式实例。
    对换名副本，先按交付包内 `files/常见问题与排障.md` 的“绑定 Windows 命令”[手动绑定](WINDOWS-WIZARD.md#启动与便携工具)。只改 `$distro`，不改程序路径，不执行源码占位符。确认编辑器后台命令不会触发初始化，再打开测试副本的交互终端，确认直接出现本实例改密提示。检查 `command -v wsl.exe powershell.exe cmd.exe clip.exe explorer.exe` 均指向 `/usr/local/bin/`，终端 `PATH` 未自动追加 Windows 目录。
 3. 在测试副本完成初始化，核对两个账号均已设置密码、重复开终端不再要求改密。**先不要重启**：首次启动时 linger 可能因强制改密而遇到 `224/PAM`。确认改密后 `systemctl is-active user@1000.service` 和 `systemctl --user is-active paseo.service magpie-windows-web.service` 均返回 `active`，并检查本机服务端口。再仅重启**该副本**，复查服务。以 `agent` 执行 `sudo -k` 后 `sudo -n true` 应拒绝，`sudo whoami` 使用 `agent` 密码应输出 `root`；最后执行 `sudo -k`。确认 `id -nG` 包含 `sudo`、不含 `docker`。
-   确认 Paseo 和 Magpie 用户服务启动，Windows `localhost:6768` 和 `localhost:3431` 认证访问正常。在 Paseo 插件设置确认 `better-paseo` 已运行，检查 Tasks 看板、时间线与代码高亮；在 Magpie 中确认四款社区插件加载成功且供应商账号均未登录。检查首次完成与再次登录的凭据展示边界，不留存凭据输出。确认容器服务没有自动启动，并用最小测试核对 runtime、Chromium 沙箱和默认 DNS。
+   确认 Paseo 和 Magpie 用户服务启动，Windows `localhost:6768` 和 `localhost:3431` 认证访问正常。在 Paseo 插件设置确认 `better-paseo` 已运行，检查 Tasks 看板、时间线与代码高亮；在 Magpie 中确认四款社区插件加载成功且供应商账号均未登录。检查首次完成与再次登录的凭据展示边界，不留存凭据输出。确认容器服务没有自动启动，并用最小测试核对 runtime 和默认 DNS。
    在首次改密后及冷启动后验证 `just -g service opencode status`，分别从终端和 Paseo 打开 OpenCode，确认共享服务 PID 一致、工具桥可用；另验先有终端服务时再启动 Paseo 不会另建服务。保存工作、确认无并发后再验证 Paseo 重启不停止共享服务。发现和实际接入分别记录。
    在改密后及冷启动后对照 `just -g memory limits`、`status`、`top` 和 `/proc/<PID>/cgroup`，核对三项服务与外部端点的归属、祖先委派、`memory.high`、`memory.swap.max` 和 `memory.max`。两档切换、单项覆盖和双项重置会写入限额配置，只在测试副本中验证。保存时已有会话应保持；检查无 Swap 或接口缺失时的提示。只读快照及离线测试不能证明高负载下的响应性。
 4. 检查初次设置仅出现一次，`git -C ~/.local/share/chezmoi remote` 初始为空；验证默认无代理、跳过选装、再次进入配置中心和取消恢复。真实代理、订阅和 CLI 登录会联网，可能留下订阅内容与登录凭据。单独使用测试账号验证，不记录密钥；确认切回无代理后新终端及新启动的用户服务不再使用旧地址。

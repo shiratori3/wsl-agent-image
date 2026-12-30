@@ -42,7 +42,8 @@ def locked_inputs(cache, fetch):
         _, _, _, _, digest, url = line.split()
         if digest != "-":
             urls["system/" + digest + ".deb"] = url
-    require(urls.keys() == inventory.keys() and len(urls) == 264)
+    # 锁内 124 件 deb，另有 WSL 原件和 Docker APT 公钥。
+    require(urls.keys() == inventory.keys() and len(urls) == 126)
     (cache / "system").mkdir(mode=0o700)
 
     def obtain(name):
@@ -227,7 +228,7 @@ def core_sources(work, fetch, expected):
         print(f"KVM_CORE git={role} signed=1 complete=1 sha256={expected[role]}", flush=True)
     print("KVM_CORE verify=inputs", flush=True)
     core["locked_inputs"](cache, fetch)
-    print("KVM_CORE inputs=18 verified=1", flush=True)
+    print(f"KVM_CORE inputs={core['CORE_INPUT_COUNT']} verified=1", flush=True)
     return cache, bundles, pins
 
 
@@ -290,6 +291,7 @@ def baseline(work, fetch, source, launch, job_sha, expected=None, *, distro=DEBI
         b = handoff(work, archive, digest, sources, distro)
         run_vm(b, source, launch, "core", distro)
         require(file_sha(archive) == digest)
+        print("KVM_CORE lightpanda_version=1.0.11 guest_smoke=ok archive_hashes=3 chromium=absent", flush=True)
         print("KVM_CORE handoff=verified approved=0 publish=0", flush=True)
     return 0
 

@@ -53,20 +53,21 @@ class BaseAuditTests(unittest.TestCase):
     def test_debian(self):
         self.files[DEBIAN] = "debian-archive-keyring.pgp"
         self.files[DEBIAN[:-3] + "pgp"] = b"keyring"
-        self.files[STATUS] += package("chromium") + package("chromium-sandbox")
         result = inspect_base(self.path, self.archive().upper(), "debian-13")
         self.assertIn("trixie amd64", result)
-        self.assertIn("包：齐全", result)
+        self.files[STATUS] += package("chromium") + package("chromium-sandbox")
+        with self.assertRaisesRegex(ValueError, "已移除"):
+            inspect_base(self.path, self.archive(), "debian-13")
 
     def test_ubuntu_gzip_snap(self):
         self.files[UBUNTU] = self.files.pop(DEBIAN)
         self.files[RELEASE] = self.files["etc/os-release"] = (
             b'ID=ubuntu\nVERSION_ID="24.04"\nVERSION_CODENAME=noble\n')
-        self.files[STATUS] += package("chromium-browser") + package("snapd")
         result = inspect_base(self.path, self.archive(mode="w:gz"), "ubuntu-24.04")
         self.assertIn("noble amd64", result)
-        self.assertIn("包：不齐全", result)
-        self.assertIn("Snap 过渡，不计入原生）：已安装", result)
+        self.files[STATUS] += package("chromium-browser") + package("snapd")
+        with self.assertRaisesRegex(ValueError, "已移除"):
+            inspect_base(self.path, self.archive(mode="w:gz"), "ubuntu-24.04")
 
     def test_digest_and_format(self):
         digest = self.archive()

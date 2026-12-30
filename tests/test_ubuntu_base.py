@@ -65,7 +65,8 @@ check_base ./os-release
         self.assertTrue({"ubuntu-keyring", "ripgrep", "dnsmasq-base", "libatomic1"} <= packages)
         self.assertFalse({"just", "du-dust", "chromium", "chromium-sandbox", "chromium-browser", "snapd"} & packages)
         debian = set(self.shell('printf "%s\\n" "${SYSTEM_PACKAGES[@]}"', distro="debian-13").split())
-        self.assertTrue({"just", "du-dust", "chromium", "chromium-sandbox"} <= debian)
+        self.assertTrue({"just", "du-dust", "libatomic1"} <= debian)
+        self.assertFalse({"chromium", "chromium-sandbox", "libopenh264-8", "mousepad"} & (debian | packages))
 
     def test_missing_lock_tools_and_unlocked_phases_block_before_changes(self):
         (self.root / "system.lock").write_text("Debian fixture\n")

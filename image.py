@@ -82,7 +82,7 @@ AGENT = "home/agent/"
 MAX_CONFIG_SIZE = 1024 * 1024
 EXECUTABLES = (
     "usr/bin/zsh", "usr/lib/systemd/systemd", "usr/bin/docker", TEAM["CHEZ"],
-    *(("usr/bin/chromium",) if SPEC["native_chromium"] else ()),
+    AGENT + ".local/bin/lightpanda",
     "usr/bin/git", "usr/bin/just", "usr/sbin/dnsmasq", f"usr/local/bin/{SLUG}-help", INIT, TERMINAL,
     WSLG_RESTART, WINDOWS_BIND,
     AGENT + ".local/bin/mise", AGENT + ".local/bin/bun", AGENT + ".local/bin/uv",
@@ -98,6 +98,11 @@ PACKAGE_SOURCES = {
     AGENT + ".config/pip/pip.conf": "pip.conf",
 }
 PROVISION = runpy.run_path(str(HERE / "assets/apps/provision.py"))
+LIGHTPANDA_FILES = {
+    AGENT + ".local/bin/lightpanda": PROVISION["UPSTREAM_SHA256"]["lightpanda"],
+    AGENT + f".local/share/doc/{SLUG}-apps/lightpanda.txt": PROVISION["LIGHTPANDA_LICENSE_SHA256"],
+    AGENT + f".local/share/doc/{SLUG}-apps/" + PROVISION["LIGHTPANDA_SOURCE"]: PROVISION["LIGHTPANDA_SOURCE_SHA256"],
+}
 PASEO_PLUGINS = AGENT + ".local/share/paseo-plugins/"
 BETTER_PASEO_ID = PROVISION["BETTER_PASEO_ID"]
 BETTER_PASEO_TREE = PROVISION["BETTER_PASEO_TREE"]
@@ -121,6 +126,7 @@ MAGPIE_CONFIG = AGENT + ".config/magpie/plugins.json"
 MAGPIE_PLUGIN_FILES = ("package.json", "index.mjs", "opencode.mjs", "opencode2.mjs", "README.md", "LICENSE")
 REQUIRED_FILES = (
     TEAM["LICENSE"],
+    AGENT + f".local/share/doc/{SLUG}-apps/" + PROVISION["LIGHTPANDA_SOURCE"],
     f"etc/systemd/system/{SLUG}-dnsmasq.service",
     f"etc/{SLUG}-dnsmasq.conf",
     AGENT + ".zshrc", AGENT + ".p10k.zsh", AGENT + ".tmux.conf",
@@ -134,6 +140,7 @@ UNIT_PATH = AGENT + ".config/systemd/user/"
 SERVICE_UNITS = ("paseo.service", "magpie-windows-web.service")
 USER_UNITS = SERVICE_UNITS if FULL else ()
 if FULL:
+    REQUIRED_FILES += (AGENT + f".local/share/doc/{SLUG}-apps/lightpanda.txt",)
     EXECUTABLES += tuple(AGENT + ".local/bin/" + name for name in
                          ("paseo-password", "magpie-password", "magpie-open", "magpie", "dsh"))
     REQUIRED_FILES += (
@@ -355,6 +362,9 @@ def verify_image(path, *, locked=False):
         for item in archive:
             name = archive_name(item.name)
             check(name not in members, f"归档成员重复：{name}")
+            check(name not in ("usr/bin/chromium", "usr/bin/chromium-browser", "snap/bin/chromium")
+                  and not name.startswith(("usr/lib/chromium/", "var/lib/snapd/snaps/chromium_")),
+                  f"发现已移除的浏览器：{name}")
             if item.islnk():
                 archive_name(item.linkname)
             members[name] = item
@@ -380,8 +390,8 @@ def verify_image(path, *, locked=False):
                 if locked:
                     runpy.run_path(str(HERE / "lib/baseline.py"))["check_packages"](status, DISTRO)
                 installed = BASE_AUDIT["_packages"](status)
-                if DISTRO == "ubuntu-24.04":
-                    check("libatomic1" in installed, "缺少 pnpm 所需的 libatomic1")
+                BASE_AUDIT["check_browser_packages"](installed)
+                check("libatomic1" in installed, "缺少 pnpm 所需的 libatomic1")
             if name == "etc/os-release":
                 if item.issym():
                     check(item.linkname in ("../usr/lib/os-release", "/usr/lib/os-release"), "os-release 链接不符")
@@ -417,6 +427,15 @@ def verify_image(path, *, locked=False):
                 with archive.extractfile(item) as src:
                     check(hashlib.file_digest(src, "sha256").hexdigest() == expected,
                           f"{label} 制品摘要不符：{name}")
+            if name in LIGHTPANDA_FILES:
+                owner = TEAM_FILES[AGENT + ".zshrc"][2]
+                valid_mode = (item.mode == 0o755 if name in EXECUTABLES
+                              else item.mode & 0o400 and not item.mode & 0o7133)
+                check(item.isfile() and item.uid == item.gid == owner and valid_mode,
+                      f"Lightpanda 文件类型、属主或权限不符：{name}")
+                with archive.extractfile(item) as src:
+                    check(hashlib.file_digest(src, "sha256").hexdigest() == LIGHTPANDA_FILES[name],
+                          f"Lightpanda 制品摘要不符：{name}")
             if name.startswith(TEAM["OPTIONAL"]) and name != TEAM["OPTIONAL"] + "licenses":
                 check(name in OPTIONAL_FILES and item.isfile() and item.mode == 0o644,
                       f"离线附件名称、类型或权限不符：{name}")

@@ -71,9 +71,11 @@ class CoreTrialTests(unittest.TestCase):
 
         K["locked_inputs"](self.cache, fetch)
         self.assertEqual(urls.keys(), self.inventory.keys())
-        self.assertEqual(len(set(urls.values())), 18)
+        self.assertEqual(len(set(urls.values())), 21)
         self.assertTrue(any(url.startswith("https://nodejs.org/dist/") for url in urls.values()))
-        self.assertEqual(sum("raw.githubusercontent.com" in url for url in urls.values()), 9)
+        self.assertEqual(sum("raw.githubusercontent.com" in url for url in urls.values()), 10)
+        self.assertIn("https://codeload.github.com/lightpanda-io/browser/tar.gz/"
+                      "6e6e18813f52794f00bf1809cd60f4798e3e4992", urls.values())
 
     def prepare(self):
         return K["prepare"](self.job, self.archive, self.digest, self.cache, self.bundles, self.pins)

@@ -8,7 +8,7 @@ import runpy
 
 
 LIB = Path(__file__).resolve().parent
-SYSTEM_SHA256 = "09052345523ac564bd09feacbd9bd352dc8b48de8de745aa90b71d48bf188b63"
+SYSTEM_SHA256 = "4ec0643d64320495966476bf0d92d09d1f20fe18fceb76eda5004753f742c3c0"
 BASE = "Debian_WSL_AMD64_v1.26.0.0.wsl"
 BASE_SHA256 = "5ec7dc68216e75d1d4d4761474e99d8461a98d316537110314b137122a879e0f"
 DOCKER = {"containerd.io", "docker-buildx-plugin", "docker-ce", "docker-ce-cli", "docker-compose-plugin"}
@@ -71,7 +71,7 @@ def _core():
     inputs = runpy.run_path(str(LIB / "app_inputs.py"))
     app = inputs["app"]
     roles = plan["roles"]
-    upstream = {"mise", "node", "pnpm", "bun", "uv", "gitstatusd"}
+    upstream = {"mise", "node", "pnpm", "bun", "uv", "lightpanda", "gitstatusd"}
     if roles != upstream | {"zinit", "p10k", "licenses"} or plan["packages"] != {"chezmoi"}:
         raise ValueError("Core 选材已变化，需要复核")
     files = {}
@@ -80,7 +80,7 @@ def _core():
     # Node 许可在主归档内，uv 的两份原件在制备时才合并。
     notices = app.license_roles(roles)
     if notices != roles - {"licenses"} or set(inputs["SOURCES"]) != {
-            "gitstatus-v1.5.4-source.tar.gz", app.LIBGIT2_SOURCE}:
+            "gitstatus-v1.5.4-source.tar.gz", app.LIBGIT2_SOURCE, app.LIGHTPANDA_SOURCE}:
         raise ValueError("Core 许可或对应源码已变化，需要复核")
     for role in (notices - {"node"}) | {"uv-apache"}:
         digest = inputs["NOTICES"][role][1]

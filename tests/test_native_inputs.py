@@ -37,7 +37,7 @@ class NativeInputsTests(unittest.TestCase):
                          "1500c1f56fa9e26b9b8f42452a553675796ade0807cdce11975eb98170b3a570")
         rows = (ROOT / "lib/system.lock").read_text().splitlines()
         external = [row.split()[4] for row in rows if not row.endswith(" - -")]
-        self.assertEqual(len(external), 262)
+        self.assertEqual(len(external), 124)
         self.assertEqual(files, {f"system/{digest}.deb": digest for digest in external})
         with patch.object(Path, "read_bytes", return_value=b"adduser 3.152 all manual - -\n"):
             with self.assertRaisesRegex(ValueError, "摘要"):
@@ -63,12 +63,12 @@ class NativeInputsTests(unittest.TestCase):
         files = inventory("core")
         inputs = runpy.run_path(str(ROOT / "lib/app_inputs.py"))
         expected = {}
-        for role in ("node", "mise", "pnpm", "bun", "uv", "gitstatusd"):
+        for role in ("node", "mise", "pnpm", "bun", "uv", "gitstatusd", "lightpanda"):
             expected["apps/" + inputs["NAMES"][role]] = inputs["app"].UPSTREAM_SHA256[role]
-        for role in ("mise", "pnpm", "bun", "uv", "uv-apache", "gitstatusd", "p10k", "zinit"):
+        for role in ("mise", "pnpm", "bun", "uv", "uv-apache", "gitstatusd", "p10k", "zinit", "lightpanda"):
             digest = inputs["NOTICES"][role][1]
             expected[f"apps/license-{role}-{digest}.txt"] = digest
-        for name in ("gitstatus-v1.5.4-source.tar.gz", inputs["app"].LIBGIT2_SOURCE):
+        for name in ("gitstatus-v1.5.4-source.tar.gz", inputs["app"].LIBGIT2_SOURCE, inputs["app"].LIGHTPANDA_SOURCE):
             expected["apps/" + name] = inputs["SOURCES"][name][1]
         package = json.loads((ROOT / "components.lock.json").read_bytes())["packages"]["chezmoi"]
         expected["components/" + Path(package["url"]).name] = package["download_sha256"]

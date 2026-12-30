@@ -18,6 +18,41 @@ P = runpy.run_path(str(ROOT / "lib/native_probe.py"))
 
 
 class LiveTests(unittest.TestCase):
+    def test_locked_inputs(self):
+        # 使用真实系统锁、原件名和 URL，只将下载内容和期望摘要替换为合成字节。
+        names = LIVE["INPUTS"]["inventory"]("baseline")
+        inventory = {name: hashlib.sha256(name.encode()).hexdigest() for name in names}
+        urls = {}
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(LIVE["INPUTS"], inventory=lambda stage: inventory), \
+                patch("builtins.print") as output:
+            cache = Path(tmp)
+
+            def fetch(url, dest, limit):
+                name = dest.relative_to(cache).as_posix()
+                urls[name] = url
+                dest.write_bytes(name.encode())
+                dest.chmod(0o600)
+
+            LIVE["locked_inputs"](cache, fetch)
+            self.assertEqual(urls.keys(), names.keys())
+            self.assertEqual(len(set(urls.values())), len(names))
+            self.assertTrue(all(url.startswith("https://") for url in urls.values()))
+            output.assert_called_once_with(f"KVM_LIVE inputs={len(names)} bytes={sum(map(len, names))}", flush=True)
+            inventory.pop("system/docker.asc")
+            with self.assertRaises(ValueError):
+                LIVE["locked_inputs"](cache, Mock(side_effect=AssertionError))
+
+    def test_core_input_report(self):
+        core = runpy.run_path(str(ROOT / "lib/kvm_core.py"))
+        core["locked_inputs"] = Mock()
+        git = {"prepare": Mock(return_value={}), "AUDIT": {"UPSTREAM": {}}}
+        count = len(LIVE["INPUTS"]["inventory"]("core"))
+        with tempfile.TemporaryDirectory() as tmp, patch("runpy.run_path", side_effect=[git, core]), \
+                patch("builtins.print") as output:
+            LIVE["core_sources"](Path(tmp), None, {})
+            core["locked_inputs"].assert_called_once_with(Path(tmp) / "core-cache", None)
+            output.assert_called_with(f"KVM_CORE inputs={count} verified=1", flush=True)
+
     def test_shutdown(self):
         replies = [{"return": {}}, {"return": {"enabled": True, "present": True}},
                    {"event": "SHUTDOWN", "data": {"guest": True, "reason": "guest-shutdown"}}]

@@ -40,7 +40,7 @@ class ProfileInputs(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory(dir=tmp, prefix="profile-inputs-")))
 
     def test_plans(self):
-        core = {"mise", "node", "pnpm", "bun", "uv", "gitstatusd", "zinit", "p10k", "licenses"}
+        core = {"mise", "node", "pnpm", "bun", "uv", "lightpanda", "gitstatusd", "zinit", "p10k", "licenses"}
         self.assertEqual(plan("core")["roles"], core)
         self.assertEqual(plan("agent")["roles"], core | {"opencode", "rtk"})
         self.assertEqual(plan("full")["roles"], set(builder.app.FILES.values()))
@@ -153,6 +153,9 @@ class ProfileInputs(unittest.TestCase):
             app.snapshot(inputs, raw, roles)
         app.UPSTREAM_SHA256 = {r: app.digest(inputs / builder.NAMES[r]) for r in roles & app.UPSTREAM_SHA256.keys()}
         app.LIBGIT2_SHA256 = app.digest(inputs.parent / "cache" / app.LIBGIT2_SOURCE)
+        app.LIGHTPANDA_SOURCE_SHA256 = app.digest(inputs.parent / "cache" / app.LIGHTPANDA_SOURCE)
+        app.LIGHTPANDA_LICENSE_SHA256 = app.digest(
+            inputs.parent / "cache" / f"license-lightpanda-{app.LIGHTPANDA_LICENSE_SHA256}.txt")
         missing = inputs / builder.NAMES["opencode" if profile == "agent" else "mise"]
         missing.rename(root / missing.name)
         with self.assertRaisesRegex(ValueError, "缺少必需输入"):
@@ -172,12 +175,14 @@ class ProfileInputs(unittest.TestCase):
         app.HOME, app.MISE, app.ZINIT = home, home / ".local/share/mise", home / ".local/share/zinit"
         runtimes = app.prepare(raw, stage, roles)
         app.publish(raw, stage, runtimes, os.getuid(), os.getgid(), roles)
-        tools = {"mise", "bun", "bunx", "uv", "uvx"} | ({"rtk", "opencode"} & roles)
+        tools = {"mise", "bun", "bunx", "uv", "uvx", "lightpanda"} | ({"rtk", "opencode"} & roles)
         self.assertEqual({p.name for p in (home / ".local/bin").iterdir()}, tools)
         self.assertTrue((app.MISE / "shims/node").is_file())
         self.assertTrue((home / ".config/mise/config.toml").is_file())
         slug = reproduce.TARGETS["target"](distro)["slug"]
         notes = home / f".local/share/doc/{slug}-apps"
+        self.assertEqual(app.digest(notes / app.LIGHTPANDA_SOURCE), app.LIGHTPANDA_SOURCE_SHA256)
+        self.assertEqual(app.digest(notes / "lightpanda.txt"), app.LIGHTPANDA_LICENSE_SHA256)
         self.assertEqual({p.stem for p in notes.glob("*.txt")}, roles - {"licenses"})
         for path in (".paseo", ".config/systemd", ".config/magpie", ".local/share/magpie",
                      ".local/share/pnpm", ".local/lib/dsh", ".local/share/paseo-plugins"):

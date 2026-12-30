@@ -26,6 +26,11 @@ P10K = "romkatv---powerlevel10k"
 NODE = "22.23.1"
 NODE_DSH = "24.22.2"
 PNPM = "11.15.1"
+LIGHTPANDA_VERSION = "1.0.11"
+LIGHTPANDA_REV = "6e6e18813f52794f00bf1809cd60f4798e3e4992"
+LIGHTPANDA_SOURCE = f"lightpanda-{LIGHTPANDA_VERSION}-source.tar.gz"
+LIGHTPANDA_SOURCE_SHA256 = "77d9fbbff88815ed3ab9313607482cde7a778990014d716826ef6a700f117ffd"
+LIGHTPANDA_LICENSE_SHA256 = "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef"
 PASEO = "0.22.4"
 MAGPIE_VERSION = "0.1.7897"
 OPENCODE_CLIENT = "2.0.10"
@@ -46,6 +51,7 @@ FILES = {
     f"pnpm-{PNPM}-linux-x64.tar.gz": "pnpm",
     "bun-v1.4.2-linux-x64-baseline.zip": "bun",
     "uv-0.11.28-x86_64-unknown-linux-gnu.tar.gz": "uv",
+    f"lightpanda-{LIGHTPANDA_VERSION}-x86_64-linux": "lightpanda",
     "rtk-v1.3.0-x86_64-unknown-linux-musl.tar.gz": "rtk",
     "opencode-v2.4.5-linux-x64.tar.gz": "opencode",
     f"magpie-v{MAGPIE_VERSION}-cli-linux-amd64": "magpie",
@@ -69,6 +75,7 @@ UPSTREAM_SHA256 = {
     "pnpm": "0c1373b6390f6b89ff8b896d3647c9826577ddc49173a2f732da69b36569f9e0",
     "bun": "c678040f14fe0440eb839d37cbd0ce4c051a32da72806ac97de6a6aab6bf728f",
     "uv": "e490a6464492183c5d4534a5527fb4440f7f2bb2f228162ad7e4afe076dc0224",
+    "lightpanda": "8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120",
     "rtk": "cdef84131115926a1a9c42aa4ec24cdadfac430d757f90424d3c07876aa83163",
     "opencode": "51a439e5522d4dd05c2ac8e97cf3cfddeffdc3d4116f644acb901741d940fdff",
     "magpie": "cc0d77a6a7ce4ded8d98188e05e9cd344d18c989b9555de855019bcabc7f4277",
@@ -88,7 +95,7 @@ NPM_INTEGRITY = {
     "@getpaseo/cli": "sha512-KdJSkaNmq9Rv38AgjMu/k5fkDy+UXzla3c9IertKiYiJn+vNSGlP/n3RTGUOnyX4z54gux7V1z/DkW9kwFtB1A==",
     "@deepseek-ai/dsh": "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw==",
 }
-LICENSE_ROLES = ("mise", "node", "pnpm", "bun", "uv", "rtk", "opencode",
+LICENSE_ROLES = ("mise", "node", "pnpm", "bun", "uv", "lightpanda", "rtk", "opencode",
                  "magpie", "gitstatusd", "zinit", "p10k", "paseo", "dsh")
 LIBGIT2_SOURCE = "libgit2-tag-2ecf33948a4df9ef45a66c68b8ef24a5e60eaac6.tar.gz"
 LIBGIT2_SHA256 = "4ce11d71ee576dbbc410b9fa33a9642809cc1fa687b315f7c23eeb825b251e93"
@@ -305,13 +312,17 @@ def prepare(raw, stage, roles=None):
 
     notes = stage / "licenses"
     required = {f"{name}.txt" for name in license_roles(roles)}
-    required.update(("gitstatus-v1.5.4-source.tar.gz", LIBGIT2_SOURCE))
+    required.update(("gitstatus-v1.5.4-source.tar.gz", LIBGIT2_SOURCE, LIGHTPANDA_SOURCE))
     if "npm-apps" not in roles:
         only_entries(notes, required)
     for name in required:
         require_file(notes / name)
     check(digest(notes / LIBGIT2_SOURCE) == LIBGIT2_SHA256,
           "gitstatusd 对应的 libgit2 源码归档校验失败")
+    check(digest(notes / LIGHTPANDA_SOURCE) == LIGHTPANDA_SOURCE_SHA256,
+          "Lightpanda 源码归档校验失败")
+    check(digest(notes / "lightpanda.txt") == LIGHTPANDA_LICENSE_SHA256,
+          "Lightpanda 许可校验失败")
     shutil.copyfile(raw / "SHA256SUMS", notes / "SHA256SUMS")
     if "npm-apps" not in roles:
         return node, None
@@ -395,6 +406,7 @@ def destinations(raw, stage, runtimes, roles=None):
         place(Path("../../../bin/mise"), MISE / "shims" / name, "link")
     place(raw / "mise", bindir / "mise", 0o755)
     place(stage / "bun", bindir / "bun", 0o755)
+    place(raw / "lightpanda", bindir / "lightpanda", 0o755)
     place(Path("bun"), bindir / "bunx", "link")
     if "opencode" in roles:
         place(unique_member(stage / "opencode", "opencode"), bindir / "opencode", 0o755)

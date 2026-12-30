@@ -16,6 +16,17 @@ PROFILES = ("core", "agent", "full")
 
 
 class ProfileImageTests(unittest.TestCase):
+    def test_delivery_debugging(self):
+        for distro in DISTROS:
+            for profile in PROFILES:
+                with self.subTest(distro=distro, profile=profile):
+                    image = runpy.run_path(str(test_image.IMAGE), init_globals={"DISTRO": distro, "PROFILE": profile})
+                    files = image["delivery_files"]()
+                    detail = files["files/发行版说明.md"].decode()
+                    self.assertEqual(detail.count("Lightpanda"), 1)
+                    self.assertEqual(detail.count("F12"), 1)
+                    self.assertIn("localhostForwarding=true", detail)
+
     def samples(self, profiles=PROFILES):
         test_image.TMP.mkdir(exist_ok=True)
         for distro in DISTROS:

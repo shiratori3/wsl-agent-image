@@ -215,15 +215,23 @@ just -g proxy sub list        # 查看 Clash 订阅
 - `1`：简体拼音（`luna_pinyin_simp`）。
 - `2`：万象标准版和简体拼音。额外从 [CNB](https://cnb.cool/amzxyz/rime-wanxiang) 获取方案和语法模型，校验失败不切换来源。只在全新或空的 Rime 目录部署，不覆盖已有词库。想用万象请首次就选 `2`。
 
-Debian 可使用 `just -g config run chromium --ozone-platform=x11` 启动新的 Chromium 进程。Ubuntu 不预装 Linux Chromium；若用户自行准备了支持 X11 输入法的 GUI 应用，可把命令中的 `chromium --ozone-platform=x11` 换成该应用的实际命令。保留 WSLg 不代表预装了可用的 GUI 应用。
+两产品母版不预装 GUI 或 Chromium。若用户自行准备了支持 X11 输入法的 GUI 应用，可用 `just -g config run` 后接该应用的实际命令。保留 WSLg 不代表预装了可用的 GUI 应用。
 
-此入口按需启动 Fcitx5，只为目标应用设置输入法变量，不改 Windows 或全局 Shell 配置。已运行的单实例应用需先自行保存、退出再打开。按 `Ctrl+Space` 或 `Ctrl+Alt+Space` 切换，用 `nihao` 检查能否提交“你好”。Ubuntu 输入法及 GUI 路径仍需实机验证。
+此入口按需启动 Fcitx5，只为目标应用设置输入法变量，不改 Windows 或全局 Shell 配置。已运行的单实例应用需先自行保存、退出再打开。按 `Ctrl+Space` 或 `Ctrl+Alt+Space` 切换，用 `nihao` 检查能否提交“你好”。两产品输入法及 GUI 路径仍需分别实机验证。
 
 构建和归档验收使用[随源码保存的五份 Fcitx5 偏好模板](../assets/setup/fcitx5/templates/)，不使用个人 systemd 单元、运行数据或旧版万象准备脚本。偏好仅缺失时写入，用户词库不进入出厂快照。
 
-### Ubuntu 浏览器调试
+### 浏览器调试
 
-在 Ubuntu 的 WSL 实例启动项目开发服务，先确认服务在 WSL 内可用。例如服务监听 `127.0.0.1:5173` 时，在 Windows Chrome 打开 `http://localhost:5173/`，按 `F12`，刷新后查看“控制台”和“网络”。按实际服务替换协议、端口和路径。若只有 Windows 无法访问，先核对监听地址、端口占用和 WSL 的 localhost 转发。无需修改网络、启用远程调试端口或接入 MCP。
+两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），用于无头 CDP/Playwright 自动化。它不自启、有兼容性限制，并非图形浏览器；以下上游用法及实际兼容性尚未实测：
 
-此方式使用 Windows 输入法，不依赖 Ubuntu 内的 Chromium 或其沙箱包，也不替代 WSLg 图形应用的验收。该路径尚未在真实环境验收。见 [Ubuntu 发行版说明](distributions/ubuntu-24.04.md#网页调试)。
+```bash
+LIGHTPANDA_DISABLE_TELEMETRY=true lightpanda serve --host 127.0.0.1 --port 9222
+```
+
+仅监听实例回环地址，不将调试端口暴露到网络；仅在可信环境按需运行。
+
+在 Debian 或 Ubuntu 的 WSL 实例启动项目开发服务，先确认服务在 WSL 内可用。人工可视化在 Windows 宿主浏览器访问 `http://localhost:<端口>` 并按 `F12`；例如服务监听 `127.0.0.1:5173` 时，在 Windows Chrome 打开 `http://localhost:5173/`，刷新后查看“控制台”和“网络”。按实际服务替换端口和路径。此方式依赖 `localhostForwarding=true`；若只有 Windows 无法访问，先核对监听地址、端口占用和 WSL 的 localhost 转发。不要擅自更改现有 WSL 配置，无需启用远程调试端口或接入 MCP。
+
+此方式使用 Windows 输入法，不依赖实例内的 Chromium 或其沙箱包，也不替代 WSLg 图形应用的验收。该路径尚未在真实环境验收。见 [Ubuntu 发行版说明](distributions/ubuntu-24.04.md#网页调试)。
 

@@ -39,6 +39,18 @@ class LiveGuestTests(unittest.TestCase):
         digest = hashlib.sha256((ROOT / "lib/mkosi-finalize.chroot").read_bytes()).hexdigest()
         self.assertIn(f'{digest} "$job/finalize.chroot"', SOURCE)
 
+    def test_offline_browser_version_gate(self):
+        app = runpy.run_path(str(ROOT / "assets/apps/provision.py"))
+        script = (ROOT / "lib/mkosi-finalize.chroot").read_text()
+        smoke = script.split('elif [[ $phase == restore ]]; then', 1)[1].split("\nfi\n", 1)[0]
+        version = app["LIGHTPANDA_VERSION"]
+        for token in (app["UPSTREAM_SHA256"]["lightpanda"], "--reuid=65534 --regid=65534 --clear-groups",
+                      "--no-new-privs --bounding-set=-all", "LIGHTPANDA_DISABLE_TELEMETRY=true",
+                      f"printf '{version}\\n'", '\"$smoke/lightpanda\" version'):
+            self.assertIn(token, smoke)
+        self.assertLess(smoke.index("sha256sum --check"), smoke.index("/usr/bin/setpriv"))
+        self.assertIn(f"lightpanda_version={version} guest_smoke=ok", (ROOT / "lib/kvm_live.py").read_text())
+
     def simulate(self, fault="", phase="baseline", noble=False):
         parent = ROOT / ".tmp"
         parent.mkdir(exist_ok=True)

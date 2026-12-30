@@ -33,7 +33,7 @@ def target(distro):
     return dict(id=name.lower(), version=version, codename=codename, slug=slug, label=label,
                 name=name, title=f"{name} {version} Agent", archive=f"files/{slug}.tar.gz",
                 marker=f"etc/{slug}-image", lock=lock, cache=f".tmp/{slug}-reproduce",
-                base_url=base_url, docker_key=docker_key, native_chromium=distro == DEBIAN)
+                base_url=base_url, docker_key=docker_key)
 
 
 def render(data, distro):
@@ -131,8 +131,7 @@ def main():
         print("OK " + audit["inspect_base"](args.path, args.sha256, args.distro))
     else:
         print("START 检查目标发布前提（不检查网络或本机工具）", flush=True)
-        print("浏览器：" + ("预装 Chromium 和沙箱" if spec["native_chromium"] else
-                           "Windows Chrome 手动调试（F12），不预装 Linux 浏览器；保留 WSLg"), flush=True)
+        print("网页调试：Lightpanda 无头客户端；Windows Chrome 手动调试（F12）；保留 WSLg", flush=True)
         if args.distro == UBUNTU:
             print(f"已登记 Canonical {NOBLE_BASE} SHA-256={NOBLE_SHA256}，独立工具锁：just 1.60.0、dust 1.2.8", flush=True)
         reasons = blockers(args.distro, full=args.full)

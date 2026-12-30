@@ -1,6 +1,6 @@
 {
   "preinstalled": [
-    "chezmoi", "mise", "node", "node-dsh", "pnpm", "bun", "uv", "rtk",
+    "chezmoi", "mise", "node", "node-dsh", "pnpm", "bun", "uv", "lightpanda", "rtk",
     "gitstatusd", "zinit", "p10k", "opencode", "magpie", "magpie-plugins",
     "models", "paseo", "better-paseo", "dsh"
   ],

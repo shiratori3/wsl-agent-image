@@ -76,7 +76,7 @@ recipe() {
         *) return 1 ;;
     esac
     printf '%s  %s\n' "$config" "$job/mkosi.conf" \
-        f2c015ca614258cfffc5e94322063c579b964eea54ff2f6186f7514c9a7f98ec "$job/finalize.chroot" |
+        3786816ba283b325f31b783ae6b9b22236c3b7dacfa2486dea87e543036d7f47 "$job/finalize.chroot" |
         sha256sum --check --strict --status
 }
 

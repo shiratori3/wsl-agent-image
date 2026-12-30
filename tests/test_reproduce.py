@@ -60,9 +60,10 @@ class ReproductionTests(unittest.TestCase):
                 self.assertRegex(url, r"^https://(snapshot\.debian\.org/file/[0-9a-f]{40}|"
                                       r"download\.docker\.com/linux/debian/dists/trixie/pool/stable/amd64/[^/]+\.deb)$")
                 downloads[name] = digest
-        self.assertEqual((len(names), len(downloads)), (394, 262))
+        self.assertEqual((len(names), len(downloads)), (256, 124))
         self.assertEqual(names["just"], "1.40.0-1+b1")
-        self.assertEqual(names["chromium"], names["chromium-sandbox"])
+        self.assertFalse({"chromium", "chromium-common", "chromium-sandbox", "libopenh264-8", "mousepad"} & names.keys())
+        self.assertIn("libatomic1", names)
         self.assertEqual(names["docker-ce"], "5:29.10.2-1~debian.13~trixie")
 
         def get(cache, name, url, digest):

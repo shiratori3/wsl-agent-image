@@ -48,6 +48,18 @@ if [[ $phase == baseline && $distro == debian-13 ]]; then
 elif [[ $phase == restore ]]; then
   # mkosi 在 FinalizeScripts 前可能重新应用 systemd preset。
   systemctl --root=/ disable docker.service docker.socket containerd.service
+  # 只在断网客体的目标系统中验证版本。用独立副本和无特权 UID，不交给程序 agent 的写权限。
+  smoke=$(mktemp -d /.lightpanda.XXXXXXXX)
+  install -m 0555 /home/agent/.local/bin/lightpanda "$smoke/lightpanda"
+  printf '%s  %s\n' 8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120 "$smoke/lightpanda" |
+    sha256sum --check --strict --status
+  chmod 0555 "$smoke"
+  env -i HOME=/nonexistent LANG=C LIGHTPANDA_DISABLE_TELEMETRY=true \
+    /usr/bin/timeout -k 2s 10s /usr/bin/setpriv --reuid=65534 --regid=65534 --clear-groups \
+    --no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all \
+    "$smoke/lightpanda" version </dev/null 2>/dev/null | head -c 16 | cmp - <(printf '1.0.11\n')
+  rm -- "$smoke/lightpanda"
+  rmdir -- "$smoke"
 fi
 if [[ $distro == ubuntu-24.04 ]]; then
   /usr/bin/python3 -IBS "$audit" / baseline

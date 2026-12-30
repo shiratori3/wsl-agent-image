@@ -10,7 +10,7 @@
 
 下图和后续既有运维示例对应 Debian 13 Full，除非另有说明。Ubuntu 24.04 的 `ubuntu2404-agent` 有独立的基础归档、系统锁、静态工具锁和缓存。内部 `audit-noble` 和正式 `locked` 阶段在私有 staging 中验证系统包、工具和应用装配，再由 `team.py` 安装相应档位配置并以普通用户检查 `just -g` 导航。前者不写产品标记、不封包；后者成功收尾才写标记，供锁定复现时封包和验收。Ubuntu 不开放滚动构建，不能切换到 Debian 的基础镜像或锁；[17 件内部试装包](BUILD.md#ubuntu-完整试装包与复用)使用独立的 Ubuntu 便携 Zed 绑定。
 
-Ubuntu 保留 WSLg，但不要求 Linux Chromium 或其沙箱包；Windows Chrome 可通过 localhost 访问 WSL 开发服务并用 F12 手动调试，见[操作及验证边界](docs/INSTANCE.md#ubuntu-浏览器调试)。Debian 的 Chromium 与沙箱要求不变；WSLg 本身不意味着已有 GUI 应用。
+两产品三档均按锁装配 Lightpanda 1.0.11（AGPL-3.0）；其无头 CDP/Playwright 兼容性尚未实测。母版不预装 GUI 或 Chromium，Windows 宿主浏览器可通过 localhost 和 F12 调试，见[操作及验证边界](docs/INSTANCE.md#浏览器调试)。旧归档和已导入实例不会自动改变。
 
 ## 从源码到实例
 

@@ -27,6 +27,7 @@ URLS = {
     "pnpm": RELEASE.format("pnpm/pnpm", f"v{app.PNPM}/pnpm-linux-x64.tar.gz"),
     "bun": RELEASE.format("oven-sh/bun", "bun-v1.4.2/bun-linux-x64-baseline.zip"),
     "uv": RELEASE.format("astral-sh/uv", "0.11.28/uv-x86_64-unknown-linux-gnu.tar.gz"),
+    "lightpanda": RELEASE.format("lightpanda-io/browser", f"{app.LIGHTPANDA_VERSION}/lightpanda-x86_64-linux"),
     "rtk": RELEASE.format("rtk-ai/rtk", "v1.3.0/rtk-x86_64-unknown-linux-musl.tar.gz"),
     "opencode": RELEASE.format("anomalyco/opencode", "v2.4.5/opencode-linux-x64.tar.gz"),
     "magpie": RELEASE.format("yetone/magpie", f"v{app.MAGPIE_VERSION}/magpie-cli-linux-amd64"),
@@ -50,6 +51,7 @@ NPM = {
     "dsh": ("@deepseek-ai/dsh", app.DSH, "node-dsh", app.NODE_DSH),
 }
 NOTICES = {
+    "lightpanda": (f"lightpanda-io/browser/{app.LIGHTPANDA_REV}/LICENSE", app.LIGHTPANDA_LICENSE_SHA256),
     "mise": ("jdx/mise/v2026.7.3/LICENSE", "4d22d6f9222adef0a45ef895bfdd6f71d6394b1784b1001a4bebb4298b8ddc69"),
     "pnpm": (f"pnpm/pnpm/v{app.PNPM}/LICENSE", "4b8e2a57502758b2d034ece9cabf19dd098c5609003ed8dbdafd085274f25bd9"),
     "bun": ("oven-sh/bun/bun-v1.4.2/LICENSE.md", "b9caf52728691b4057e371232c221a132883198be2f3d2ddf92c90404c984b1a"),
@@ -68,9 +70,12 @@ NOTICES = {
               "79d5aedce6aa0adc547336dc1bd34c5cc9308ba110fac7079ed97515ee573ad3"),
 }
 SOURCES = {
-    "gitstatus-v1.5.4-source.tar.gz": ("gitstatus/archive/refs/tags/v1.5.4.tar.gz",
+    "gitstatus-v1.5.4-source.tar.gz": ("https://github.com/romkatv/gitstatus/archive/refs/tags/v1.5.4.tar.gz",
                                       "23215748fe413b5537e7ce71ea9eae2075bfa43ff0fbe0ed451d1688f6d5c415"),
-    app.LIBGIT2_SOURCE: ("libgit2/archive/" + app.LIBGIT2_SOURCE.removeprefix("libgit2-"), app.LIBGIT2_SHA256),
+    app.LIBGIT2_SOURCE: ("https://github.com/romkatv/libgit2/archive/" + app.LIBGIT2_SOURCE.removeprefix("libgit2-"),
+                         app.LIBGIT2_SHA256),
+    app.LIGHTPANDA_SOURCE: (f"https://codeload.github.com/lightpanda-io/browser/tar.gz/{app.LIGHTPANDA_REV}",
+                            app.LIGHTPANDA_SOURCE_SHA256),
 }
 DSH_LICENSE_SHA256 = "ebb4f09972aee8608be255debaf78451a68e95c290f55c240dec2ecfa16ea6be"
 
@@ -230,8 +235,8 @@ def _licenses(work, cache, obtain, inputs, roles):
             app.check(member.isfile() and member.size, "Node 归档缺少许可")
             with archive.extractfile(member) as src, (notes / "node.txt").open("xb") as dst:
                 shutil.copyfileobj(src, dst)
-    for name, (path, digest) in SOURCES.items():
-        shutil.copyfile(obtain(cache, name, f"https://github.com/romkatv/{path}", digest), notes / name)
+    for name, (url, digest) in SOURCES.items():
+        shutil.copyfile(obtain(cache, name, url, digest), notes / name)
     return notes
 
 

@@ -82,9 +82,6 @@ def render(project, distro, packages, profile="full"):
             raise ValueError("未知镜像档位")
         values.update(
             profile=profile,
-            platform=("系统预装 Chromium 及沙箱。请以普通用户运行 `chromium`，不要关闭沙箱。"
-                      if spec["native_chromium"] else
-                      "保留 WSLg，不预装 Linux Chromium。用 Windows Chrome 打开开发服务的 localhost 地址，按 F12 调试。"),
             tools="预装 Zsh、tmux、just、chezmoi、mise、Node.js、pnpm、Bun 和 uv。"
                   + ("另有独立的 OpenCode 和 RTK；使用前自行配置所需的模型服务。" if profile == "agent" else ""),
             commands="`just -g list` 查看命令，`just -g setup` 设置 Windows NAT 代理或关闭镜像代理，重新打开 Zsh 生效。"

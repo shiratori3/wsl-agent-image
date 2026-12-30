@@ -15,6 +15,15 @@
 - **Debian 13**：仅限原有内部试装，不转发整包或使用过的便携目录。
 - **Ubuntu 24.04**：仅限原获准者本人内部试装，不得分发。该限制也适用于已核验的 Ubuntu Zed 便携包。
 
+两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0）。它是有兼容性限制的无头 CDP/Playwright 浏览器，尚未实测，不是图形浏览器。
+
+锁定记录见 [`provision.py`](assets/apps/provision.py) 和 [`app_inputs.py`](lib/app_inputs.py)：
+
+- [Linux x86-64 Release 程序](https://github.com/lightpanda-io/browser/releases/download/1.0.11/lightpanda-x86_64-linux) SHA-256：`8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120`。
+- 固定上游提交 [`6e6e18813f52794f00bf1809cd60f4798e3e4992`](https://github.com/lightpanda-io/browser/tree/6e6e18813f52794f00bf1809cd60f4798e3e4992)，[源码归档](https://codeload.github.com/lightpanda-io/browser/tar.gz/6e6e18813f52794f00bf1809cd60f4798e3e4992) SHA-256：`77d9fbbff88815ed3ab9313607482cde7a778990014d716826ef6a700f117ffd`；[许可原文](https://github.com/lightpanda-io/browser/blob/6e6e18813f52794f00bf1809cd60f4798e3e4992/LICENSE) SHA-256：`8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef`。
+
+GitHub Release 不是不可变存储；提交和 SHA-256 固定预期内容，不证明发布资产与源码的构建关系或自动授予分发权。源码归档不包含全部 V8 等依赖，不能直接当作完整对应源码。分发前须按 AGPL-3.0 核对许可和版权通知、完整对应源码及构建和安装信息等适用义务；修改版经网络供用户交互时另核对第 13 条。还须逐项核查第三方依赖的许可和源码义务，不能将现有归档或许可标签视为已完成合规审查。
+
 ### 许可证与通知
 
 再分发适用 Apache-2.0 的作品或衍生作品时，按[第 4 条](LICENSE)提供许可证副本，标明修改过的文件，保留适用的版权、专利、商标及归属声明。若上游随作品提供 `NOTICE`，按该条保留与所分发内容相关的归属通知。

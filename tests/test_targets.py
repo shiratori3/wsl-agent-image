@@ -33,7 +33,7 @@ class TargetTests(unittest.TestCase):
         self.assertEqual(default.returncode, 0, default.stderr)
         self.assertEqual(default.stdout, self.cli("--distro", "debian-13", "--check-target").stdout)
         self.assertIn("产品=Debian13-Agent", default.stdout)
-        self.assertIn("预装 Chromium 和沙箱", default.stdout)
+        self.assertIn("Lightpanda", default.stdout)
         self.assertNotIn("ubuntu", default.stdout)
         self.assertNotEqual(self.cli("--distro", "ubuntu", "--check-target").returncode, 0)
         for args in (("--check-target",), ("--check-target", "--full")):

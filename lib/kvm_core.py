@@ -11,6 +11,7 @@ BUILD = runpy.run_path(str(LIB / "mkosi_build.py"))
 PLAN = BUILD["PLAN"]
 require = BUILD["require"]
 LIMIT = 256 << 20
+CORE_INPUT_COUNT = 21
 
 
 def _private(path):
@@ -21,7 +22,7 @@ def _private(path):
 
 def _cache(cache, inventory):
     groups = {"apps", "components"}
-    require(len(inventory) == 18 and _private(cache) == groups, "Core 缓存范围不符")
+    require(len(inventory) == CORE_INPUT_COUNT and _private(cache) == groups, "Core 缓存范围不符")
     for group in groups:
         with PLAN["directory"](cache / group) as fd:
             require({f"{group}/{name}" for name in os.listdir(fd)} ==
@@ -37,8 +38,8 @@ def _urls():
     for role in (app.license_roles(roles) - {"node"}) | {"uv-apache"}:
         path, digest = builder["NOTICES"][role]
         urls[f"apps/license-{role}-{digest}.txt"] = f"https://raw.githubusercontent.com/{path}"
-    for name, (path, _) in builder["SOURCES"].items():
-        urls["apps/" + name] = f"https://github.com/romkatv/{path}"
+    for name, (url, _) in builder["SOURCES"].items():
+        urls["apps/" + name] = url
     package = json.loads((LIB.parent / "components.lock.json").read_bytes())["packages"]["chezmoi"]
     urls["components/" + Path(package["url"]).name] = package["url"]
     for name, info in package["licenses"].items():
@@ -53,7 +54,7 @@ def locked_inputs(cache, fetch):
     PLAN["source_hashes"](PLAN["CORE"] + ("lib/native_inputs.py",))
     inventory = runpy.run_path(str(LIB / "native_inputs.py"))["inventory"]("core")
     urls = _urls()
-    require(len(inventory) == 18 and urls.keys() == inventory.keys()
+    require(len(inventory) == CORE_INPUT_COUNT and urls.keys() == inventory.keys()
             and all(url.startswith("https://") for url in urls.values()), "Core 原件来源不符")
     for group in ("apps", "components"):
         (cache / group).mkdir(mode=0o700)

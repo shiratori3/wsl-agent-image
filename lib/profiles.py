@@ -7,7 +7,7 @@ import sys
 def plan(profile):
     if profile not in ("core", "agent", "full"):
         raise ValueError(f"未知镜像档位：{profile}")
-    roles = {"mise", "node", "pnpm", "bun", "uv", "gitstatusd", "zinit", "p10k", "licenses"}
+    roles = {"mise", "node", "pnpm", "bun", "uv", "lightpanda", "gitstatusd", "zinit", "p10k", "licenses"}
     packages = {"chezmoi"}
     if profile in ("agent", "full"):
         roles.update(("opencode", "rtk"))

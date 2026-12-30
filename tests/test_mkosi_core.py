@@ -77,7 +77,7 @@ class MkosiCoreTests(unittest.TestCase):
         lock = self.root / "components.lock.json"
         lock.write_text(json.dumps({"packages": {"chezmoi": package}}))
         self.enterContext(patch.dict(CORE["ARCHIVE"]["COMPONENTS"], LOCK=lock))
-        self.assertEqual(len(self.files), 18)
+        self.assertEqual(len(self.files), 21)
 
     def test_restore(self):
         self.fixtures()

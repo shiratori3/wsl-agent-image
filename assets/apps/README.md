@@ -6,7 +6,7 @@
 
 ## 1. 固定 Linux 制品
 
-`provision.py` 的 `FILES` 定义 17 个输入文件。构建器按 `UPSTREAM_SHA256` 校验 11 个固定上游制品，原样复制，不重新打包。其余六个输入为两个 Git bundle、npm 安装闭包、Better Paseo 运行时、模型归档和许可归档。构建器最后生成 `SHA256SUMS`，装配时复核清单、固定摘要与版本，失败则中止。清单不是签名；固定版本和依赖不保证本地编译、归档时间等逐字节相同。
+`provision.py` 的 `FILES` 定义 18 个输入文件。构建器按 `UPSTREAM_SHA256` 校验 12 个固定上游制品，原样复制，不重新打包。其余六个输入为两个 Git bundle、npm 安装闭包、Better Paseo 运行时、模型归档和许可归档。构建器最后生成 `SHA256SUMS`，装配时复核清单、固定摘要与版本，失败则中止。清单不是签名；固定版本和依赖不保证本地编译、归档时间等逐字节相同。
 
 默认工具链是 mise 的 Node 22.23.1 和 pnpm 11.15.1；Paseo 使用 Node 22。DSH 命令通过独立的 `~/.local/lib/dsh/node/bin/node` 使用 Node 24.22.2，只修改 DSH 自身及其子进程的 `PATH`，不修改交互终端的默认 Node。Paseo 以 generic ACP 启动 `dsh --profile acp`，默认关闭 dictation 与 voiceMode。RTK 的程序、`LICENSE` 与 `LICENSE-ENGINE` 均从同一份已校验发行归档安装到 `~/.local/libexec/rtk/`，不使用 OSS 或 proxy 变体替代。
 
@@ -54,7 +54,7 @@
 
 ## 6. 许可、对应源码与输入清单
 
-`licenses.tar.gz` 保留 `LICENSE_ROLES` 对应许可和 gitstatusd（GPLv3）、libgit2 的对应源码。构建器按 `NOTICES` 与 `SOURCES` 获取并校验原文，按 MIT、Apache 顺序合并 uv 许可，按 Node 22、24 顺序合并 SDK 许可。DSH 使用包内 `LICENSE`，校验其与上游源码 blob `c1f7a78e89e4e4dc7b86664c3b3c76eb5eee1785` 的内容一致。发布者须审阅附带的第三方通知和 GPL 源码分发义务，不能只以哈希或许可证标签代替审查。Magpie 的额外第三方通知可由经校验的同版制品运行 `magpie licenses` 导出；npm 依赖及原始发行包内已有的许可也应保留。
+`licenses.tar.gz` 保留 `LICENSE_ROLES` 对应许可和 gitstatusd（GPLv3）、libgit2 的源码，以及 Lightpanda 的上游源码归档。Lightpanda 归档不含全部 V8 等依赖，不能当作完整对应源码；其许可与分发义务见[来源与许可范围](../../SOURCES.md#预构建制品的试装范围)。构建器按 `NOTICES` 与 `SOURCES` 获取并校验原文，按 MIT、Apache 顺序合并 uv 许可，按 Node 22、24 顺序合并 SDK 许可。DSH 使用包内 `LICENSE`，校验其与上游源码 blob `c1f7a78e89e4e4dc7b86664c3b3c76eb5eee1785` 的内容一致。发布者须审阅附带的第三方通知和 GPL 源码分发义务，不能只以哈希或许可证标签代替审查。Magpie 的额外第三方通知可由经校验的同版制品运行 `magpie licenses` 导出；npm 依赖及原始发行包内已有的许可也应保留。
 
 ## 7. 构建与副本的边界
 

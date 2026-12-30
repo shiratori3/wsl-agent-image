@@ -17,12 +17,14 @@
 | 默认实例名 | `debian13-agent` | `ubuntu2404-agent` |
 | 导入文件 | `files/debian13-agent.tar.gz` | `files/ubuntu2404-agent.tar.gz` |
 | 构建方式 | 按版本锁复现；另有滚动 APT 维护流程 | 仅按独立版本锁复现 |
-| 浏览器 | 预装 Linux Chromium 与沙箱 | 保留 WSLg，不预装 Chromium；用 Windows Chrome 和 F12 |
+| 浏览器 | Lightpanda 无头自动化；Windows 浏览器和 F12 图形调试 | Lightpanda 无头自动化；Windows 浏览器和 F12 图形调试 |
 | 已验证 | 目标预检、合成归档封包与校验 | 目标预检、合成归档封包与校验；另有[基础包构建和离线验收记录](BUILD.md#ubuntu-历史验证记录) |
 | 预构建整包 | 不对外分发 | 不对外分发 |
 
 两个产品各有系统锁、缓存、升级基线和 Zed 便携包绑定，不能混用。
 Ubuntu 的 `just` 1.60.0 和 `dust` 1.2.8 使用独立的[静态工具锁](COMPONENTS.md#ubuntu-独立工具)，不由 APT 更新。
+
+两产品三档均按锁装配 Lightpanda 1.0.11（AGPL-3.0）；它用于无头 CDP/Playwright 自动化，有兼容性限制，尚未实测，不是图形浏览器。母版不预装 GUI，人工图形网页调试使用 Windows Chrome 和 F12。旧实例不会自动移除已有浏览器。
 
 两种发行版均未完成当前 17 件完整包从零构建到部署的端到端验证。
 Windows 安装、WSL 导入、首次初始化、服务自启、Zed 连接、浏览器和输入法仍需[实机验收](docs/maintainers/TESTING.md#验收最终交付包)。
@@ -36,6 +38,7 @@ Windows 安装、WSL 导入、首次初始化、服务自启、Zed 连接、浏�
 | --- | --- | --- |
 | 系统 | systemd、Docker CE、Zsh、tmux、just、chezmoi | 首次设置 `root` 与日常账号 `agent` 的密码 |
 | 工具链 | mise、Node 22.23.1、pnpm、Bun、uv、RTK 1.3.0 | DSH 自带 Node 24.22.2，不替换终端默认版本 |
+| 无头浏览器 | Lightpanda 1.0.11（AGPL-3.0），用于无头 CDP/Playwright 自动化 | 按需启动；有兼容性限制，尚未实测 |
 | 编程与会话 | OpenCode 2.4.5、DSH 0.2.2-rc.5、Paseo 0.22.4、Better Paseo 1.11.0 | 登录自己的服务账号，按需配置 MCP 授权 |
 | Magpie | CLI 0.1.7897、AstrLink Guard 本地脱敏、[28 项技能](assets/apps/README.md#magpie-skills) | 使用前检查各技能的运行依赖 |
 | Magpie 社区插件 | Qoder、Trae（含 Trae CN）、WorkBuddy、商汤小浣熊 | 按需登录，镜像不含供应商登录态 |
@@ -130,7 +133,7 @@ Ubuntu 请同时更换目标和输出名称，见 [Ubuntu 基础包](BUILD.md#ub
   `--windows-offline` 只限制 Windows 附件准备阶段，不代表全程断网。
 - **摘要不一致时先停止**，不要跨产品改名复用。独立复审后，Debian 仅在同版、成员、其余附件及默认项不变时可用
   `--portable-sha256` 重绑整包摘要；Ubuntu 须单独复核增量锁及其文件摘要。见[审核与绑定](BUILD.md#审核与绑定)。
-- **手工 `--inputs`**：仅适用于已有完整制品的 Debian 维护者。需备齐 17 件应用制品、
+- **手工 `--inputs`**：仅适用于已有完整制品的 Debian 维护者。需备齐 18 件应用制品、
   `SHA256SUMS`、组件和技能等输入，不能只准备技能包。见[高级构建流程](BUILD.md#构建和封包)。
 
 ## 网络默认值

@@ -79,13 +79,13 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(len({docker, M.PLAN["digest"](baseline), M.PLAN["digest"](core)}), 3)
         self.assertEqual((baseline["phase"], core["phase"]), ("baseline", "restore"))
         self.assertEqual(set(M.deb_names()), baseline["cache"].keys() - {N["BASE"]})
-        self.assertEqual(len(set(M.deb_names().values())), 263)
+        self.assertEqual(len(set(M.deb_names().values())), 125)
         self.assertNotIn("lib/native_probe.py", baseline["sources"])
         self.assertNotIn("lib/mkosi_core.py", baseline["sources"])
         self.assertNotIn("lib/mkosi_git.py", baseline["sources"])
         self.assertIn("lib/mkosi_git.py", core["sources"])
         self.assertNotIn("handoff.md", core["sources"])
-        self.assertEqual(len(core["cache"]), 18)
+        self.assertEqual(len(core["cache"]), 21)
 
     def test_source_required(self):
         args = ["core", "--output", "unused", "--baseline", "base", "--baseline-sha256", "a" * 64,
