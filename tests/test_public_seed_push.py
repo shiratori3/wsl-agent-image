@@ -1,7 +1,7 @@
 """全程使用内存 HTTPS 替身；只有合成归档及快照落入独立临时目录。"""
 
 import base64
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import getpass
 import gzip
 import http.client
@@ -27,6 +27,7 @@ PUSH = CLI["PUSH"]
 PACKAGE = "shiratori3/wsl-agent-image-core-public"
 BASE = f"/v2/{PACKAGE}"
 START = BASE + "/blobs/uploads/"
+SINGLE = BASE + "/blobs/upload/"
 SECRET = "ghp_PRIVATEVALUE"
 CONFIG = "sha256:" + SHA(b"{}")
 
@@ -52,6 +53,7 @@ class PushTests(unittest.TestCase):
         self.enterContext(patch.object(http.client, "HTTPSConnection", self.connect))
         self.enterContext(patch("socket.socket", side_effect=AssertionError("禁止真实联网")))
         self.output = self.enterContext(redirect_stdout(io.StringIO()))
+        self.diagnostics = self.enterContext(redirect_stderr(io.StringIO()))
 
     def connect(self, host, *, timeout, context):
         self.assertEqual((host, timeout), ("ghcr.io", 19))
@@ -183,12 +185,53 @@ runpy.run_path(sys.argv[0], run_name="__main__")
     def prefix(self):
         return [token(), session("a"), session("b", 1), done(CONFIG), session("c")]
 
+    def test_ghcr_single_upload_path_bound_to_latest_uuid(self):
+        first, last = "opaque_A.1-x.y", "n." + "Z" * 510
+        self.queue = [token(), Response(status=202, Location="https://ghcr.io" + SINGLE + first,
+                                        **{"Docker-Upload-UUID": first}),
+                      Response(status=202, Location=SINGLE + last, Range="0-1", **{"Docker-Upload-UUID": last}),
+                      done(CONFIG)]
+        client = PUSH["Client"](19, 3)
+        client.login(SECRET)
+        client.blob("空配置", io.BytesIO(b"{}"), 2, CONFIG, 8 << 20)
+        self.assertEqual([call[:2] for call in self.calls[1:]], [
+            ("POST", START), ("PATCH", SINGLE + first),
+            ("PUT", SINGLE + last + "?digest=sha256%3A" + CONFIG[7:])])
+        for identifier in (first, last):
+            self.assertNotIn(identifier, self.diagnostics.getvalue())
+
+    def test_reject_unbound_or_out_of_scope_ghcr_session(self):
+        identifier = "opaque.abc"
+        for uuids in ([], ["wrong"], [identifier, identifier], [identifier, "other"]):
+            response = Response(status=202, Location=SINGLE + identifier)
+            for value in uuids:
+                response.headers["Docker-Upload-UUID"] = value
+            self.reject([token(), response], "0/2")
+        for value in ("", ".abc", "abc.", "abc..def", "a/b", "a%2Eb", "x." + "y" * 511):
+            self.reject([token(), Response(status=202, Location=SINGLE + value,
+                                           **{"Docker-Upload-UUID": value})], "0/2")
+        for location in (SINGLE + identifier + "?", SINGLE + identifier + "?_state=x",
+                         "https://private.example" + SINGLE + identifier,
+                         "/v2/shiratori3/wsl-agent-image-seeds/blobs/upload/" + identifier,
+                         "/v2/other/repo/blobs/upload/" + identifier, START + identifier):
+            self.reject([token(), Response(status=202, Location=location,
+                                           **{"Docker-Upload-UUID": identifier})], "0/2")
+        self.reject([token(), session("a"), Response(status=202, Location=SINGLE + identifier, Range="0-1",
+                                                    **{"Docker-Upload-UUID": "wrong"})], "0/2")
+
     def test_resume_only_from_confirmed_latest_location(self):
         layer = "sha256:" + SHA(b"abcdefghij")
         self.queue = self.prefix() + [session("d", 3), TimeoutError(SECRET), ConnectionResetError(),
                                       session("e", 5, 204), session("f", 9), done(layer), done("sha256:" + SHA(b"manifest"))]
         self.publish()
         self.assertFalse(self.queue)
+        diagnostics = self.diagnostics.getvalue().splitlines()
+        self.assertEqual(len(diagnostics), len(self.calls))
+        self.assertIn("空配置/POST/初始Range HTTP=202", diagnostics[1])
+        self.assertIn("空配置/PATCH/分片Range边界 HTTP=202 响应头=Location,Range 已确认偏移=2 异常=-", diagnostics[2])
+        self.assertIn("瘦种子/PATCH/接收 HTTP=- 响应头=- 已确认偏移=4 异常=TimeoutError", diagnostics[6])
+        self.assertIn("瘦种子/GET/恢复Range边界 HTTP=204 响应头=Location,Range 已确认偏移=6", diagnostics[8])
+        self.assertIn("清单/PUT/清单摘要 HTTP=201 响应头=Docker-Content-Digest", diagnostics[-1])
         self.assertEqual([call[0] for call in self.calls[5:]], ["PATCH", "PATCH", "GET", "GET", "PATCH", "PUT", "PUT"])
         for call, state in zip(self.calls[5:10], "cddde"):
             self.assertEqual(call[1], START + "id?_state=" + state)
@@ -215,7 +258,27 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         self.assertEqual(len(self.calls), len(responses))
         self.assertIn(progress, str(error.exception))
         for secret in (SECRET, "secret+/==", "_state=", "private.example"):
-            self.assertNotIn(secret, str(error.exception) + self.output.getvalue())
+            self.assertNotIn(secret, str(error.exception) + self.output.getvalue() + self.diagnostics.getvalue())
+
+    def test_redacted_diagnostics_for_status_parsing_and_unknown_exception(self):
+        denied = Response(SECRET.encode(), status=403, Location="https://private.example/" + SECRET,
+                          **{"Set-Cookie": SECRET, "Authorization": SECRET, "Content-Type": SECRET,
+                             "WWW-Authenticate": SECRET, "X-" + SECRET: "test"})
+        self.reject([token(), denied], "0/2")
+        self.assertEqual(self.diagnostics.getvalue().splitlines()[-1],
+                         "阶段=空配置/POST/状态码 HTTP=403 响应头=Location,Content-Type 已确认偏移=0 异常=ValueError")
+        for location, step in (("https://private.example", "Location格式与来源"),
+                               (START + "../" + SECRET, "Location路径"),
+                               (START + "id?sig=" + SECRET, "Location查询参数")):
+            self.reject([token(), Response(status=202, Location=location)], "0/2")
+            self.assertIn(f"空配置/POST/{step} HTTP=202", self.diagnostics.getvalue().splitlines()[-1])
+        self.reject([token(), session("abc"), Response(status=202, Location=START + "id", Range=SECRET)], "0/2")
+        self.assertIn("空配置/PATCH/分片Range格式", self.diagnostics.getvalue().splitlines()[-1])
+        self.reject([type(SECRET, (Exception,), {})(SECRET)], "认证")
+        self.assertIn("异常=Exception", self.diagnostics.getvalue().splitlines()[-1])
+        for value in ("Cookie", "Authorization", "Authenticate", "https://", START, "Bearer", "Basic",
+                      base64.b64encode(("shiratori3:" + SECRET).encode()).decode()):
+            self.assertNotIn(value, self.diagnostics.getvalue())
 
     def test_invalid_range_retry_budget_and_interrupt(self):
         for response in (session("x", 2, 204), session("x", 8, 204), session("x", None, 204),

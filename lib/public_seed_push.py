@@ -1,6 +1,7 @@
 """固定目标的公开瘦种子上传。只复用公开清单和静态校验，不复用私有包认证。"""
 
 import base64
+from contextlib import contextmanager
 import gzip
 import http.client
 import io
@@ -9,6 +10,7 @@ from pathlib import Path
 import re
 import runpy
 import ssl
+import sys
 import tempfile
 from urllib.parse import urlencode
 
@@ -21,7 +23,14 @@ HOST = "ghcr.io"
 PACKAGE = "shiratori3/wsl-agent-image-core-public"
 ROOT = "/v2/" + PACKAGE
 UPLOADS = ROOT + "/blobs/uploads/"
+GHCR_SESSION = ROOT + "/blobs/upload/"
 AUTH = "/token?" + urlencode({"service": HOST, "scope": f"repository:{PACKAGE}:pull,push"})
+SAFE_HEADERS = ("Location", "Range", "Content-Length", "Content-Type", "Docker-Content-Digest",
+                "Docker-Upload-UUID", "OCI-Chunk-Min-Length", "Retry-After")
+SAFE_ERRORS = (ValueError, TypeError, OSError, InterruptedError, KeyboardInterrupt, TimeoutError,
+               ConnectionError, ConnectionRefusedError, ConnectionResetError, BrokenPipeError,
+               ssl.SSLError, ssl.SSLCertVerificationError, http.client.HTTPException,
+               http.client.RemoteDisconnected, http.client.BadStatusLine, http.client.IncompleteRead)
 
 
 class PushError(Exception):
@@ -31,13 +40,6 @@ class PushError(Exception):
 def require(condition):
     if not condition:
         raise ValueError("公开种子上传契约不符")
-
-
-def session(response):
-    path, query = WIRE["_location"](response, HOST, relative=True)
-    require(path.startswith(UPLOADS) and re.fullmatch(r"[A-Za-z0-9_-]+", path[len(UPLOADS):]))
-    require(not query or re.fullmatch(r"_state=(?:[A-Za-z0-9_~.+=/-]|%[0-9a-fA-F]{2})+", query))
-    return path + ("?" + query if query else "")
 
 
 def offset(response):
@@ -55,33 +57,85 @@ class Client:
         self.stage = "认证"
         self.confirmed = self.size = 0
 
+    def session(self, response):
+        self.step = "Location格式与来源"
+        path, query = WIRE["_location"](response, HOST, relative=True)
+        self.step = "Location路径"
+        if path.startswith(GHCR_SESSION):
+            # GHCR 的单数路径以响应头绑定不透明会话标识，不接受查询串（包括空问号）。
+            identifier = path[len(GHCR_SESSION):]
+            require(len(identifier) <= 512 and re.fullmatch(r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*", identifier))
+            self.step = "Location查询参数"
+            require("?" not in response.getheader("Location"))
+            self.step = "会话标识绑定"
+            require(response.headers.get_all("Docker-Upload-UUID", []) == [identifier])
+            return path
+        require(path.startswith(UPLOADS) and re.fullmatch(r"[A-Za-z0-9_-]+", path[len(UPLOADS):]))
+        self.step = "Location查询参数"
+        require(not query or re.fullmatch(r"_state=(?:[A-Za-z0-9_~.+=/-]|%[0-9a-fA-F]{2})+", query))
+        return path + ("?" + query if query else "")
+
+    @contextmanager
     def request(self, method, target, status, body=None, **headers):
-        # 不跟随任何跳转，不使用环境代理或外部认证配置。响应体只读取有界的认证 JSON。
-        connection = http.client.HTTPSConnection(HOST, timeout=self.timeout, context=self.context)
+        # 只输出本地固定名称；异常消息、动态类型名、原始头名和响应值一律不写日志。
+        stage = self.stage if self.stage in ("认证", "空配置", "瘦种子", "清单") else "对象"
+        verb = method if method in ("GET", "POST", "PATCH", "PUT") else "请求"
+        self.step = "连接"
+        code = keys = error = "-"
         try:
-            connection.request(method, target, body=body, headers={"Authorization": self.auth, **headers})
-            with connection.getresponse() as response:
+            with self.exchange(method, target, body, headers) as response:
+                self.step = "状态码"
+                if type(response.status) is int and 100 <= response.status <= 599:
+                    code = response.status
+                keys = ",".join(k for k in SAFE_HEADERS if k in response.headers) or "-"
                 if response.status in (408, 429, 500, 502, 503, 504) or (method == "PATCH" and response.status == 416):
                     raise ConnectionError()
                 require(response.status == status)
-                if target == AUTH:
-                    return WIRE["_json"](WIRE["_small"](response)).get("token")
-                return response
+                yield response
+                parsed = self.step
+                self.step = "关闭"
+            self.step = parsed
+        except (Exception, KeyboardInterrupt) as exc:
+            error = next((cls.__name__ for cls in SAFE_ERRORS if type(exc) is cls), "Exception")
+            raise
+        finally:
+            try:
+                print(f"阶段={stage}/{verb}/{self.step} HTTP={code} 响应头={keys} "
+                      f"已确认偏移={self.confirmed} 异常={error}", file=sys.stderr, flush=True)
+            except (OSError, ValueError):
+                pass  # 诊断输出失败不能触发请求重试。
+
+    @contextmanager
+    def exchange(self, method, target, body, headers):
+        # 不跟随任何跳转，不使用环境代理或外部认证配置。响应体只读取有界的认证 JSON。
+        connection = http.client.HTTPSConnection(HOST, timeout=self.timeout, context=self.context)
+        try:
+            self.step = "发送"
+            connection.request(method, target, body=body, headers={"Authorization": self.auth, **headers})
+            self.step = "接收"
+            with connection.getresponse() as response:
+                yield response
         finally:
             connection.close()
 
     def login(self, token):
         require(re.fullmatch(r"[A-Za-z0-9_.-]{1,4096}", token))
         self.auth = "Basic " + base64.b64encode(("shiratori3:" + token).encode()).decode()
-        bearer = self.request("GET", AUTH, 200)
-        require(isinstance(bearer, str) and re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", bearer))
+        with self.request("GET", AUTH, 200) as response:
+            self.step = "读取认证响应"
+            raw = WIRE["_small"](response)
+            self.step = "解析认证JSON"
+            bearer = WIRE["_json"](raw).get("token")
+            self.step = "校验认证结果"
+            require(isinstance(bearer, str) and re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", bearer))
         self.auth = "Bearer " + bearer
 
     def blob(self, stage, stream, size, digest, chunk):
         self.stage, self.size, self.confirmed = stage, size, 0
-        response = self.request("POST", UPLOADS, 202, b"")
-        target = session(response)
-        require(response.getheader("Range") in (None, "0-0"))
+        with self.request("POST", UPLOADS, 202, b"") as response:
+            target = self.session(response)
+            self.step = "初始Range"
+            require(response.getheader("Range") in (None, "0-0"))
         retries = self.retries
         while self.confirmed < size:
             start = self.confirmed
@@ -90,12 +144,15 @@ class Client:
             data = stream.read(end - start)
             require(len(data) == end - start)
             try:
-                response = self.request("PATCH", target, 202, data, **{
+                with self.request("PATCH", target, 202, data, **{
                     "Content-Type": "application/octet-stream", "Content-Length": str(len(data)),
-                    "Content-Range": f"{start}-{end - 1}"})
-                target = session(response)
-                require(offset(response) == end)
-                self.confirmed = end
+                    "Content-Range": f"{start}-{end - 1}"}) as response:
+                    target = self.session(response)
+                    self.step = "分片Range格式"
+                    position = offset(response)
+                    self.step = "分片Range边界"
+                    require(position == end)
+                    self.confirmed = end
             except InterruptedError:
                 raise
             except (OSError, http.client.HTTPException):
@@ -104,20 +161,23 @@ class Client:
                     require(retries > 0)
                     retries -= 1
                     try:
-                        response = self.request("GET", target, 204)
+                        with self.request("GET", target, 204) as response:
+                            target = self.session(response)
+                            self.step = "恢复Range格式"
+                            position = offset(response)
+                            self.step = "恢复Range边界"
+                            # 初始 0-0 也可代表尚未收取任何字节；此时不能推断已收到一字节。
+                            require(start <= position <= end and not (start == 0 and position == 1))
+                            self.confirmed = position
                         break
                     except InterruptedError:
                         raise
                     except (OSError, http.client.HTTPException):
                         continue
-                target = session(response)
-                position = offset(response)
-                # 初始 0-0 也可代表尚未收取任何字节；此时不能推断已收到一字节。
-                require(start <= position <= end and not (start == 0 and position == 1))
-                self.confirmed = position
         target += ("&" if "?" in target else "?") + urlencode({"digest": digest})
-        response = self.request("PUT", target, 201, b"", **{"Content-Type": "application/octet-stream"})
-        require(response.getheader("Docker-Content-Digest") == digest)
+        with self.request("PUT", target, 201, b"", **{"Content-Type": "application/octet-stream"}) as response:
+            self.step = "对象摘要"
+            require(response.getheader("Docker-Content-Digest") == digest)
 
     def publish(self, read_token, stream, size, seed_digest, raw, digest, chunk):
         try:
@@ -125,9 +185,11 @@ class Client:
             self.blob("空配置", io.BytesIO(b"{}"), 2, WIRE["_digest"](b"{}"), chunk)
             self.blob("瘦种子", stream, size, seed_digest, chunk)
             self.stage, self.size, self.confirmed = "清单", len(raw), 0
-            response = self.request("PUT", ROOT + "/manifests/" + digest, 201, raw,
-                                    **{"Content-Type": OCI["MANIFEST"]})
-            require(response.getheader("Docker-Content-Digest") == digest)
+            with self.request("PUT", ROOT + "/manifests/" + digest, 201, raw,
+                              **{"Content-Type": OCI["MANIFEST"]}) as response:
+                self.step = "清单摘要"
+                require(response.getheader("Docker-Content-Digest") == digest)
+                self.confirmed = len(raw)
         except (Exception, KeyboardInterrupt):
             raise PushError(f"上传失败：{self.stage} 已确认 {self.confirmed}/{self.size} 字节；"
                             "未确认发布成功。") from None
