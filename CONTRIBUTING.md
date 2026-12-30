@@ -16,7 +16,7 @@
 
 ## 文档维护
 
-先改 [docs/common](docs/common/) 中的入口、[快速开始](docs/common/快速开始.md)和排障模板。入口放交付根目录，其余两份放 `files/`。产品差异只写在 [Debian 13](docs/distributions/debian-13.md) 或 [Ubuntu 24.04](docs/distributions/ubuntu-24.04.md) 的说明中，按 `--distro` 只装配其中一份为 `files/发行版说明.md`。操作所需的参数和风险留在操作旁。链接和锚点按**最终交付目录**写，不按源码目录写。
+Full 先改 [docs/common](docs/common/) 中的入口、[快速开始](docs/common/快速开始.md)和排障模板。入口放交付根目录，其余两份放 `files/`。Full 产品差异写在 [Debian 13](docs/distributions/debian-13.md) 或 [Ubuntu 24.04](docs/distributions/ubuntu-24.04.md) 的说明中，按 `--distro` 只装配其中一份为 `files/发行版说明.md`。Core 和 Agent 使用 [docs/lean](docs/lean/) 的四份模板，保持同样布局。操作所需的参数和风险留在操作旁。链接和锚点按**最终交付目录**写，不按源码目录写。
 
 [文档渲染器](lib/delivery_docs.py)从[目标元数据](lib/targets.py)取得 `{{title}}`、`{{slug}}`、`{{archive}}`（含 `files/`）和 `{{prefix}}`（实例名去掉 `-agent`），从目标清单的便携 ZIP 名取得 `{{zed_dir}}`。Windows 显示路径和 PowerShell 命令用同一归档路径派生的 `{{win_archive}}`（含 `files\`），Markdown 链接仍用 `/`。
 
@@ -24,7 +24,7 @@
 
 文档不在五项摘要中。按[开发验证](docs/maintainers/TESTING.md#开发验证)核对两个产品渲染后的四份正文、相对链接和锚点，完整包验收再逐字节对照。只改文档不必重建 RootFS；换包工具不更新说明。旧交付按当时源码验收，只在有权操作时装配并复验新副本。
 
-首页、根目录指南、`docs/INSTANCE.md` 和 `docs/maintainers/` 不随交付包发布。渲染器只读取三份通用模板和目标发行版模板，不枚举整个 `docs/`。调整构建入口、产物布局或首次启动流程时，同时检查对应指南和[封包测试](tests/test_image.py)。
+首页、根目录指南、`docs/INSTANCE.md` 和 `docs/maintainers/` 不随交付包发布。渲染器按产品与档位选取模板，不枚举整个 `docs/`。调整构建入口、产物布局或首次启动流程时，同时检查对应指南和[封包测试](tests/test_image.py)。
 
 ## 验证与变更说明
 

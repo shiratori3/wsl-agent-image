@@ -21,12 +21,12 @@ def lean_wizard(script, slug, profile):
     start = text.index("选项 5 离线升级已有实例")
     end = text.index("选项 2、3 也使用同一份便携程序", start)
     text = text[:start] + f"选项 5 仅升级同产品 {profile} 档的五项系统命令。检查可能启动实例，写入前请备份。\n" + text[end:]
-    start = text.index("            Write-Host '  更新团队命令、Zsh")
+    start = text.index("            Write-Host '  更新受管命令、Zsh")
     end = text.index("        }\n        Write-Host '  组件清单", start)
     text = text[:start] + "            Write-Host '  只更新系统配方、帮助、终端入口、配置入口和代理模块，不动个人文件、系统包或应用。'\n" + text[end:]
     for old, new in (
         (slug + r"-v1\n", slug + f"-v1-{profile}" + r"\n"),
-        ("离线升级已有实例的团队命令与官方配置", f"离线升级同发行版 {profile} 档的系统命令"),
+        ("离线升级已有实例的受管命令与官方配置", f"离线升级同发行版 {profile} 档的系统命令"),
         ("13 个专属系统组件", "5 个精简系统组件"),
         ("（含变更的版本元数据）", ""),
         ("请先关闭配置中心、停止改动文件并备份实例。", "请先停止改动系统命令并备份实例。"),

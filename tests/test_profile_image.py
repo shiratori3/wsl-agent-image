@@ -16,16 +16,23 @@ PROFILES = ("core", "agent", "full")
 
 
 class ProfileImageTests(unittest.TestCase):
-    def test_delivery_debugging(self):
+    def test_delivery_debugging_and_upgrade_scope(self):
         for distro in DISTROS:
             for profile in PROFILES:
                 with self.subTest(distro=distro, profile=profile):
                     image = runpy.run_path(str(test_image.IMAGE), init_globals={"DISTRO": distro, "PROFILE": profile})
                     files = image["delivery_files"]()
                     detail = files["files/发行版说明.md"].decode()
+                    wizard = files["Prepare-WSL.ps1"].decode("utf-8-sig")
                     self.assertEqual(detail.count("Lightpanda"), 1)
                     self.assertEqual(detail.count("F12"), 1)
                     self.assertIn("localhostForwarding=true", detail)
+                    if profile == "full":
+                        self.assertIn("更新受管命令、Zsh 和用户单元", wizard)
+                    else:
+                        self.assertNotIn("沙箱", detail)
+                        self.assertIn(f"离线升级同发行版 {profile} 档的系统命令", wizard)
+                        self.assertNotIn("更新受管命令、Zsh", wizard)
 
     def samples(self, profiles=PROFILES):
         test_image.TMP.mkdir(exist_ok=True)

@@ -537,7 +537,7 @@ in_chroot() {
     prepare_image_identity /etc /var/lib/dbus
     trap - EXIT
     restore_service_policy "$policy"
-    log 'OK 收尾 audit-noble：非交付；已验证团队模板和 just -g 导航，未验证首次登录及服务运行'
+    log 'OK 收尾 audit-noble：非交付；已验证项目模板和 just -g 导航，未验证首次登录及服务运行'
     return
   fi
   if [[ $OS_ID == ubuntu ]]; then trap - EXIT; fi

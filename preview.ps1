@@ -169,7 +169,7 @@ function Invoke-WslCommand($Path, $Arguments) {
         '--version' { "WSL version: $($simulation.Version).0`nKernel version: 6.6.87.2" }
         '--list --quiet' {
             if ($Scenario -eq 'Multiple') { "debian13-agent`n开发 副本" }
-            elseif ($Scenario -eq 'LongName') { '开发副本-' + ('团队测试环境-' * 7) + '终点' }
+            elseif ($Scenario -eq 'LongName') { '开发副本-' + ('项目测试环境-' * 7) + '终点' }
             elseif ($simulation.Imported) { 'debian13-agent' } else { '' }
         }
         default { throw "不支持的模拟 WSL 命令：$Arguments" }

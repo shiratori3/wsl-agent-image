@@ -264,7 +264,7 @@ class ArchiveApps(unittest.TestCase):
             leaf = "zinit.zsh" if source.name == "zinit" else "powerlevel10k.zsh-theme"
             (directory / leaf).write_text(commit)
 
-        # 此用例只替代 Git 与独立组件来源，保留真实许可检查、应用解包和团队模板渲染。
+        # 此用例只替代 Git 与独立组件来源，保留真实许可检查、应用解包和项目模板渲染。
         self.enterContext(patch.object(archive, "_bundle", lambda fd, tmp, dest, ref: dest.write_text(ref)))
         self.enterContext(patch.object(archive, "_checkout", checkout))
         self.enterContext(patch.object(archive, "_components", lambda c, s, w, team, p: team["payload"]()))

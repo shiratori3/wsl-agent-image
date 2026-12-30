@@ -91,6 +91,9 @@ def collect(extracted, licenses, portable):
             content = path.read_bytes()
             if name == LAUNCHER:
                 content = content.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+            elif portable["files"][name] == "661b0b5af812e711907083e31da521cb749aa0be39961cc5384fab8242d9eddb":
+                # 仅复现已审的 1.29.3 历史成员；新版本直接使用项目说明，仍逐项核对摘要。
+                content = content.replace("这是本项目整理的启动包".encode(), "这是团队整理的启动包".encode(), 1)
             sources[name] = content
             digest = hashlib.sha256(content).hexdigest()
         elif name == SETTINGS:

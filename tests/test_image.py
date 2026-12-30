@@ -664,10 +664,23 @@ sys.exit(image.main())
         unit.write_text(unit.read_text().replace("/usr/bin:/bin", "/usr/bin:/bin:/offline/Windows"))
         self.assertIn("magpie-windows-web.service", self.pack().stderr)
 
+    def test_rejects_wrong_init_owner(self):
+        # 只改初始化入口的属主，避免其他文件的属主检查先失败。
+        def metadata(item):
+            item.uid = 1000 if item.name.removeprefix("./") == image.INIT else 0
+            item.gid = 0
+            return item
+
+        self.archive.parent.mkdir(parents=True)
+        with tarfile.open(self.archive, "w:gz") as archive:
+            archive.add(self.root, arcname=".", filter=metadata)
+        image.write_delivery(self.out)
+        self.assertIn(image.INIT, self.invoke("verify", self.archive).stderr)
+
     def test_requires_secure_init_and_uninitialized_master(self):
         path = self.root / image.INIT
-        self.assertIn(image.INIT, self.invoke("pack", "--rootfs", self.root, "--output",
-                                             self.out, "--version", "1.0", owner=1000).stderr)
+        self.assertIn("Lightpanda 文件类型、属主或权限不符", self.invoke(
+            "pack", "--rootfs", self.root, "--output", self.out, "--version", "1.0", owner=1000).stderr)
         for mode in (0o644, 0o775, 0o4755):
             path.chmod(mode)
             self.assertIn(image.INIT, self.pack().stderr)

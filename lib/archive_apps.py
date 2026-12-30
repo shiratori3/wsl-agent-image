@@ -266,10 +266,10 @@ def prepare(cache: Path, work: Path, distro: str, profile: str, runtime: Path | 
                 data = team["runtime"](data)
             source = data
         if name in items:
-            # 包源和 mise 配置也由团队模板管理，两条路径必须完全一致。
+            # 包源和 mise 配置也由项目模板管理，两条路径必须完全一致。
             data = source if isinstance(source, bytes) else source.read_bytes()
             if items[name] != (data, mode, 1000, None):
-                raise ValueError(f"团队模板与应用装配冲突：{name}")
+                raise ValueError(f"项目模板与应用装配冲突：{name}")
         elif mode == "link":
             items[name] = None, 0o777, 1000, team["runtime_name"](str(source))
         elif mode is None:

@@ -134,6 +134,13 @@ class PortableTests(unittest.TestCase):
         self.invoke()
         with zipfile.ZipFile(self.output / self.portable["fileName"]) as z:
             self.assertIn(b"--wsl debian13-agent /home/agent\r\n", z.read(tool.LAUNCHER))
+            self.assertEqual(sha(z.read("README.md")), self.portable["files"]["README.md"])
+
+    def test_historical_readme_still_rejects_other_changes(self):
+        self.use_source_templates()
+        path = self.src / "assets/zed/README.md"
+        path.write_bytes(path.read_bytes() + b"\n")
+        self.reject("成员 SHA-256 不匹配：README.md")
 
     def test_ubuntu_requires_both_source_and_rendered_locks(self):
         self.reject("Ubuntu 文本 SHA-256", distro="ubuntu-24.04")

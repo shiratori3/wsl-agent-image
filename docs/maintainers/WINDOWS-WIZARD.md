@@ -104,9 +104,9 @@
 python3 -IB update_packages.py "${WORK:?请先创建独立工作目录}/candidate-delivery"
 ```
 
-启动附件也放在 `files/`。换包工具按版本核对 [Windows Terminal](https://github.com/microsoft/terminal/releases/tag/v1.25.3131.0) 的官方 `.msixbundle` 和 [Zed Windows x64 安装包](https://github.com/zed-industries/zed/releases/tag/v1.29.3) 的官方 `Zed-x86_64.exe` 摘要。后者保留 Scoop 缓存名 `zed#1.29.3#4d93508.exe`，末段不是校验值。Terminal 1.25.3131.0 的 x64 包需要 `Microsoft.UI.Xaml.2.8`，只有安装包不能保证离线安装成功。安装包及附带组件遵循各自许可，团队内部使用不代表可以对外再分发。
+启动附件也放在 `files/`。换包工具按版本核对 [Windows Terminal](https://github.com/microsoft/terminal/releases/tag/v1.25.3131.0) 的官方 `.msixbundle` 和 [Zed Windows x64 安装包](https://github.com/zed-industries/zed/releases/tag/v1.29.3) 的官方 `Zed-x86_64.exe` 摘要。后者保留 Scoop 缓存名 `zed#1.29.3#4d93508.exe`，末段不是校验值。Terminal 1.25.3131.0 的 x64 包需要 `Microsoft.UI.Xaml.2.8`，只有安装包不能保证离线安装成功。安装包及附带组件遵循各自许可，内部使用不代表可以对外再分发。
 
-`Zed-1.29.3-Portable-x64.zip` 是团队制品，不从交付副本自动采信新摘要。确认有权后可按[自行制作同版便携包](../../BUILD.md#自行制作同版-zed-便携包)用 `make_zed_portable.py` 核验静态提取文件、保留许可并输出候选 ZIP。`update_packages.py --portable-sha256` 只接受独立复核的同版新整包摘要，仍检查原成员白名单、初始设置及其余附件不变。该参数只适用于 Debian；保留其余六件附件与原默认项，不可同时换版或更换成员。Ubuntu 必须另按[增量锁绑定流程](../../BUILD.md#审核与绑定)处理。换版本需另行审查程序来源、成员、许可与完整构建号。安装版与便携版的配置不主动合并，`--user-data-dir` 不保证系统目录零写入。
+`Zed-1.29.3-Portable-x64.zip` 是本项目制品，不从交付副本自动采信新摘要。确认有权后可按[自行制作同版便携包](../../BUILD.md#自行制作同版-zed-便携包)用 `make_zed_portable.py` 核验静态提取文件、保留许可并输出候选 ZIP。`update_packages.py --portable-sha256` 只接受独立复核的同版新整包摘要，仍检查原成员白名单、初始设置及其余附件不变。该参数只适用于 Debian；保留其余六件附件与原默认项，不可同时换版或更换成员。Ubuntu 必须另按[增量锁绑定流程](../../BUILD.md#审核与绑定)处理。换版本需另行审查程序来源、成员、许可与完整构建号。安装版与便携版的配置不主动合并，`--user-data-dir` 不保证系统目录零写入。
 
 Linux x64 服务端使用 [Zed v1.29.3 官方压缩包](https://github.com/zed-industries/zed/releases/download/v1.29.3/zed-remote-server-linux-x86_64.gz)，[源码与许可](https://github.com/zed-industries/zed/tree/v1.29.3/crates/remote_server)为 GPL-3.0-or-later。换版时核对 Windows 客户端完整构建号（含渠道、构建序号和提交），将它与压缩包、解压后二进制的 SHA-256 一起绑定到 `zed.server`。不要只用发布号命名。按 [Zed 的 WSL 探测方式](https://github.com/zed-industries/zed/blob/v1.29.3/crates/remote/src/transport/wsl.rs)验收：在实例默认用户的主目录执行 `.zed_server/zed-remote-server-stable-<完整构建号> version`，确认退出码为 `0`。
 

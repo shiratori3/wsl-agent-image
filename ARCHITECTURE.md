@@ -49,7 +49,7 @@ flowchart TD
 | 调度与隔离 | [build.sh](build.sh)、[lib/reproduce.sh](lib/reproduce.sh) | 检查输出路径、锁定下载缓存，分开执行断网预检、联网构建和断网装配。 |
 | 固定输入 | [lib/reproduce.py](lib/reproduce.py)、[lib/app_inputs.py](lib/app_inputs.py) | 按摘要获取官方基础归档、系统包、应用和可选组件；按各自的 npm 锁构建 Paseo 和 DSH。 |
 | 系统层 | [lib/base.sh](lib/base.sh)、[assets/base](assets/base/) | 在隔离的挂载命名空间和 chroot 中安装系统软件，创建 `agent`，设置 WSL、DNS、登录入口和镜像标记。 |
-| 应用与团队模板 | [assets/apps/provision.py](assets/apps/provision.py)、[lib/team.py](lib/team.py) | 装配运行时、开发工具、服务、技能、配置模板和选装附件。不复制构建者的 home。 |
+| 应用与受管模板 | [assets/apps/provision.py](assets/apps/provision.py)、[lib/team.py](lib/team.py) | 装配运行时、开发工具、服务、技能、配置模板和选装附件。不复制构建者的 home。 |
 | 交付与检查 | [image.py](image.py) | 从干净 RootFS 生成归档，检查账号、权限、模板和残留状态；把 Windows 脚本、清单和文档放在归档外。 |
 
 应用版本与来源见[应用制品说明](assets/apps/README.md)，可选组件与许可见[组件说明](COMPONENTS.md)。构建和验收共用本目录的 [WSLg 恢复脚本](assets/base/wslg-restart) 和 [Fcitx5 模板](assets/setup/fcitx5/templates/)。更新它们时一并核对[来源记录](SOURCES.md)。

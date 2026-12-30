@@ -44,7 +44,7 @@
 
 构建器校验第 1 节从 [Magpie Community 源仓库](https://github.com/magpie-community/plugins/tree/1644dca817f19d67ce46b1325bdd1bdb0e81f93d) 下载的固定提交归档；提交、SHA-256 和包版本见 [`magpie-plugins.lock.json`](magpie-plugins.lock.json)。只提取 Qoder 0.2.94、Trae 0.2.68（包含 Trae CN）、WorkBuddy 0.2.65 和商汤小浣熊 0.1.25 的入口、包元数据、说明及许可。保留 MIT 许可原文，并随 Qoder 保留 `LICENSE-CLIProxyAPI`。
 
-四款都以本地目录注册到 Magpie 并关闭插件自动更新。构建不执行插件、不安装 npm 依赖；Magpie Web 的用户服务用镜像预装的 Bun 运行插件，首次启动不必下载安装插件或 Bun。它们是社区供应商接入，并非供应商官方客户端；实际使用时由同事自行选择供应商并登录自己的账号，构建不触发登录或签到，也不复制旧镜像的 `plugin-auth.json`。
+四款都以本地目录注册到 Magpie 并关闭插件自动更新。构建不执行插件、不安装 npm 依赖；Magpie Web 的用户服务用镜像预装的 Bun 运行插件，首次启动不必下载安装插件或 Bun。它们是社区供应商接入，并非供应商官方客户端；实际使用时由用户自行选择供应商并登录自己的账号，构建不触发登录或签到，也不复制旧镜像的 `plugin-auth.json`。
 
 ### Magpie Skills
 

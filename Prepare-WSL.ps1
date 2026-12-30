@@ -26,7 +26,7 @@
 旧版项目镜像没有绑定工具时保留原入口。请按此固定名称导入，不覆盖已有实例。
 找不到时不会启动其他发行版。菜单只显示附件状态，启动时才校验便携包。
 选项 4 单独部署 WSL Dashboard 或 Zed 到脚本旁，不检查 WSL、不启动程序。
-选项 5 离线升级已有实例的团队命令与官方配置。从列表按编号选择一个实例。
+选项 5 离线升级已有实例的受管命令与官方配置。从列表按编号选择一个实例。
 只读检查可能启动所选实例；确认前不写入，回车默认取消，不请求 UAC。
 使用隔离的离线 Git Bundle 核对模板版本，对指定 chezmoi 来源和活动文件分层三方合并。
 范围含 .zshenv、.zshrc 和 11 个官方 Zsh 片段，不含独立的 .p10k.zsh 或个人 99.local.sh。
@@ -980,7 +980,7 @@ function Read-WslWizard {
     Write-Host '  2  首次部署：按需安装 WSL，在 Dashboard 手动导入'
     Write-Host '  3  导入后首次启动或日常使用：打开 debian13-agent'
     Write-Host '  4  部署 WSL 工具（可选）'
-    Write-Host '  5  离线升级已有实例的团队命令与官方配置'
+    Write-Host '  5  离线升级已有实例的受管命令与官方配置'
     Write-Host '  0  退出'
     do {
         $choice = Read-WslLine '请选择 [回车默认 1，Q 退出]'
@@ -1244,7 +1244,7 @@ function Show-WslUpgradeSummary([string]$Name, $Plan) {
 }
 
 function Invoke-WslUpgradeMenu {
-    Write-Host "`nSTART 离线升级已有实例的团队命令与官方配置"
+    Write-Host "`nSTART 离线升级已有实例的受管命令与官方配置"
     $failure = '无法核对实例列表。请检查 WSL 和实例名称是否有效、唯一。'
     $applying = $false
     try {
@@ -1254,7 +1254,7 @@ function Invoke-WslUpgradeMenu {
         }
         $names = @(Get-WslUpgradeNames $path)
         if (!$names.Count) { return @{ Code = 2; Message = '未找到 WSL 实例，请先导入。' } }
-        Write-Host 'OK 已列出 WSL 实例。请只选择可信的团队实例。'
+        Write-Host 'OK 已列出 WSL 实例。请只选择由本镜像导入且可信的实例。'
         Write-Host '  将以实例内的 root 身份进行只读检查，可能启动所选实例和自启服务。'
         for ($i = 0; $i -lt $names.Count; $i++) { Write-WslUpgradeField "  $($i + 1)  " $names[$i] }
         do {
@@ -1283,7 +1283,7 @@ function Invoke-WslUpgradeMenu {
         $cleanup = $plan.Count -eq 0
         $action = if ($cleanup) { '清理待决事务' } else { '升级' }
         if (!$cleanup) {
-            Write-Host '  更新团队命令、Zsh 和用户单元。chezmoi 来源和活动配置分别三方合并。'
+            Write-Host '  更新受管命令、Zsh 和用户单元。chezmoi 来源和活动配置分别三方合并。'
             if (!$plan.Init) {
                 Write-Host '  stable 为工作分支，保留 main。latest 仅供对照 18 项官方模板。'
                 Write-Host '  保留历史和工作修改，不自动提交或重置暂存区。'

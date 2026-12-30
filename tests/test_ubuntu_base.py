@@ -139,7 +139,7 @@ in_chroot "$2"
         output = self.shell(code, "success", "audit-noble")
         self.assertFalse(marker.exists())
         self.assertIn("非交付", output)
-        self.assertIn("已验证团队模板和 just -g 导航", output)
+        self.assertIn("已验证项目模板和 just -g 导航", output)
         self.assertEqual([line for line in output.splitlines() if not line.startswith("[")], [
             "base", "blocked", "locked", "packages", "tools ubuntu-24.04", "agent", "wsl",
             f"apps ubuntu-24.04 {self.root}/inputs", "team ubuntu-24.04", "accounts", "reset",

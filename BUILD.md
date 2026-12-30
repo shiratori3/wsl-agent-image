@@ -68,7 +68,7 @@ python3 -IB image.py verify --distro debian-13 --profile core \
 
 `HASH` 须由独立可信渠道提供，绑定可信、已构建且未初始化的同产品 Core 归档；文件须保持产品原名，为独立普通文件，且可由当前源码验收。不要用同目录的校验文件代替独立信任。不能使用已登录副本、系统基线或从实例抽取的系统母版。锁定系统基线位于创建账号之前，本路径不模拟 `useradd`、PAM、WSL 和系统单元配置。
 
-此路径只读缓存中的 `apps/`、`components/` 和 Full 所需的 `skills/`，不回落到网络；按锁在本地重建所选应用、许可证和团队模板，包括 Agent 的选装材料，保留种子中的系统、账号和 WSL 状态，不安装新系统。输出同名归档的 10 件基础包。Full 不使用旧 Full 归档作输入，也不信任未锁定的上游运行产物；默认 Docker 构建路径不变。
+此路径只读缓存中的 `apps/`、`components/` 和 Full 所需的 `skills/`，不回落到网络；按锁在本地重建所选应用、许可证和受管模板，包括 Agent 的选装材料，保留种子中的系统、账号和 WSL 状态，不安装新系统。输出同名归档的 10 件基础包。Full 不使用旧 Full 归档作输入，也不信任未锁定的上游运行产物；默认 Docker 构建路径不变。
 
 #### Full 共享运行层
 
@@ -186,7 +186,7 @@ bash build.sh --distro ubuntu-24.04 \
 
 2026-12-26 的审计从 Canonical 24.04.5 WSL amd64 归档开始。在上述容器内按锁安装后核对了 554 项 dpkg 记录、498 项自动和 56 项手动标记，`dpkg --audit` 无输出。以 UID/GID 1000 加载了 Python bcrypt、Node 22 的 `node-pty`，调用了 esbuild 转换；Node 22.23.1、24.22.2、pnpm 11.15.1、Bun、uv、RTK、mise 的版本命令成功。mise 的联网版本检查因断网未完成。Magpie 和 OpenCode 只查动态链接，不代表进程和服务可用。另用锁定的 Git 2.43 验证了本地历史与禁止隐式抓取。
 
-补入静态工具后重新从干净归档装配，`team.py` 完成安装。复核了 94 项团队文件的内容、权限和属主，以及两份程序与许可。以 `agent` 实测 `just 1.60.0`、全局命令列表、分层帮助及 `Dust 1.2.8` 对测试目录的统计。审计根目录未写产品标记，不可用作交付包。
+补入静态工具后重新从干净归档装配，`team.py` 完成安装。复核了 94 项受管文件的内容、权限和属主，以及两份程序与许可。以 `agent` 实测 `just 1.60.0`、全局命令列表、分层帮助及 `Dust 1.2.8` 对测试目录的统计。审计根目录未写产品标记，不可用作交付包。
 
 同日另用 `--reproduce` 正式构建基础包。复用已核验缓存，外层为本次所有容器额外指定 `--pull=never --network none` 和资源上限。`locked` 装配及封包成功；容器内和宿主最终目录的 `image.py verify` 均通过。另从成品归档复核了 554 项软件包及自动标记、Ubuntu 标记、WSLg 入口和工具摘要，无 Chromium 包、无 Chrome DevTools MCP 注册。
 
@@ -219,7 +219,7 @@ bash build.sh --distro ubuntu-24.04 --inspect-base --base "${BASE:?}" --base-sha
 
 ### Debian 13 复现
 
-**只构建镜像和向导用 `--reproduce`，交付全套离线附件用 `--reproduce-full`。** 两者都自动准备 Linux 输入、组装 Debian、压缩并检查归档。无需 Git 历史、个人配置、预先安装 `just`、旧交付目录或已导入的 WSL。基础包无需 Zed 便携 ZIP；完整模式的额外输入为团队 Zed 便携 ZIP，没有官方下载地址，须由有权使用的人提供或[自行制作并核验](#自行制作同版-zed-便携包)。
+**只构建镜像和向导用 `--reproduce`，交付全套离线附件用 `--reproduce-full`。** 两者都自动准备 Linux 输入、组装 Debian、压缩并检查归档。无需 Git 历史、个人配置、预先安装 `just`、旧交付目录或已导入的 WSL。基础包无需 Zed 便携 ZIP；完整模式的额外输入为本项目 Zed 便携 ZIP，没有官方下载地址，须由有权使用的人提供或[自行制作并核验](#自行制作同版-zed-便携包)。
 
 另外两种情况不用照此流程操作：
 
@@ -264,7 +264,7 @@ bash build.sh --reproduce-full "$OUT"
 
 若 7 件均已备齐，可在上述命令末尾加 `--windows-offline`。这只禁止附件准备容器联网，不保证 Docker 拉取、Linux 输入或 npm 安装脚本断网可用。完整模式不会安装、执行或自动拆解任何 Windows 程序。
 
-从空缓存运行完整模式，会依次下载并校验 6 件官方附件，然后因缺少团队 ZIP 停止，不生成输出目录，也不开始 Linux 应用构建。可在缓存中取得已核验的官方安装包。补齐已绑定的便携 ZIP 后重跑原命令即可。断网缺件、同名缓存损坏、非普通文件或摘要不符时停止，不覆盖原件；核对后由维护者单独处理问题文件，不清空共享缓存。只复用已验收的文件，不续用未完成的下载。
+从空缓存运行完整模式，会依次下载并校验 6 件官方附件，然后因缺少本项目便携 ZIP 停止，不生成输出目录，也不开始 Linux 应用构建。可在缓存中取得已核验的官方安装包。补齐已绑定的便携 ZIP 后重跑原命令即可。断网缺件、同名缓存损坏、非普通文件或摘要不符时停止，不覆盖原件；核对后由维护者单独处理问题文件，不清空共享缓存。只复用已验收的文件，不续用未完成的下载。
 
 容器以 `/repo` 为工作目录。[复现入口](lib/reproduce.sh)只读挂载指定源码，不挂载整个项目根。Linux 输入、Windows 附件准备、断网插件编译与封包分别逐项挂载 16、13、3 个文件。断网预检和装配使用 12 项，其中包括 `assets/`、`docs/`、`files/`、`lib/` 四个目录。保留原目录结构和普通文件，不用链接替代挂载源，不在这些位置放个人文件或临时输入。`.tmp/` 不随源码挂入，按阶段分别提供工作区、下载缓存、Windows 附件和输出目录。
 
@@ -311,7 +311,7 @@ python3 -IB image.py verify "$WORK/debian13-agent/files/debian13-agent.tar.gz"
 - `only`：只允许命中，未命中即停止，不回退联网安装；仍须校验本地官方基础归档。
 - `refresh`：重新安装系统软件，适合主动获取安全更新；新归档写好后才切换 `current`，不自动检查更新或删除旧归档。
 
-缓存键取决于基础归档 SHA-256、Docker 源、`lib/base.sh`、`assets/base/debian.sources`、`assets/base/policy-rc.d` 和缓存格式版本。系统层没有 `agent` 用户、团队应用、首次初始化状态或成品标记，不能直接封包或导入；每次须在独立 RootFS 中重新创建用户、装配当前配置和制品，再封包验收。
+缓存键取决于基础归档 SHA-256、Docker 源、`lib/base.sh`、`assets/base/debian.sources`、`assets/base/policy-rc.d` 和缓存格式版本。系统层没有 `agent` 用户、项目应用、首次初始化状态或成品标记，不能直接封包或导入；每次须在独立 RootFS 中重新创建用户、装配当前配置和制品，再封包验收。
 
 每个键的 `current` 指向同目录 `<SHA-256>.tar.gz`；复用前校验私有快照，清单异常或损坏即停止，不自动删除或重下。摘要只能检错，不证明来源可信；不要使用未经验证的外部共享缓存。清理前确认无构建使用，保留仍需复用的键、清单及归档。
 
@@ -368,10 +368,10 @@ Windows 命令的查找策略属于 **RootFS**，不属于部署向导。换包�
 | Dashboard x64 ZIP | `owu/wsl-dashboard`，`v<版本>`，`WSLDashboard.<版本>.Portable.x64.zip` | [GPL-3.0](https://github.com/owu/wsl-dashboard/blob/v0.14.0/LICENSE) |
 | Zed 安装包及 Linux 服务端 | `zed-industries/zed`，`v<版本>`，`Zed-x86_64.exe` 按清单落成 Scoop 文件名；服务端保留原名 | [源码与许可](https://github.com/zed-industries/zed/tree/v1.29.3#license)，另核对安装包条款与附带组件 |
 | Windows Terminal | `microsoft/terminal`，从 `.msixbundle` 名取四段版本，加 `v`，资产同名 | [源码 MIT](https://github.com/microsoft/terminal/blob/v1.25.3131.0/LICENSE)，另核对微软及第三方条款 |
-| Zed 便携 ZIP | 团队制品，仅接受已绑定文件；不从第三方站点下载 | 保留 `licenses/` 内三份文件；没有额外再分发授权 |
+| Zed 便携 ZIP | 本项目制品，仅接受已绑定文件；不从第三方站点下载 | 保留 `licenses/` 内三份文件；没有额外再分发授权 |
 
 - 选 `2` 自动打开 Dashboard 需要清单指定的 `WSLDashboard.<版本>.Portable.x64.zip`；提供离线安装时还要放入相应的 `wsl.<版本>.0.x64.msi`。
-- 选 `3 → 3` 使用 Zed 需要团队便携 ZIP；首次离线连接还要配套的 `zed-remote-server-linux-x86_64.gz`。Windows Terminal 安装包按需提供。
+- 选 `3 → 3` 使用 Zed 需要本项目便携 ZIP；首次离线连接还要配套的 `zed-remote-server-linux-x86_64.gz`。Windows Terminal 安装包按需提供。
 
 沿用现有清单时，可只为使用副本提供所需且与清单摘要一致的附件，但不足 7 件不能作为完整包验收。以下**在线换包仅限 Debian**：需要至少一个 WSL x64 MSI、恰好一个 Dashboard 便携 ZIP，以及要保留的可选附件。只有 Dashboard 或 Zed 不能通过换包预检。
 
@@ -409,7 +409,7 @@ python3 -IB make_zed_portable.py \
 
 ### 审核与绑定
 
-1. 两条路线都核对安装包与原始成员，加入 `assets/zed/` 的说明、CRLF 启动器及初始设置，按名称排序、固定时间压缩，再读回检查。独立复核 16 个成员：10 个程序文件，`licenses/` 下的 `Zed-Terms.rtf`、`GPL-3.txt`、`Apache-2.0.txt`，以及 `README.md`、`Start-Zed.cmd` 和仅关闭自动更新的初始设置。确认启动目标为 `--wsl debian13-agent /home/agent` 或 `--wsl ubuntu2404-agent /home/agent`。
+1. 两条路线都核对安装包与原始成员，加入 `assets/zed/` 的说明、CRLF 启动器及初始设置，按名称排序、固定时间压缩，再读回检查。复现已审的 1.29.3 ZIP 时，工具按旧成员摘要恢复说明中的原称呼，保持两产品的绑定不变。独立复核 16 个成员：10 个程序文件，`licenses/` 下的 `Zed-Terms.rtf`、`GPL-3.txt`、`Apache-2.0.txt`，以及 `README.md`、`Start-Zed.cmd` 和仅关闭自动更新的初始设置。确认启动目标为 `--wsl debian13-agent /home/agent` 或 `--wsl ubuntu2404-agent /home/agent`。
 2. 运行 `sha256sum "${WORK:?}/zed-candidate/"*.zip`，与对应产品的**独立已审摘要**比较。Ubuntu 另输出 `.review.sha256`，可运行 `(cd -- "${WORK:?}/zed-candidate" && sha256sum -c *.review.sha256)` 检错，不能据此证明来源。不同压缩库可能产生不同整包摘要。制作成功不会更改清单、缓存或交付物。
 3. 整包与绑定一致且获准使用时，只把 ZIP 按原名放入[对应缓存](#发行版参数与候选限制)，不要把审核记录混入 7 件附件。任何不一致都先停止，重新审查来源、许可、完整构建号、程序、文本及设置，不能只改交付清单。
 
