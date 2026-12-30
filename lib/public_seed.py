@@ -29,8 +29,18 @@ def manifest(revision, result, size, seed_sha256):
     """用可信记录重建唯一允许的清单，绝不采用远端的路径、角色或 URL。"""
     if type(size) is not int or not 0 < size <= OCI["LIMITS"][2]:
         raise ValueError("公开 Core 大小异常")
-    formal = BUILD["result"]("core", result["job_sha256"], result["archive_sha256"], result["runtime_sha256"])
-    if result != formal or result["distro"] != DISTRO or seed_sha256 == formal["archive_sha256"]:
+    if not isinstance(result, dict):
+        raise ValueError("无效的 Core 结果")
+    if result.get("format") == "wsl-agent-mkosi-result-v1":
+        backend = "mkosi-v26"
+        formal = BUILD["result"]("core", result.get("job_sha256"), result.get("archive_sha256"),
+                                 result.get("runtime_sha256"))
+    elif result.get("format") == "wsl-agent-docker-core-v1":
+        backend = "docker-locked"
+        formal = PROJECTION["docker_result"](result.get("archive_sha256"))
+    else:
+        raise ValueError("未知的 Core 结果格式")
+    if result != formal or formal["distro"] != DISTRO or seed_sha256 == formal["archive_sha256"]:
         raise ValueError("只接受匹配本地配方的正式 Debian Core 结果")
     doc = {
         "schemaVersion": 2, "mediaType": OCI["MANIFEST"], "artifactType": TYPE,
@@ -39,9 +49,9 @@ def manifest(revision, result, size, seed_sha256):
         "annotations": {
             "io.wsl-agent.source": SOURCE, "io.wsl-agent.package": PACKAGE,
             "io.wsl-agent.target": DISTRO + "/amd64/public-seed",
-            "io.wsl-agent.backend": "mkosi-v26",
+            "io.wsl-agent.backend": backend,
             "io.wsl-agent.recipe": formal["recipe"],
-            "io.wsl-agent.projection": PROJECTION["recipe"](),
+            "io.wsl-agent.projection": PROJECTION["recipe"](backend),
             "io.wsl-agent.result": PLAN["digest"](formal),
             "org.opencontainers.image.revision": OCI["require_hash"](revision, 40),
         },

@@ -224,6 +224,113 @@ class PublicSeedTests(unittest.TestCase):
             self.fetch()
         self.assertFalse(self.out.exists())
 
+    def test_docker_projection_and_registered_download(self):
+        projection = PUBLIC["PROJECTION"]
+        core = self.work / "debian13-agent.tar.gz"
+        data = synthetic_core(self.work)
+        core.write_bytes(data)
+        core.chmod(0o600)
+        load = runpy.run_path
+
+        def fixture(path, *args, **kwargs):
+            module = load(path, *args, **kwargs)
+            if Path(path) == ROOT / "image.py":
+                files = module["CHEZ_FILES"]
+                files.update({k: (SHA(b"fixture\n"), mode) for k, (_, mode) in files.items()})
+                files = module["LIGHTPANDA_FILES"]
+                files.update(dict.fromkeys(files, SHA(b"fixture\n")))
+            return module
+
+        projected = self.work / "projected"
+        with patch.object(runpy, "run_path", fixture), patch("socket.socket", side_effect=AssertionError):
+            projection["project_docker"](core, SHA(data), projected)
+        self.assertEqual(core.read_bytes(), data)
+        self.assertEqual(os.listdir(projected), [NAME])
+        seed = (projected / NAME).read_bytes()
+        self.setup_release(seed, projection["docker_result"](SHA(data)))
+        self.assertEqual(self.fetch(), SHA(seed))
+        self.assertEqual((self.out / NAME).read_bytes(), seed)
+
+        # 每个反例都给出改动后的真实摘要，不能只靠哈希不符拒绝。
+        for name, value, mode, owner in (
+            ("etc/machine-id", b"used", 0o644, 0),
+            ("etc/debian13-agent-initialized", b"yes", 0o600, 0),
+            ("etc/debian13-agent-image", b"ubuntu2404-agent-v1-core\n", 0o644, 0),
+            ("etc/passwd", b"root:x:0:0:root:/root:/bin/bash\n", 0o644, 1000),
+            ("var/lib/dpkg/status", b"bad", 0o644, 0),
+            ("home/agent/.zshrc", b"changed", 0o644, 1000),
+            ("home/agent/.local/bin/lightpanda", b"changed", 0o755, 1000),
+        ):
+            dest = self.work / "bad"
+            dest.mkdir(exist_ok=True)
+            bad = dest / core.name
+            projection["TREE"]["rewrite"](core, bad, {name: (value, mode, owner, None)}, {name})
+            bad.chmod(0o600)
+            with self.subTest(name=name), patch.object(runpy, "run_path", fixture), \
+                    self.assertRaises(ValueError):
+                projection["project_docker"](bad, SHA(bad.read_bytes()), self.work / "rejected")
+            self.assertFalse((self.work / "rejected").exists())
+            bad.unlink()
+
+    def test_projection_requires_matching_trust_pair(self):
+        core = self.work / "debian13-agent.tar.gz"
+        core.write_bytes(b"fixture")
+        core.chmod(0o600)
+        project = PUBLIC["PROJECTION"]["project_docker"]
+        with self.assertRaisesRegex(ValueError, "摘要不符"):
+            project(core, "1" * 64, self.out)
+        for path in (Path(core.name), self.work / "core.tar.gz", self.work / NAME):
+            with self.assertRaisesRegex(ValueError, "原名"):
+                project(path, SHA(b"fixture"), self.out)
+        for options in (["--core", core], ["--core", core, "--result-sha256", "1" * 64],
+                        ["--source", self.work, "--core-sha256", "2" * 64],
+                        ["--source", self.work, "--core", core, "--core-sha256", "2" * 64]):
+            result = subprocess.run([sys.executable, "-IBS", ROOT / "lib/public_projection.py", "project",
+                                     *options, "--output", self.out], capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertFalse(self.out.exists())
+
+    def test_docker_projection_binds_shared_validators(self):
+        projection = PUBLIC["PROJECTION"]
+        plan = projection["PLAN"]
+        original = plan["source_hashes"]
+        expected = projection["recipe"]("docker-locked")
+        for path in ("lib/mkosi_build.py", "lib/native_plan.py"):
+            def changed(files):
+                hashes = original(files)
+                if path in hashes:
+                    hashes[path] = SHA(b"changed")
+                return hashes
+
+            with self.subTest(path=path), patch.dict(plan, source_hashes=changed):
+                self.assertNotEqual(expected, projection["recipe"]("docker-locked"))
+
+    def test_backend_and_recipe_cannot_be_exchanged(self):
+        old, old_raw = self.record, self.raw
+        projection = PUBLIC["PROJECTION"]
+        docker = projection["docker_result"](old["result"]["archive_sha256"])
+        self.setup_release(b"fixture", docker)
+        for raw, record, backend in ((old_raw, old, "mkosi-v26"), (self.raw, self.record, "docker-locked")):
+            annotations = json.loads(raw)["annotations"]
+            self.assertEqual(annotations["io.wsl-agent.backend"], backend)
+            self.assertEqual(annotations["io.wsl-agent.recipe"], record["result"]["recipe"])
+            self.assertEqual(annotations["io.wsl-agent.result"], PIN(record["result"]))
+            self.assertEqual(annotations["io.wsl-agent.projection"], projection["recipe"](backend))
+        self.assertNotEqual(projection["recipe"](), projection["recipe"]("docker-locked"))
+        for key, value in (("backend", "mkosi-v26"), ("format", "wsl-agent-mkosi-result-v1"),
+                           ("system_lock_sha256", "b" * 64), ("recipe", old["result"]["recipe"]),
+                           ("stage", "baseline"), ("archive_sha256", "a" * 64),
+                           ("distro", "ubuntu-24.04"), ("job_sha256", "c" * 64)):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.fetch({**self.record, "result": {**docker, key: value}})
+        with self.assertRaises(ValueError):
+            self.fetch({**old, "result": docker})
+        self.client.assert_not_called()
+        self.registry.manifest.return_value = old_raw
+        with self.assertRaises(ValueError):
+            self.fetch()
+        self.registry.download.assert_not_called()
+
     def test_prefetch_rejects_busy_cache_and_unsafe_files_before_download(self):
         cache = self.work / "cache"
         cache.mkdir(mode=0o700)

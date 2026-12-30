@@ -4,7 +4,7 @@
 
 ## 范围
 
-只考虑由可信、正式、未初始化的 mkosi Core 投影的 [Debian 13 amd64 瘦种子](../PUBLIC-CORE.md)。它保留系统、账号骨架和项目配置，移除应用运行树及其程序、命令链接、许可和应用源码包；不是可直接导入的 Core、Agent 或 Full，不公开私有基线、工作包、运行层、缓存、Ubuntu 制品或 Windows 附件。应用原件供私下按锁装配，分发装配后的镜像须另审。
+只考虑由可信、未初始化的 Debian Core 投影的 [Debian 13 amd64 瘦种子](../PUBLIC-CORE.md)。既有 `mkosi-v26` 路线不变，`docker-locked` 路线须独立绑定后端配方、锁、Core 归档、投影、OCI 与审核记录；维护者核对实际构建出处，不能以归档摘要推断。这两条路线都保留系统、账号骨架和项目配置，移除应用运行树及其程序、命令链接、许可和应用源码包；种子不是可直接导入的 Core、Agent 或 Full，不公开私有基线、工作包、运行层、缓存、Ubuntu 制品或 Windows 附件。应用原件供私下按锁装配，分发装配后的镜像须另审。
 
 系统锁为 256 项：132 项继承 WSL、119 项 Debian Snapshot、5 项 Docker。Debian 离线裁减 138 项并保留 `libatomic1` 为 manual；Ubuntu 原锁无 Chromium。系统证据与未覆盖范围见[系统输入记录](debian-core-system.md)。
 

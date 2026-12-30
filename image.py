@@ -830,6 +830,7 @@ def main():
     offline.add_argument("--profile", choices=("core", "agent", "full"), required=True)
     trust = offline.add_mutually_exclusive_group(required=True)
     trust.add_argument("--seed-sha256", help="独立可信的未初始化 Core 归档 SHA-256")
+    trust.add_argument("--public-seed-sha256", help="仅 Debian：独立可信的本地瘦种子归档 SHA-256，无需发布登记")
     trust.add_argument("--public-release-sha256", help="仅 Debian：可信公开瘦种子登记摘要，不接受归档摘要")
     for name in ("seed", "cache", "output"):
         offline.add_argument("--" + name, type=Path, required=True)

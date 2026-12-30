@@ -23,7 +23,7 @@ def directory(path):
     return path
 
 
-def snapshot(seed, expected, dest, *, size=None):
+def snapshot(seed, expected, dest, *, size=None, local_public=False):
     if not re.fullmatch("[0-9a-f]{64}", expected):
         raise ValueError("需要独立可信的 Core 归档 SHA-256")
     if seed.absolute() != seed.resolve(strict=True):
@@ -35,6 +35,11 @@ def snapshot(seed, expected, dest, *, size=None):
             raise ValueError("Core 归档必须是独立普通文件")
         if size is not None and info.st_size != size:
             raise ValueError("公开种子大小不符")
+        if local_public:
+            # seed_oci 也加载本模块；仅在本地瘦种子入口按需读取同一归档上限。
+            limit = runpy.run_path(str(LIB / "seed_oci.py"))["LIMITS"][2]
+            if not 0 < info.st_size <= limit:
+                raise ValueError(f"本地瘦种子大小必须为 1 至 {limit} 字节")
         digest = hashlib.sha256()
         with dest.open("xb") as target:
             remaining = info.st_size
@@ -157,9 +162,13 @@ def check_invocation(args, image):
     require_user()
     if (args.distro, args.profile) != (image["DISTRO"], image["PROFILE"]):
         raise ValueError("不支持此归档装配目标")
-    if getattr(args, "public_release_sha256", None) is not None:
-        if args.distro != "debian-13" or args.seed.name != "debian13-public-seed.tar.gz" or args.seed_sha256 is not None:
-            raise ValueError("公开瘦种子只适用于 Debian 13，必须使用原名和登记摘要")
+    public = getattr(args, "public_seed_sha256", None)
+    release = getattr(args, "public_release_sha256", None)
+    if public is not None or release is not None:
+        if args.seed_sha256 is not None or (public is not None and release is not None):
+            raise ValueError("完整 Core、瘦种子归档和公开登记摘要必须互斥")
+        if args.distro != "debian-13" or args.seed.name != "debian13-public-seed.tar.gz":
+            raise ValueError("公开瘦种子只适用于 Debian 13，必须使用原名")
     elif args.seed.name != Path(image["SPEC"]["archive"]).name:
         raise ValueError("需要同发行版原名的 Core 成品归档，不接受账号创建前的系统基线")
     cache, out = output_paths(args.cache, args.output)
@@ -193,16 +202,26 @@ def workspace(parent):
 
 def assemble(args, image):
     cache, out = check_invocation(args, image)
+    public_digest = getattr(args, "public_seed_sha256", None)
+    release = getattr(args, "public_release_sha256", None)
+    if public_digest is None and release is None and args.seed_sha256 is None:
+        raise ValueError("必须提供独立可信的种子或登记摘要")
     print(f"模式=archive 目标={args.distro} 档位={args.profile} uid={os.getuid()} 输出={out}", flush=True)
     with workspace(out.parent) as work:
         with isolated(work):
             seed = work / "seed.tar.gz"
-            if getattr(args, "public_release_sha256", None) is not None:
-                public = runpy.run_path(str(LIB / "public_seed.py"))
-                record, _ = public["approved"](args.public_release_sha256)
-                snapshot(args.seed, record["seed_sha256"], seed, size=record["size"])
-                public["PROJECTION"]["verify"](seed, record["seed_sha256"])
-                print("OK 公开瘦种子、系统锁及未初始化状态", flush=True)
+            if public_digest is not None or release is not None:
+                size = None
+                if release is not None:
+                    public = runpy.run_path(str(LIB / "public_seed.py"))
+                    record, _ = public["approved"](release)
+                    public_digest, size = record["seed_sha256"], record["size"]
+                    projection = public["PROJECTION"]
+                else:
+                    projection = runpy.run_path(str(LIB / "public_projection.py"))
+                snapshot(args.seed, public_digest, seed, size=size, local_public=release is None)
+                projection["verify"](seed, public_digest)
+                print(f"OK 公开瘦种子、系统锁及未初始化状态 SHA-256={public_digest}", flush=True)
             else:
                 snapshot(args.seed, args.seed_sha256, seed)
                 core = image if args.profile == "core" else runpy.run_path(

@@ -8,13 +8,33 @@
 
 ## 信任与投影
 
-仅认独立预留的 `ghcr.io/shiratori3/wsl-agent-image-core-public`、`debian-13/amd64/public-seed`。瘦种子由可信、正式、未初始化的 mkosi v26 Core 投影而来，保留系统、账号骨架和项目配置，移除应用运行树及 Lightpanda 等应用原件；不是可直接导入的 RootFS，也不是第四档。公开路线不使用[私有种子工作流](SEEDS.md)的凭据或审批机制。
+仅认独立预留的 `ghcr.io/shiratori3/wsl-agent-image-core-public`、`debian-13/amd64/public-seed`。瘦种子由可信、未初始化的 Debian Core 投影而来，保留系统、账号骨架和项目配置，移除应用运行树及 Lightpanda 等应用原件；不是可直接导入的 RootFS，也不是第四档。公开路线不使用[私有种子工作流](SEEDS.md)的凭据或审批机制。
 
 维护者核对 Git 来源、构建提交、锁、结果、投影差异、许可及源码提供方式，记录证据并固定摘要。使用者先通过可信渠道取得完整源码和锁，再从独立于 GHCR 的可信渠道取得登记记录 SHA-256。`APPROVED_RELEASES` 只接受该外部摘要唯一匹配的本地登记；不接受任意 URL、标签或外部记录文件。下载器不判断法律结论、不代替 Git 验签。撤销须更新登记及外部固定值，离线旧副本不会自动得知。
 
-登记记录绑定来源、目标、构建提交、正式 mkosi 结果、投影后的字节数和 SHA-256、OCI 清单摘要及维护者审核记录摘要。审核记录应覆盖来源、结果、投影配方、许可与源码、发布依据及匿名回读；不能把最终登记摘要写回自身证据形成循环。审核记录不是第二个人的签名。
+登记记录按实际后端绑定来源、目标、构建提交、后端配方和锁、Core 归档、投影配方与种子字节数和 SHA-256、OCI 清单摘要及维护者审核记录摘要。`docker-locked` 与 `mkosi-v26` 的身份和配方独立，不能互相借用结果或签核。维护者必须核对实际构建出处；摘要与结构校验不能证明该出处。审核记录应覆盖来源、结果、投影配方、许可与源码、发布依据及匿名回读；不能把最终登记摘要写回自身证据形成循环。审核记录不是第二个人的签名。
 
-另获授权后，在可信源码根以普通用户对正式 Core 结果投影。`SOURCE_DIR` 含 `mkosi-result.json`、`core.tar.gz`，`RESULT_SHA` 是独立核准的结果记录摘要；输出父目录应私有，目标须不存在：
+外层登记格式仍为 `wsl-agent-public-seed-release-v2`。`result.format` 为 `wsl-agent-docker-core-v1` 时，后端是 `docker-locked`，用 `public_projection.docker_result(core_sha)` 复算；`wsl-agent-mkosi-result-v1` 对应 `mkosi-v26`。OCI 注解分别绑定 `backend`、后端配方、投影配方和结果摘要；`review_sha256` 位于外层登记而非结果内，避免循环绑定。无论哪个后端，维护者都须另行核实实际构建出处。
+
+### Docker 锁定 Core 投影
+
+真实构建和运行地点各须另获授权；在可信 Linux amd64 Docker 构建环境中，使用私有工作目录 `$WORK`，输出目录事先不得存在：
+
+```bash
+set -euo pipefail
+bash build.sh --distro debian-13 --profile core --reproduce "$WORK/docker-core"
+python3 -IB image.py verify --distro debian-13 --profile core \
+  "$WORK/docker-core/files/debian13-agent.tar.gz"
+python3 -IBS lib/public_projection.py project \
+  --core "$WORK/docker-core/files/debian13-agent.tar.gz" \
+  --core-sha256 "$CORE_SHA" --output "$WORK/projected"
+```
+
+`WORK` 和 Core 路径须为绝对路径；`CORE_SHA` 是独立可信渠道确认的 Core **归档** SHA-256。维护者还须核对实际构建来源、源码提交、Docker 锁定配方与输入、未初始化状态及输出，不能从同目录自报摘要推定来源。项目不接受把已登录实例或系统基线当 Core。输出的种子摘要须在审阅后独立保管；非发布用途亦需明确可信来源。
+
+### 既有 mkosi v26 投影
+
+旧入口不变。另获授权后，在可信源码根以普通用户对正式 Core 结果投影。`SOURCE_DIR` 含 `mkosi-result.json`、`core.tar.gz`，`RESULT_SHA` 是独立核准的结果记录摘要；输出父目录应私有，目标须不存在：
 
 ```bash
 set -euo pipefail
@@ -54,7 +74,25 @@ python3 -IB image.py verify --distro debian-13 --profile core \
   "$WORK/core/files/debian13-agent.tar.gz"
 ```
 
-`archive` 不联网，按锁从本地缓存装入应用并核验完整成品；公开种子不含 Lightpanda，最终档位从缓存装入。`--seed-sha256` 仅用于原名完整 Core，与 `--public-release-sha256` 不能混用。Agent 需额外应用与组件，Full 仅限私有环境，另需完整缓存、技能及受信运行层和独立摘要。UID 为 0 时不得绕过普通用户装配限制。
+`archive` 不联网，按锁从本地缓存装入应用并核验完整成品；公开种子不含 Lightpanda，最终档位从缓存装入。Agent 需额外应用与组件，Full 仅限私有环境，另需完整缓存、技能及受信运行层和独立摘要。UID 为 0 时不得绕过普通用户装配限制。
+
+### 未登记种子的本地或 Colab 消费
+
+仅用于**未发布、可信**的瘦种子：本地或另获授权的独占 Colab Linux 运行时均可使用同一组命令。运行前须通过独立可信渠道取得种子归档 SHA-256（`SEED_SHA`），核实其来源与实际构建出处；不要从待验同目录文件建立信任。源码、缓存和种子提供给外部运行时须另获授权。Colab 默认 root 时不得用它装配，须采用获准且满足普通用户限制的环境；输出父目录须本人所有、无链接且禁止组或其他人写入，目标不存在。
+
+在源码根运行；`WORK` 为绝对路径，`$WORK/projected/debian13-public-seed.tar.gz` 是可信种子普通文件，缓存已按锁备齐。缺件时只有另获联网授权才可执行上节 `prefetch`；装配本身不联网：
+
+```bash
+set -euo pipefail
+cache="$PWD/.tmp/debian13-agent-reproduce"
+python3 -IBS image.py archive --distro debian-13 --profile core \
+  --seed "$WORK/projected/debian13-public-seed.tar.gz" \
+  --public-seed-sha256 "$SEED_SHA" --cache "$cache" --output "$WORK/core-local"
+python3 -IB image.py verify --distro debian-13 --profile core \
+  "$WORK/core-local/files/debian13-agent.tar.gz"
+```
+
+三种信任参数严格互斥：`--seed-sha256` 绑定原名完整 Core 归档；`--public-release-sha256` 绑定已登记公开记录；`--public-seed-sha256` 只绑定瘦种子归档字节。限未发布验收是使用约定：本地摘要入口不查询登记表，无法判断相同字节是否已发布。公开消费须走登记入口。静态校验不证明构建出处、实际运行或分发权，也不授权 GHCR 发布或云端运行。
 
 归档装配内部生成的 `licenses.tar.gz` 已固定 gzip `mtime=0`，无需额外命令；这不保证最终成品逐字节相同。
 

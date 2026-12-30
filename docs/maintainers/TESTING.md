@@ -8,7 +8,9 @@
 
 测试按发行版和 `core`、`agent`、`full` 分别记录；10 件或 17 件是附件规格，不代表档位。`image.py verify` 须传与归档一致的 `--distro` 和 `--profile`，省略档位为 Full。锁定基线的可信摘要、配方失效及调用见[构建指南](../../BUILD.md#锁定系统基线)；静态核验不代替实际构建或实机验收。
 
-受限无特权归档路径的[接口和边界](../../BUILD.md#受限无特权归档路径)单独记录：完整 Core 核对同产品身份和独立归档摘要；[Debian 瘦种子](PUBLIC-CORE.md)核对登记摘要、投影标记、延后项缺席与 Docker 通知，不能互换。两条路径都检查只读缓存和输出档位，再用匹配目标及档位的 `image.py verify`。Full 还须用独立可信的清单摘要执行 `verify-runtime`；核对普通账号、Linux x86_64、Landlock ABI ≥ 6 和 `libseccomp.so.2` 条件，隔离失败不得裸跑。Core、Agent 不接受运行层。运行层校验与归档校验分别记录，不能凭同目录清单建立信任。
+受限无特权归档路径的[接口和边界](../../BUILD.md#受限无特权归档路径)单独记录：`--seed-sha256` 核对同产品完整 Core 的独立归档摘要；[Debian 瘦种子](PUBLIC-CORE.md)分别用 `--public-release-sha256` 核对登记记录，或用 `--public-seed-sha256` 核对未发布可信种子归档。三者严格互斥，还须核对投影标记、延后项缺席与 Docker 通知。各路径都检查只读缓存和输出档位，再用匹配目标及档位的 `image.py verify`。Full 还须用独立可信的清单摘要执行 `verify-runtime`；核对普通账号、Linux x86_64、Landlock ABI ≥ 6 和 `libseccomp.so.2` 条件，隔离失败不得裸跑。Core、Agent 不接受运行层。运行层校验与归档校验分别记录，不能凭同目录清单建立信任。
+
+`docker-locked` 投影另核对实际 Core 构建出处、锁、后端配方和独立 Core 摘要，再分别记录投影、OCI 和审核绑定；不得借用 `mkosi-v26` 的结果或签核。静态通过不证明出处或发布授权，也不自动授权 Colab。
 
 这些是静态检查，不执行 chroot 中 `just` 动态导航或 WSL，不能报告为 Docker 动态验收、WSL 服务或完整流程实机通过；普通账号输出须使用可信私有父目录。
 
