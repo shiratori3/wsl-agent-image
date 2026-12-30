@@ -76,7 +76,7 @@ class PushTests(unittest.TestCase):
         projection["TREE"]["rewrite"](core, seed, items, projection["roots"](image) | items.keys())
         return SimpleNamespace(seed=seed, seed_sha256=SHA(seed.read_bytes()), revision="a" * 40,
                                core_sha256=SHA(core.read_bytes()), result=None, result_sha256=None,
-                               chunk_mib=8, timeout=19, retries=3, dry_run=False)
+                               chunk_mib=4, timeout=19, retries=3, dry_run=False)
 
     def test_both_backends_match_canonical_manifest_and_private_snapshot(self):
         args = self.fixture()
@@ -128,7 +128,8 @@ class PushTests(unittest.TestCase):
         self.assertIn(digest, self.output.getvalue())
         args.dry_run = False
         for field, value in (("seed_sha256", "0" * 64), ("revision", "main"), ("core_sha256", args.seed_sha256),
-                             ("result_sha256", "1" * 64), ("chunk_mib", 0), ("chunk_mib", 33),
+                             ("result_sha256", "1" * 64), ("chunk_mib", 0), ("chunk_mib", 5),
+                             ("chunk_mib", 8), ("chunk_mib", True), ("chunk_mib", 1.5),
                              ("timeout", 0), ("timeout", 601), ("retries", -1), ("retries", 11)):
             with patch.object(args, field, value), self.assertRaises(ValueError):
                 PUSH["push"](args, read)
@@ -164,14 +165,21 @@ sys.argv.pop(0)
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
         command = [sys.executable, "-IBS", "-c", forbid, SCRIPT, "--seed", args.seed,
-                   "--seed-sha256", args.seed_sha256, "--revision", args.revision, "--dry-run"]
-        result = subprocess.run([*command, "--core-sha256", args.core_sha256], stdin=subprocess.DEVNULL,
-                                capture_output=True, text=True, timeout=20)
-        self.assertEqual(result.returncode, 0, result.stderr)
+                   "--seed-sha256", args.seed_sha256, "--revision", args.revision]
         expected = PUBLIC["manifest"](args.revision, PUBLIC["PROJECTION"]["docker_result"](args.core_sha256),
                                       args.seed.stat().st_size, args.seed_sha256)
-        self.assertIn("sha256:" + SHA(expected), result.stdout)
-        self.assertIn(f"种子计划=1 片 末片={args.seed.stat().st_size} 字节", result.stdout)
+        for size in (None, 1, 4):
+            extra = [] if size is None else ["--chunk-mib", str(size)]
+            result = subprocess.run([*command, "--dry-run", "--core-sha256", args.core_sha256, *extra], stdin=subprocess.DEVNULL,
+                                    capture_output=True, text=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(f"分块={size or 4} MiB", result.stdout)
+            self.assertIn("sha256:" + SHA(expected), result.stdout)
+            self.assertIn(f"种子计划=1 片 末片={args.seed.stat().st_size} 字节", result.stdout)
+        for size in ("0", "5", "8"):
+            result = subprocess.run([*command, "--core-sha256", args.core_sha256, "--chunk-mib", size],
+                                    stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, 2, result.stderr)
         for extra in ([], ["--result", args.seed], ["--core-sha256", args.core_sha256, "--result-sha256", "0" * 64],
                       ["--core-sha256", args.core_sha256, "--result", args.seed]):
             result = subprocess.run(command + extra, capture_output=True, timeout=20)
@@ -193,7 +201,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
                       done(CONFIG)]
         client = PUSH["Client"](19, 3)
         client.login(SECRET)
-        client.blob("空配置", io.BytesIO(b"{}"), 2, CONFIG, 8 << 20)
+        client.blob("空配置", io.BytesIO(b"{}"), 2, CONFIG, 4 << 20)
         self.assertEqual([call[:2] for call in self.calls[1:]], [
             ("POST", START), ("PATCH", SINGLE + first),
             ("PUT", SINGLE + last + "?digest=sha256%3A" + CONFIG[7:])])
@@ -248,6 +256,47 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         self.publish()
         self.assertEqual([call[0] for call in self.calls[-4:]], ["PATCH", "GET", "PUT", "PUT"])
         self.assertTrue(self.calls[-2][1].startswith(START + "confirmed?digest="))
+
+    def test_416_numeric_headers_and_error_categories_are_diagnostic_only(self):
+        raw = json.dumps({"errors": [
+            {"code": "BLOB_UPLOAD_INVALID", "message": "invalid content range " + SECRET,
+             "detail": {"signature": SECRET}},
+            {"code": "SIZE_INVALID", "message": "minimum chunk length " + SECRET},
+            {"code": SECRET, "message": "https://private.example/?" + SECRET},
+        ]}).encode()
+        response = Response(raw, status=416, Range="0-8388607", **{
+            "OCI-Chunk-Min-Length": "16777216", "Set-Cookie": SECRET, "Authorization": SECRET})
+        self.reject(self.prefix() + [response, Response(status=404)], "0/10")
+        self.assertEqual([c[0] for c in self.calls[-2:]], ["PATCH", "GET"])
+        line = self.diagnostics.getvalue().splitlines()[-2]
+        self.assertIn("HTTP=416", line)
+        self.assertIn("已确认偏移=0 异常=ConnectionError Range=0-8388607 OCI-Chunk-Min-Length=16777216", line)
+        self.assertIn("OCI错误=BLOB_UPLOAD_INVALID/范围,SIZE_INVALID/最小长度,其他/其他", line)
+        self.assertNotIn("invalid content", line)
+        self.assertNotIn("Cookie", line)
+        self.assertNotIn("Authorization", line)
+
+    def test_416_malformed_or_oversized_diagnostics_preserve_failure(self):
+        for span, minimum, raw in (
+            ("0-1" + SECRET, SECRET, SECRET.encode()),
+            ("0-01", "+123", b'{"errors":[{"code":"SIZE_INVALID","message":{}}]}'),
+            ("0-1\n", "123\n", b'{"errors":[],"errors":[]}'),
+            ("0-１２", "１２", b'{"errors":[null]}'),
+            ("0-12345678901", "12345678901", b"x" * 100000),
+        ):
+            response = Response(raw, status=416, Range=span, **{"OCI-Chunk-Min-Length": minimum})
+            response.read = Mock(wraps=response.read)
+            self.reject(self.prefix() + [response], "0/10", retries=0)
+            response.read.assert_called_once_with(65537)
+            line = self.diagnostics.getvalue().splitlines()[-1]
+            self.assertIn("异常=ConnectionError Range=- OCI-Chunk-Min-Length=- OCI错误=-", line)
+        response = Response(status=416, Range="0-3", **{"OCI-Chunk-Min-Length": "100"})
+        response.headers["Range"] = "0-3"
+        response.headers["OCI-Chunk-Min-Length"] = "100"
+        response.read = Mock(side_effect=TimeoutError(SECRET))
+        self.reject(self.prefix() + [response], "0/10", retries=0)
+        self.assertIn("异常=ConnectionError Range=- OCI-Chunk-Min-Length=- OCI错误=-",
+                      self.diagnostics.getvalue().splitlines()[-1])
 
     def reject(self, responses, progress, retries=3):
         self.calls.clear()

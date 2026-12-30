@@ -24,6 +24,7 @@ PACKAGE = "shiratori3/wsl-agent-image-core-public"
 ROOT = "/v2/" + PACKAGE
 UPLOADS = ROOT + "/blobs/uploads/"
 GHCR_SESSION = ROOT + "/blobs/upload/"
+CHUNK_MIB = range(1, 5)
 AUTH = "/token?" + urlencode({"service": HOST, "scope": f"repository:{PACKAGE}:pull,push"})
 SAFE_HEADERS = ("Location", "Range", "Content-Length", "Content-Type", "Docker-Content-Digest",
                 "Docker-Upload-UUID", "OCI-Chunk-Min-Length", "Retry-After")
@@ -31,6 +32,11 @@ SAFE_ERRORS = (ValueError, TypeError, OSError, InterruptedError, KeyboardInterru
                ConnectionError, ConnectionRefusedError, ConnectionResetError, BrokenPipeError,
                ssl.SSLError, ssl.SSLCertVerificationError, http.client.HTTPException,
                http.client.RemoteDisconnected, http.client.BadStatusLine, http.client.IncompleteRead)
+OCI_CODES = frozenset({
+    "BLOB_UNKNOWN", "BLOB_UPLOAD_INVALID", "BLOB_UPLOAD_UNKNOWN", "DIGEST_INVALID", "MANIFEST_BLOB_UNKNOWN",
+    "MANIFEST_INVALID", "MANIFEST_UNKNOWN", "NAME_INVALID", "NAME_UNKNOWN", "SIZE_INVALID", "UNAUTHORIZED",
+    "DENIED", "UNSUPPORTED", "TOOMANYREQUESTS",
+})
 
 
 class PushError(Exception):
@@ -46,6 +52,39 @@ def offset(response):
     match = re.fullmatch(r"0-(0|[1-9][0-9]{0,9})", response.getheader("Range", ""))
     require(match)
     return int(match[1]) + 1
+
+
+def error_summary(item):
+    require(isinstance(item, dict))
+    code, message = item.get("code"), item.get("message")
+    require(isinstance(code, str) and isinstance(message, str))
+    # 消息可能拼入签名、路径或请求内容；只返回固定分类，不摘录原文和 detail。
+    text = message.lower()
+    categories = (("offset", "偏移"), ("range", "范围"), ("minimum", "最小长度"),
+                  ("too small", "过小"), ("too large", "过大"), ("length", "长度"),
+                  ("size", "大小"), ("chunk", "分片"), ("digest", "摘要"))
+    category = next((label for word, label in categories if word in text), "其他")
+    return (code if code in OCI_CODES else "其他") + "/" + category
+
+
+def diagnostic_416(response):
+    # 仅供诊断，不作为会话确认位置或分片大小的依据。重复头合并后也不能通过正则。
+    span = response.getheader("Range", "")
+    minimum = response.getheader("OCI-Chunk-Min-Length", "")
+    if not re.fullmatch(r"0-(?:0|[1-9][0-9]{0,9})", span):
+        span = "-"
+    if not re.fullmatch(r"[1-9][0-9]{0,9}", minimum):
+        minimum = "-"
+    try:
+        # 复用 64 KiB 上限及重复键检查，最多输出四项分类。
+        errors = WIRE["_json"](WIRE["_small"](response)).get("errors")
+        require(isinstance(errors, list) and errors)
+        summary = ",".join(error_summary(item) for item in errors[:4])
+    except InterruptedError:
+        raise
+    except (ValueError, OSError, http.client.HTTPException, OverflowError):
+        summary = "-"
+    return f" Range={span} OCI-Chunk-Min-Length={minimum} OCI错误={summary}"
 
 
 class Client:
@@ -77,17 +116,20 @@ class Client:
 
     @contextmanager
     def request(self, method, target, status, body=None, **headers):
-        # 只输出本地固定名称；异常消息、动态类型名、原始头名和响应值一律不写日志。
+        # 除状态码和 416 的严格数字字段外，只输出本地固定名称与分类。
         stage = self.stage if self.stage in ("认证", "空配置", "瘦种子", "清单") else "对象"
         verb = method if method in ("GET", "POST", "PATCH", "PUT") else "请求"
         self.step = "连接"
         code = keys = error = "-"
+        detail = ""
         try:
             with self.exchange(method, target, body, headers) as response:
                 self.step = "状态码"
                 if type(response.status) is int and 100 <= response.status <= 599:
                     code = response.status
                 keys = ",".join(k for k in SAFE_HEADERS if k in response.headers) or "-"
+                if code == 416:
+                    detail = diagnostic_416(response)
                 if response.status in (408, 429, 500, 502, 503, 504) or (method == "PATCH" and response.status == 416):
                     raise ConnectionError()
                 require(response.status == status)
@@ -101,13 +143,13 @@ class Client:
         finally:
             try:
                 print(f"阶段={stage}/{verb}/{self.step} HTTP={code} 响应头={keys} "
-                      f"已确认偏移={self.confirmed} 异常={error}", file=sys.stderr, flush=True)
+                      f"已确认偏移={self.confirmed} 异常={error}{detail}", file=sys.stderr, flush=True)
             except (OSError, ValueError):
                 pass  # 诊断输出失败不能触发请求重试。
 
     @contextmanager
     def exchange(self, method, target, body, headers):
-        # 不跟随任何跳转，不使用环境代理或外部认证配置。响应体只读取有界的认证 JSON。
+        # 不跟随任何跳转，不使用环境代理或外部认证配置。只有限读取认证与 416 响应体。
         connection = http.client.HTTPSConnection(HOST, timeout=self.timeout, context=self.context)
         try:
             self.step = "发送"
@@ -198,7 +240,7 @@ class Client:
 def push(args, read_token):
     PUBLIC["PLAN"]["ordinary_user"]()
     require(PUBLIC["PACKAGE"] == PUBLIC["WIRE"]["PACKAGE"] == PACKAGE == "shiratori3/wsl-agent-image-core-public")
-    require(args.seed.name == PUBLIC["NAME"] and 1 <= args.chunk_mib <= 32
+    require(args.seed.name == PUBLIC["NAME"] and type(args.chunk_mib) is int and args.chunk_mib in CHUNK_MIB
             and 1 <= args.timeout <= 600 and 0 <= args.retries <= 10)
     require((args.result is None) == (args.result_sha256 is None))
     require((args.result is None) != (args.core_sha256 is None))

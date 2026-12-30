@@ -38,7 +38,7 @@ def main():
     origin.add_argument("--core-sha256", help="锁定 Docker Core 原始归档摘要")
     origin.add_argument("--result", type=Path, help="正式 mkosi Core 结果文件")
     parser.add_argument("--result-sha256", help="与 --result 配套的独立摘要")
-    parser.add_argument("--chunk-mib", type=int, default=8, help="每块 1–32 MiB，默认 8")
+    parser.add_argument("--chunk-mib", type=int, choices=PUSH["CHUNK_MIB"], default=4, help="每块 1–4 MiB，默认 4")
     parser.add_argument("--timeout", type=int, default=60, help="单次套接字超时 1–600 秒，默认 60")
     parser.add_argument("--retries", type=int, default=3, help="每个对象最多恢复 0–10 次，默认 3")
     mode = parser.add_mutually_exclusive_group()

@@ -51,12 +51,14 @@ python3 -IBS lib/public_projection.py project --source "$SOURCE_DIR" \
 ```bash
 python3 -IBS push_public_seed.py \
   --seed "$SEED" --seed-sha256 "$SEED_SHA" --revision "$COMMIT" \
-  --core-sha256 "$CORE_SHA" --chunk-mib 8 --timeout 60 --retries 3 --dry-run
+  --core-sha256 "$CORE_SHA" --chunk-mib 4 --timeout 60 --retries 3 --dry-run
 ```
 
 mkosi 路线以 `--result "$RESULT" --result-sha256 "$RESULT_SHA"` 替换 `--core-sha256 "$CORE_SHA"`，两种来源互斥；`RESULT_SHA` 绑定可信结果记录，不是 Core 或种子归档摘要。预检不读令牌、不联网，不是上传成功或发布许可。正式上传须另获明确授权，仅在本地交互终端隐藏输入令牌或通过管道使用 `--token-stdin`；不得把令牌写入命令参数、日志或文档。按摘要核对结果，并按登记流程另行匿名回读；失败不得表述为未发生上传或已通过验收。不要因权限或能力不明改写私有包。
 
-分片范围为 1–32 MiB，默认 8 MiB。`--timeout` 为每次套接字操作的超时秒数，`--retries` 限制每个对象的恢复次数。只在当前进程内按服务端确认的偏移续传，不持久化会话地址。偏移不明或倒退、摘要不符、重定向或不能确认清单写入时停止，先核对远端状态。工具不设置包可见性。
+分片范围为 1–4 MiB，默认 4 MiB。实测 GHCR 拒绝 8 MiB 的 PATCH（HTTP 416），同样的 `Content-Range` 格式下连续两个 4 MiB 分片均获确认。416 日志中的范围、最小长度和错误分类仅供诊断，不作为续传依据。
+
+`--timeout` 为每次套接字操作的超时秒数，`--retries` 限制每个对象的恢复次数。只在当前进程内按服务端确认的偏移续传，不持久化会话地址。偏移不明或倒退、摘要不符、重定向或不能确认清单写入时停止，先核对远端状态。工具不设置包可见性。
 
 ### 维护者首次匿名回读
 
