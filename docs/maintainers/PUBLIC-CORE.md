@@ -44,6 +44,28 @@ python3 -IBS lib/public_projection.py project --source "$SOURCE_DIR" \
 
 [投影器](../../lib/public_projection.py)校验完整 Core 的系统锁、账号、配置和属主，移除应用运行树、相关链接、许可和源码包，使用 `debian13-public-seed-v2` 标记并补入 Docker 七份许可与通知原文。两产品不装 Chromium，也不在装配时恢复。核对候选范围及实际源码提供方式后才考虑发布；不要公开整个工作目录。
 
+## 公开包上传
+
+公开上传入口 `push_public_seed.py` 正在开发，**尚未发布、GHCR 能力未实测**。仅针对独立公开包，不使用或改变私有包的可见性、凭据及权限。维护者先核实授权、构建出处、后端结果、投影、许可与[源码附件](audit/debian-core-system.md#源码附件发布路径)，按独立可信摘要执行只读预检；`SEED_SHA` 是种子归档摘要，`CORE_SHA` 是可信 Docker Core 归档摘要，`COMMIT` 是构建源码完整提交：
+
+```bash
+python3 -IBS push_public_seed.py \
+  --seed "$SEED" --seed-sha256 "$SEED_SHA" --revision "$COMMIT" \
+  --core-sha256 "$CORE_SHA" --chunk-mib 8 --timeout 60 --retries 3 --dry-run
+```
+
+mkosi 路线以 `--result "$RESULT" --result-sha256 "$RESULT_SHA"` 替换 `--core-sha256 "$CORE_SHA"`，两种来源互斥；`RESULT_SHA` 绑定可信结果记录，不是 Core 或种子归档摘要。预检不读令牌、不联网，不是上传成功或发布许可。正式上传须另获明确授权，仅在本地交互终端隐藏输入令牌或通过管道使用 `--token-stdin`；不得把令牌写入命令参数、日志或文档。按摘要核对结果，并按登记流程另行匿名回读；失败不得表述为未发生上传或已通过验收。不要因权限或能力不明改写私有包。
+
+分片范围为 1–32 MiB，默认 8 MiB。`--timeout` 为每次套接字操作的超时秒数，`--retries` 限制每个对象的恢复次数。只在当前进程内按服务端确认的偏移续传，不持久化会话地址。偏移不明或倒退、摘要不符、重定向或不能确认清单写入时停止，先核对远端状态。工具不设置包可见性。
+
+### 维护者首次匿名回读
+
+首次发布尚无登记，不能用下节的消费命令，也不要创建临时登记。取得授权且确认独立包公开后，在不带写入凭据的环境中使用[匿名只读客户端](../../lib/public_seed_registry.py)的 `PublicRegistry`：
+
+1. 从已审核的构建提交、结果、大小与种子摘要复算 `public_seed.manifest(...)`。其 SHA-256 必须与上传前独立留存的清单摘要及上传回执一致。按该摘要调用 `manifest`，逐字节比对响应。
+2. 在空的 `0700` 私有目录，用 `download` 分别按已核准的摘要与大小取回配置和种子。核对配置恰为 `{}`，按种子独立摘要执行 `public_projection.verify`；不执行下载内容。
+3. 保存脱敏回读结果及对应源码公开下载证据，复核后计算 `review_sha256`，最后登记并独立发布登记摘要。这项检查不授予消费资格；任何一步失败都不登记。
+
 ## 匿名拉取
 
 仅在获准发布并登记后使用。客户端向固定 GHCR token 端点申请只读权限，不读取 PAT、Docker 登录态或 `.netrc`；只允许预定的 blob 跳转且不携带认证头。客户端重建并逐字节比较 OCI 清单，按登记的大小和 SHA-256 接收唯一的 `debian13-public-seed.tar.gz`，静态复核标记、账号、模板、系统包、属主及通知。核验成功才发布到不存在的目标目录；不解包或执行归档。
