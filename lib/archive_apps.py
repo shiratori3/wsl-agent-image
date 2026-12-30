@@ -1,6 +1,7 @@
 """从只读缓存和可选的已验证运行时装配归档成员；文件引用由调用方保留至封包结束。"""
 
 from contextlib import contextmanager
+import gzip
 from itertools import chain
 import json
 import os
@@ -86,7 +87,9 @@ def _checkout(source, directory, commit, repos):
 
 
 def _pack(directory, target):
-    with tarfile.open(target, "w:gz") as archive:
+    # 本地生成的许可和模型包不记录宿主文件名或当前时间，避免干扰 SHA256SUMS。
+    with target.open("xb") as output, gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0) as gz, \
+            tarfile.open(fileobj=gz, mode="w") as archive:
         for path in sorted(directory.rglob("*")):
             if path.is_dir():
                 continue

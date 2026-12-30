@@ -55,3 +55,23 @@ python3 -IB image.py verify --distro debian-13 --profile core \
 ```
 
 `archive` 不联网，按锁从本地缓存装入应用并核验完整成品；公开种子不含 Lightpanda，最终档位从缓存装入。`--seed-sha256` 仅用于原名完整 Core，与 `--public-release-sha256` 不能混用。Agent 需额外应用与组件，Full 仅限私有环境，另需完整缓存、技能及受信运行层和独立摘要。UID 为 0 时不得绕过普通用户装配限制。
+
+归档装配内部生成的 `licenses.tar.gz` 已固定 gzip `mtime=0`，无需额外命令；这不保证最终成品逐字节相同。
+
+## 同底座结果比较
+
+本地和 Colab 应使用**同一真实底座**、相同源码锁、档位和可信输入，分别对各自生成的归档运行匹配的 `image.py verify`。记录两端 Git、Python 版本及装配用户的 UID/GID。Git 锁定的是提交，不是 bundle 原始字节；重打包可能影响 `SHA256SUMS`，这类差异不能忽略。
+
+两端各自在新工作目录下导出（`SIDE` 对应 `LOCAL` 或 `COLAB`，`ARCHIVE` 为已验收归档）。只传递获准共享的清单，将两份清单放在可信端的同一私有目录再比较：
+
+```bash
+set -euo pipefail
+set -C
+python3 -IB lib/rootfs_manifest.py export "$ARCHIVE" > "$WORK/$SIDE.json"
+# 两份清单均已就位后，仅在可信端执行：
+python3 -IB lib/rootfs_manifest.py compare "$WORK/LOCAL.json" "$WORK/COLAB.json"
+```
+
+比较路径、类型、内容摘要、大小、权限、数值属主及链接目标。仅对 Zinit 和 Powerlevel10k 的 `.git/index`，检查 Git v2 文件头、条目边界和尾部校验和后，在内存中忽略每条记录前 24 字节的 `ctime`、`mtime`、设备号和 inode。其余条目和扩展字节均计入摘要，不改写索引，也不代替 Git 完整性检查。
+
+`PASS` 表示清单一致；差异返回非零并报告总数及前 20 项。工具不比较 tar 顺序、成员时间戳、扩展属性、ACL 或 gzip 封装。压缩归档不要求同一 SHA-256；比较通过也不证明 WSL 启动、应用兼容性、来源或分发许可。

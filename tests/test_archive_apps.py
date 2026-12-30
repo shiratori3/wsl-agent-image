@@ -68,6 +68,17 @@ class ArchiveApps(unittest.TestCase):
         self.work = self.root / "work"
         self.work.mkdir(mode=0o700)
 
+    def test_license_pack_has_stable_header_and_digest(self):
+        (self.work / "license.txt").write_bytes(b"fixture")
+        first, second = self.root / "licenses.tar.gz", self.root / "second.tar.gz"
+        archive._pack(self.work, first)
+        os.utime(self.work / "license.txt", (123, 123))
+        archive._pack(self.work, second)
+        self.assertEqual(first.read_bytes()[4:8], bytes(4))
+        self.assertEqual(first.read_bytes(), second.read_bytes())
+        with tarfile.open(first) as packed:
+            self.assertEqual(packed.extractfile("license.txt").read(), b"fixture")
+
     def inputs(self, profile="agent"):
         builder = load(str(archive.LIB / "app_inputs.py"))
         app = builder["app"]
