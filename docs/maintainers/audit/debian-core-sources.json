@@ -1,0 +1,3196 @@
+{
+  "audit_sha256": "f4b6182c79249af6044ba4e4ae476d3c6477885cf4399cf0040a328fc9be64aa",
+  "debian": [
+    {
+      "api": "https://snapshot.debian.org/mr/package/acl/2.3.2-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libacl1"
+      ],
+      "source": "acl",
+      "version": "2.3.2-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/adduser/3.152/srcfiles?fileinfo=1",
+      "binaries": [
+        "adduser"
+      ],
+      "source": "adduser",
+      "version": "3.152"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/apparmor/4.1.0-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libapparmor1"
+      ],
+      "source": "apparmor",
+      "version": "4.1.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/apt/3.0.3/srcfiles?fileinfo=1",
+      "binaries": [
+        "apt",
+        "apt-utils",
+        "libapt-pkg7.0"
+      ],
+      "source": "apt",
+      "version": "3.0.3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/attr/1%3A2.5.2-3/srcfiles?fileinfo=1",
+      "binaries": [
+        "libattr1"
+      ],
+      "source": "attr",
+      "version": "1:2.5.2-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/audit/1%3A4.0.2-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libaudit-common",
+        "libaudit1"
+      ],
+      "source": "audit",
+      "version": "1:4.0.2-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/base-files/13.8%2Bdeb13u5/srcfiles?fileinfo=1",
+      "binaries": [
+        "base-files"
+      ],
+      "source": "base-files",
+      "version": "13.8+deb13u5"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/base-passwd/3.6.7/srcfiles?fileinfo=1",
+      "binaries": [
+        "base-passwd"
+      ],
+      "source": "base-passwd",
+      "version": "3.6.7"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/bash/5.2.37-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "bash"
+      ],
+      "source": "bash",
+      "version": "5.2.37-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/bind9/1%3A9.20.30-1~deb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "bind9-dnsutils",
+        "bind9-host",
+        "bind9-libs"
+      ],
+      "source": "bind9",
+      "version": "1:9.20.30-1~deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/brotli/1.1.0-2%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libbrotli1"
+      ],
+      "source": "brotli",
+      "version": "1.1.0-2+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/btop/1.3.2-0.1/srcfiles?fileinfo=1",
+      "binaries": [
+        "btop"
+      ],
+      "source": "btop",
+      "version": "1.3.2-0.1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/bzip2/1.0.8-6/srcfiles?fileinfo=1",
+      "binaries": [
+        "libbz2-1.0"
+      ],
+      "source": "bzip2",
+      "version": "1.0.8-6"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/ca-certificates/20250419%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "ca-certificates"
+      ],
+      "source": "ca-certificates",
+      "version": "20250419+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/cdebconf/0.280/srcfiles?fileinfo=1",
+      "binaries": [
+        "libdebconfclient0"
+      ],
+      "source": "cdebconf",
+      "version": "0.280"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/coreutils/9.7-3/srcfiles?fileinfo=1",
+      "binaries": [
+        "coreutils"
+      ],
+      "source": "coreutils",
+      "version": "9.7-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/cpio/2.15%2Bdfsg-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "cpio"
+      ],
+      "source": "cpio",
+      "version": "2.15+dfsg-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/cron/3.0pl1-197/srcfiles?fileinfo=1",
+      "binaries": [
+        "cron",
+        "cron-daemon-common"
+      ],
+      "source": "cron",
+      "version": "3.0pl1-197"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/curl/8.14.1-2%2Bdeb13u7/srcfiles?fileinfo=1",
+      "binaries": [
+        "curl",
+        "libcurl3t64-gnutls",
+        "libcurl4t64"
+      ],
+      "source": "curl",
+      "version": "8.14.1-2+deb13u7"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/cyrus-sasl2/2.1.28%2Bdfsg1-9/srcfiles?fileinfo=1",
+      "binaries": [
+        "libsasl2-2",
+        "libsasl2-modules-db"
+      ],
+      "source": "cyrus-sasl2",
+      "version": "2.1.28+dfsg1-9"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/dash/0.5.12-12/srcfiles?fileinfo=1",
+      "binaries": [
+        "dash"
+      ],
+      "source": "dash",
+      "version": "0.5.12-12"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/db5.3/5.3.28%2Bdfsg2-9/srcfiles?fileinfo=1",
+      "binaries": [
+        "libdb5.3t64"
+      ],
+      "source": "db5.3",
+      "version": "5.3.28+dfsg2-9"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/dbus/1.16.6-0%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "dbus",
+        "dbus-bin",
+        "dbus-daemon",
+        "dbus-session-bus-common",
+        "dbus-system-bus-common",
+        "dbus-user-session",
+        "libdbus-1-3"
+      ],
+      "source": "dbus",
+      "version": "1.16.6-0+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/debconf/1.5.91/srcfiles?fileinfo=1",
+      "binaries": [
+        "debconf",
+        "debconf-i18n"
+      ],
+      "source": "debconf",
+      "version": "1.5.91"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/debian-archive-keyring/2025.1/srcfiles?fileinfo=1",
+      "binaries": [
+        "debian-archive-keyring"
+      ],
+      "source": "debian-archive-keyring",
+      "version": "2025.1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/debianutils/5.23.2/srcfiles?fileinfo=1",
+      "binaries": [
+        "debianutils"
+      ],
+      "source": "debianutils",
+      "version": "5.23.2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/dhcpcd/1%3A10.1.0-11%2Bdeb13u2/srcfiles?fileinfo=1",
+      "binaries": [
+        "dhcpcd-base"
+      ],
+      "source": "dhcpcd",
+      "version": "1:10.1.0-11+deb13u2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/diffutils/1%3A3.10-4/srcfiles?fileinfo=1",
+      "binaries": [
+        "diffutils"
+      ],
+      "source": "diffutils",
+      "version": "1:3.10-4"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/dmidecode/3.6-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "dmidecode"
+      ],
+      "source": "dmidecode",
+      "version": "3.6-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/dnsmasq/2.91-1%2Bdeb13u2/srcfiles?fileinfo=1",
+      "binaries": [
+        "dnsmasq-base"
+      ],
+      "source": "dnsmasq",
+      "version": "2.91-1+deb13u2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/dpkg/1.22.22/srcfiles?fileinfo=1",
+      "binaries": [
+        "dpkg"
+      ],
+      "source": "dpkg",
+      "version": "1.22.22"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/e2fsprogs/1.47.2-3/srcfiles?fileinfo=1",
+      "binaries": [
+        "e2fsprogs",
+        "libcom-err2",
+        "libext2fs2t64",
+        "libss2",
+        "logsave"
+      ],
+      "source": "e2fsprogs",
+      "version": "1.47.2-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/elfutils/0.192-4/srcfiles?fileinfo=1",
+      "binaries": [
+        "libelf1t64"
+      ],
+      "source": "elfutils",
+      "version": "0.192-4"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/expat/2.9.0-1~deb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libexpat1"
+      ],
+      "source": "expat",
+      "version": "2.9.0-1~deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/file/1%3A5.46-5/srcfiles?fileinfo=1",
+      "binaries": [
+        "file",
+        "libmagic-mgc",
+        "libmagic1t64"
+      ],
+      "source": "file",
+      "version": "1:5.46-5"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/findutils/4.10.0-3/srcfiles?fileinfo=1",
+      "binaries": [
+        "findutils"
+      ],
+      "source": "findutils",
+      "version": "4.10.0-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/fstrm/0.6.1-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libfstrm0"
+      ],
+      "source": "fstrm",
+      "version": "0.6.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/gcc-14/14.2.0-19/srcfiles?fileinfo=1",
+      "binaries": [
+        "gcc-14-base",
+        "libatomic1",
+        "libgcc-s1",
+        "libstdc++6"
+      ],
+      "source": "gcc-14",
+      "version": "14.2.0-19"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/gdbm/1.24-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libgdbm-compat4t64",
+        "libgdbm6t64"
+      ],
+      "source": "gdbm",
+      "version": "1.24-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/git/1%3A2.47.3-0%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "git",
+        "git-man"
+      ],
+      "source": "git",
+      "version": "1:2.47.3-0+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/glibc/2.41-12%2Bdeb13u3/srcfiles?fileinfo=1",
+      "binaries": [
+        "libc-bin",
+        "libc-l10n",
+        "libc6",
+        "locales"
+      ],
+      "source": "glibc",
+      "version": "2.41-12+deb13u3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/gmp/2%3A6.3.0%2Bdfsg-3/srcfiles?fileinfo=1",
+      "binaries": [
+        "libgmp10"
+      ],
+      "source": "gmp",
+      "version": "2:6.3.0+dfsg-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/gnupg2/2.4.7-21%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "gpg",
+        "gpgconf"
+      ],
+      "source": "gnupg2",
+      "version": "2.4.7-21+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/gnutls28/3.8.9-3%2Bdeb13u4/srcfiles?fileinfo=1",
+      "binaries": [
+        "libgnutls30t64"
+      ],
+      "source": "gnutls28",
+      "version": "3.8.9-3+deb13u4"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/gpm/1.20.7-11/srcfiles?fileinfo=1",
+      "binaries": [
+        "libgpm2"
+      ],
+      "source": "gpm",
+      "version": "1.20.7-11"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/grep/3.11-4/srcfiles?fileinfo=1",
+      "binaries": [
+        "grep"
+      ],
+      "source": "grep",
+      "version": "3.11-4"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/groff/1.23.0-9/srcfiles?fileinfo=1",
+      "binaries": [
+        "groff-base"
+      ],
+      "source": "groff",
+      "version": "1.23.0-9"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/gzip/1.13-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "gzip"
+      ],
+      "source": "gzip",
+      "version": "1.13-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/hostname/3.25/srcfiles?fileinfo=1",
+      "binaries": [
+        "hostname"
+      ],
+      "source": "hostname",
+      "version": "3.25"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/ifupdown/0.8.44%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "ifupdown"
+      ],
+      "source": "ifupdown",
+      "version": "0.8.44+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/init-system-helpers/1.69~deb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "init",
+        "init-system-helpers"
+      ],
+      "source": "init-system-helpers",
+      "version": "1.69~deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/iproute2/6.15.0-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "iproute2"
+      ],
+      "source": "iproute2",
+      "version": "6.15.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/iptables/1.8.11-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "iptables",
+        "libip4tc2",
+        "libip6tc2",
+        "libxtables12"
+      ],
+      "source": "iptables",
+      "version": "1.8.11-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/iputils/3%3A20240905-3/srcfiles?fileinfo=1",
+      "binaries": [
+        "iputils-ping"
+      ],
+      "source": "iputils",
+      "version": "3:20240905-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/jansson/2.14-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libjansson4"
+      ],
+      "source": "jansson",
+      "version": "2.14-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/jemalloc/5.3.0-3/srcfiles?fileinfo=1",
+      "binaries": [
+        "libjemalloc2"
+      ],
+      "source": "jemalloc",
+      "version": "5.3.0-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/jq/1.7.1-6%2Bdeb13u4/srcfiles?fileinfo=1",
+      "binaries": [
+        "jq",
+        "libjq1"
+      ],
+      "source": "jq",
+      "version": "1.7.1-6+deb13u4"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/json-c/0.18%2Bds-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libjson-c5"
+      ],
+      "source": "json-c",
+      "version": "0.18+ds-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/keyutils/1.6.3-6/srcfiles?fileinfo=1",
+      "binaries": [
+        "libkeyutils1"
+      ],
+      "source": "keyutils",
+      "version": "1.6.3-6"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/kmod/34.2-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "kmod",
+        "libkmod2"
+      ],
+      "source": "kmod",
+      "version": "34.2-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/krb5/1.21.3-5/srcfiles?fileinfo=1",
+      "binaries": [
+        "libgssapi-krb5-2",
+        "libk5crypto3",
+        "libkrb5-3",
+        "libkrb5support0"
+      ],
+      "source": "krb5",
+      "version": "1.21.3-5"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/less/668-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "less"
+      ],
+      "source": "less",
+      "version": "668-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libassuan/3.0.2-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libassuan9"
+      ],
+      "source": "libassuan",
+      "version": "3.0.2-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libbpf/1.5.0-3/srcfiles?fileinfo=1",
+      "binaries": [
+        "libbpf1"
+      ],
+      "source": "libbpf",
+      "version": "1.5.0-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libbsd/0.12.2-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libbsd0"
+      ],
+      "source": "libbsd",
+      "version": "0.12.2-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libcap-ng/0.8.5-4/srcfiles?fileinfo=1",
+      "binaries": [
+        "libcap-ng0"
+      ],
+      "source": "libcap-ng",
+      "version": "0.8.5-4"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libcap2/1%3A2.75-10%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libcap2",
+        "libcap2-bin"
+      ],
+      "source": "libcap2",
+      "version": "1:2.75-10+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libcbor/0.10.2-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libcbor0.10"
+      ],
+      "source": "libcbor",
+      "version": "0.10.2-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libedit/3.1-20250104-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libedit2"
+      ],
+      "source": "libedit",
+      "version": "3.1-20250104-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/liberror-perl/0.17030-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "liberror-perl"
+      ],
+      "source": "liberror-perl",
+      "version": "0.17030-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libevent/2.1.13-stable-1~deb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libevent-core-2.1-7t64"
+      ],
+      "source": "libevent",
+      "version": "2.1.13-stable-1~deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libffi/3.4.8-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libffi8"
+      ],
+      "source": "libffi",
+      "version": "3.4.8-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libfido2/1.15.0-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libfido2-1"
+      ],
+      "source": "libfido2",
+      "version": "1.15.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libgcrypt20/1.11.0-7%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libgcrypt20"
+      ],
+      "source": "libgcrypt20",
+      "version": "1.11.0-7+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libgpg-error/1.51-4/srcfiles?fileinfo=1",
+      "binaries": [
+        "libgpg-error0"
+      ],
+      "source": "libgpg-error",
+      "version": "1.51-4"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libidn2/2.3.8-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libidn2-0"
+      ],
+      "source": "libidn2",
+      "version": "2.3.8-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libksba/1.6.7-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libksba8"
+      ],
+      "source": "libksba",
+      "version": "1.6.7-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/liblocale-gettext-perl/1.07-7/srcfiles?fileinfo=1",
+      "binaries": [
+        "liblocale-gettext-perl"
+      ],
+      "source": "liblocale-gettext-perl",
+      "version": "1.07-7"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libmaxminddb/1.12.2-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libmaxminddb0"
+      ],
+      "source": "libmaxminddb",
+      "version": "1.12.2-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libmd/1.1.0-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libmd0"
+      ],
+      "source": "libmd",
+      "version": "1.1.0-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libmnl/1.0.5-3/srcfiles?fileinfo=1",
+      "binaries": [
+        "libmnl0"
+      ],
+      "source": "libmnl",
+      "version": "1.0.5-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libnetfilter-conntrack/1.1.0-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libnetfilter-conntrack3"
+      ],
+      "source": "libnetfilter-conntrack",
+      "version": "1.1.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libnfnetlink/1.0.2-3/srcfiles?fileinfo=1",
+      "binaries": [
+        "libnfnetlink0"
+      ],
+      "source": "libnfnetlink",
+      "version": "1.0.2-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libnftnl/1.2.9-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libnftnl11"
+      ],
+      "source": "libnftnl",
+      "version": "1.2.9-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libonig/6.9.9-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libonig5"
+      ],
+      "source": "libonig",
+      "version": "6.9.9-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libpipeline/1.5.8-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libpipeline1"
+      ],
+      "source": "libpipeline",
+      "version": "1.5.8-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libpsl/0.21.2-1.1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libpsl5t64"
+      ],
+      "source": "libpsl",
+      "version": "0.21.2-1.1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libseccomp/2.6.0-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libseccomp2"
+      ],
+      "source": "libseccomp",
+      "version": "2.6.0-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libselinux/3.8.1-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libselinux1"
+      ],
+      "source": "libselinux",
+      "version": "3.8.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libsemanage/3.8.1-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libsemanage-common",
+        "libsemanage2"
+      ],
+      "source": "libsemanage",
+      "version": "3.8.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libsepol/3.8.1-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libsepol2"
+      ],
+      "source": "libsepol",
+      "version": "3.8.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libsodium/1.0.18-1%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libsodium23"
+      ],
+      "source": "libsodium",
+      "version": "1.0.18-1+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libssh2/1.11.1-1%2Bdeb13u2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libssh2-1t64"
+      ],
+      "source": "libssh2",
+      "version": "1.11.1-1+deb13u2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libtasn1-6/4.20.0-2%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libtasn1-6"
+      ],
+      "source": "libtasn1-6",
+      "version": "4.20.0-2+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libtext-charwidth-perl/0.04-11/srcfiles?fileinfo=1",
+      "binaries": [
+        "libtext-charwidth-perl"
+      ],
+      "source": "libtext-charwidth-perl",
+      "version": "0.04-11"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libtext-iconv-perl/1.7-8/srcfiles?fileinfo=1",
+      "binaries": [
+        "libtext-iconv-perl"
+      ],
+      "source": "libtext-iconv-perl",
+      "version": "1.7-8"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libtext-wrapi18n-perl/0.06-10/srcfiles?fileinfo=1",
+      "binaries": [
+        "libtext-wrapi18n-perl"
+      ],
+      "source": "libtext-wrapi18n-perl",
+      "version": "0.06-10"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libtirpc/1.3.6%2Bds-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libtirpc-common",
+        "libtirpc3t64"
+      ],
+      "source": "libtirpc",
+      "version": "1.3.6+ds-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libunistring/1.3-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libunistring5"
+      ],
+      "source": "libunistring",
+      "version": "1.3-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/liburcu/0.15.2-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "liburcu8t64"
+      ],
+      "source": "liburcu",
+      "version": "0.15.2-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libuv1/1.50.0-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libuv1t64"
+      ],
+      "source": "libuv1",
+      "version": "1.50.0-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libxcrypt/1%3A4.4.38-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libcrypt1"
+      ],
+      "source": "libxcrypt",
+      "version": "1:4.4.38-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libxml2/2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3/srcfiles?fileinfo=1",
+      "binaries": [
+        "libxml2"
+      ],
+      "source": "libxml2",
+      "version": "2.12.7+dfsg+really2.9.14-2.1+deb13u3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/libzstd/1.5.7%2Bdfsg-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libzstd1"
+      ],
+      "source": "libzstd",
+      "version": "1.5.7+dfsg-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/linux-base/4.12.1/srcfiles?fileinfo=1",
+      "binaries": [
+        "linux-sysctl-defaults"
+      ],
+      "source": "linux-base",
+      "version": "4.12.1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/lmdb/0.9.31-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "liblmdb0"
+      ],
+      "source": "lmdb",
+      "version": "0.9.31-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/logrotate/3.22.0-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "logrotate"
+      ],
+      "source": "logrotate",
+      "version": "3.22.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/lsof/4.99.4%2Bdfsg-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "liblsof0",
+        "lsof"
+      ],
+      "source": "lsof",
+      "version": "4.99.4+dfsg-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/lz4/1.10.0-4/srcfiles?fileinfo=1",
+      "binaries": [
+        "liblz4-1"
+      ],
+      "source": "lz4",
+      "version": "1.10.0-4"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/man-db/2.13.1-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "man-db"
+      ],
+      "source": "man-db",
+      "version": "2.13.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/mawk/1.3.4.20250131-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "mawk"
+      ],
+      "source": "mawk",
+      "version": "1.3.4.20250131-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/media-types/13.0.0/srcfiles?fileinfo=1",
+      "binaries": [
+        "media-types"
+      ],
+      "source": "media-types",
+      "version": "13.0.0"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/nano/8.4-1%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "nano"
+      ],
+      "source": "nano",
+      "version": "8.4-1+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/ncurses/6.5%2B20250216-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libncursesw6",
+        "libtinfo6",
+        "ncurses-base",
+        "ncurses-bin"
+      ],
+      "source": "ncurses",
+      "version": "6.5+20250216-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/netbase/6.5/srcfiles?fileinfo=1",
+      "binaries": [
+        "netbase"
+      ],
+      "source": "netbase",
+      "version": "6.5"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/nettle/3.10.1-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libhogweed6t64",
+        "libnettle8t64"
+      ],
+      "source": "nettle",
+      "version": "3.10.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/newt/0.52.25-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libnewt0.52",
+        "whiptail"
+      ],
+      "source": "newt",
+      "version": "0.52.25-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/nftables/1.1.3-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libnftables1",
+        "nftables"
+      ],
+      "source": "nftables",
+      "version": "1.1.3-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/nghttp2/1.64.0-1.1%2Bdeb13u2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libnghttp2-14"
+      ],
+      "source": "nghttp2",
+      "version": "1.64.0-1.1+deb13u2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/nghttp3/1.8.0-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libnghttp3-9"
+      ],
+      "source": "nghttp3",
+      "version": "1.8.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/ngtcp2/1.11.0-1%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libngtcp2-16",
+        "libngtcp2-crypto-gnutls8"
+      ],
+      "source": "ngtcp2",
+      "version": "1.11.0-1+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/npth/1.8-3/srcfiles?fileinfo=1",
+      "binaries": [
+        "libnpth0t64"
+      ],
+      "source": "npth",
+      "version": "1.8-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/openldap/2.6.10%2Bdfsg-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libldap2"
+      ],
+      "source": "openldap",
+      "version": "2.6.10+dfsg-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/openssh/1%3A10.0p1-7%2Bdeb13u4/srcfiles?fileinfo=1",
+      "binaries": [
+        "openssh-client"
+      ],
+      "source": "openssh",
+      "version": "1:10.0p1-7+deb13u4"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/openssl/3.5.6-1~deb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libssl3t64",
+        "openssl",
+        "openssl-provider-legacy"
+      ],
+      "source": "openssl",
+      "version": "3.5.6-1~deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/p11-kit/0.25.5-3/srcfiles?fileinfo=1",
+      "binaries": [
+        "libp11-kit0"
+      ],
+      "source": "p11-kit",
+      "version": "0.25.5-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/pam/1.7.0-5/srcfiles?fileinfo=1",
+      "binaries": [
+        "libpam-modules",
+        "libpam-modules-bin",
+        "libpam-runtime",
+        "libpam0g"
+      ],
+      "source": "pam",
+      "version": "1.7.0-5"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/pcre2/10.46-1~deb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libpcre2-8-0"
+      ],
+      "source": "pcre2",
+      "version": "10.46-1~deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/perl/5.40.1-6%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libperl5.40",
+        "perl",
+        "perl-base",
+        "perl-modules-5.40"
+      ],
+      "source": "perl",
+      "version": "5.40.1-6+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/popt/1.19%2Bdfsg-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libpopt0"
+      ],
+      "source": "popt",
+      "version": "1.19+dfsg-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/procps/2%3A4.0.4-9/srcfiles?fileinfo=1",
+      "binaries": [
+        "libproc2-0",
+        "procps"
+      ],
+      "source": "procps",
+      "version": "2:4.0.4-9"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/protobuf-c/1.5.1-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libprotobuf-c1"
+      ],
+      "source": "protobuf-c",
+      "version": "1.5.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/python-bcrypt/4.2.0-2.1/srcfiles?fileinfo=1",
+      "binaries": [
+        "python3-bcrypt"
+      ],
+      "source": "python-bcrypt",
+      "version": "4.2.0-2.1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/python3-defaults/3.13.5-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libpython3-stdlib",
+        "python3",
+        "python3-minimal"
+      ],
+      "source": "python3-defaults",
+      "version": "3.13.5-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/python3.13/3.13.5-2%2Bdeb13u5/srcfiles?fileinfo=1",
+      "binaries": [
+        "libpython3.13-minimal",
+        "libpython3.13-stdlib",
+        "python3.13",
+        "python3.13-minimal"
+      ],
+      "source": "python3.13",
+      "version": "3.13.5-2+deb13u5"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/readline/8.2-6/srcfiles?fileinfo=1",
+      "binaries": [
+        "libreadline8t64",
+        "readline-common"
+      ],
+      "source": "readline",
+      "version": "8.2-6"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rsync/3.5.0%2Bds1-0%2Bdeb13u2/srcfiles?fileinfo=1",
+      "binaries": [
+        "rsync"
+      ],
+      "source": "rsync",
+      "version": "3.5.0+ds1-0+deb13u2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rtmpdump/2.4%2B20151223.gitfa8646d.1-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "librtmp1"
+      ],
+      "source": "rtmpdump",
+      "version": "2.4+20151223.gitfa8646d.1-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-aho-corasick/1.1.3-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-aho-corasick",
+      "version": "1.1.3-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-ansi-term/0.12.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just"
+        ]
+      },
+      "source": "rust-ansi-term",
+      "version": "0.12.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-anstream/0.6.15-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-anstream",
+      "version": "0.6.15-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-anstyle/1.0.8-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-anstyle",
+      "version": "1.0.8-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-anstyle-parse/0.2.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-anstyle-parse",
+      "version": "0.2.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-anstyle-query/1.0.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-anstyle-query",
+      "version": "1.0.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-anyhow/1.0.95-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-anyhow",
+      "version": "1.0.95-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-argon2/0.5.3-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-argon2",
+      "version": "0.5.3-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-arrayref/0.3.9-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-arrayref",
+      "version": "0.3.9-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-arrayvec/0.7.6-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-arrayvec",
+      "version": "0.7.6-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-base64/0.22.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "python3-bcrypt",
+          "sqv"
+        ]
+      },
+      "source": "rust-base64",
+      "version": "0.22.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-base64ct/1.6.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-base64ct",
+      "version": "1.6.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-bcrypt/0.15.1-3/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "python3-bcrypt"
+        ]
+      },
+      "source": "rust-bcrypt",
+      "version": "0.15.1-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-bcrypt-pbkdf/0.10.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "python3-bcrypt"
+        ]
+      },
+      "source": "rust-bcrypt-pbkdf",
+      "version": "0.10.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-bitflags/2.8.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-bitflags",
+      "version": "2.8.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-blake2/0.10.6-3/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-blake2",
+      "version": "0.10.6-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-blake3/1.8.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-blake3",
+      "version": "1.8.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-block-buffer/0.10.4-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-block-buffer",
+      "version": "0.10.4-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-bstr/1.11.3-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-bstr",
+      "version": "1.11.3-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-buffered-reader/1.3.1-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Built-Using": [
+          "sqv"
+        ],
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-buffered-reader",
+      "version": "1.3.1-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-byteorder/1.5.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-byteorder",
+      "version": "1.5.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-camino/1.1.6-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-camino",
+      "version": "1.1.6-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-cfg-if/1.0.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-cfg-if",
+      "version": "1.0.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-chrono/0.4.39-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-chrono",
+      "version": "0.4.39-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-clap/4.5.23-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-clap",
+      "version": "4.5.23-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-clap-builder/4.5.23-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-clap-builder",
+      "version": "4.5.23-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-clap-complete/4.5.40-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-clap-complete",
+      "version": "4.5.40-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-clap-lex/0.7.4-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-clap-lex",
+      "version": "0.7.4-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-clap-mangen/0.2.20-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-clap-mangen",
+      "version": "0.2.20-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-colorchoice/1.0.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-colorchoice",
+      "version": "1.0.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-config-file/0.2.3-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust"
+        ]
+      },
+      "source": "rust-config-file",
+      "version": "0.2.3-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-constant-time-eq/0.3.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-constant-time-eq",
+      "version": "0.3.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-cpufeatures/0.2.16-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-cpufeatures",
+      "version": "0.2.16-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-crossbeam-deque/0.8.5-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-crossbeam-deque",
+      "version": "0.8.5-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-crossbeam-epoch/0.9.18-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-crossbeam-epoch",
+      "version": "0.9.18-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-crossbeam-utils/0.8.19-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-crossbeam-utils",
+      "version": "0.8.19-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-crypto-common/0.1.6-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-crypto-common",
+      "version": "0.1.6-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-ctrlc/3.4.5-3/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just"
+        ]
+      },
+      "source": "rust-ctrlc",
+      "version": "3.4.5-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-digest/0.10.7-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-digest",
+      "version": "0.10.7-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-directories/5.0.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust"
+        ]
+      },
+      "source": "rust-directories",
+      "version": "5.0.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-dirs/5.0.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-dirs",
+      "version": "5.0.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-dirs-sys/0.4.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just"
+        ]
+      },
+      "source": "rust-dirs-sys",
+      "version": "0.4.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-doc-comment/0.3.3-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-doc-comment",
+      "version": "0.3.3-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-dotenvy/0.15.7-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-dotenvy",
+      "version": "0.15.7-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-du-dust/1.2.0-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "du-dust"
+      ],
+      "source": "rust-du-dust",
+      "version": "1.2.0-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-dyn-clone/1.0.16-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-dyn-clone",
+      "version": "1.0.16-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-edit-distance/2.1.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-edit-distance",
+      "version": "2.1.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-either/1.13.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust"
+        ]
+      },
+      "source": "rust-either",
+      "version": "1.13.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-encoding-rs/0.8.35-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-encoding-rs",
+      "version": "0.8.35-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-encoding-rs-io/0.1.7-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-encoding-rs-io",
+      "version": "0.1.7-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-fastrand/2.1.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-fastrand",
+      "version": "2.1.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-generic-array/0.14.7-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-generic-array",
+      "version": "0.14.7-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-getrandom/0.2.15-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just",
+          "python3-bcrypt",
+          "sqv"
+        ]
+      },
+      "source": "rust-getrandom",
+      "version": "0.2.15-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-globset/0.4.15-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-globset",
+      "version": "0.4.15-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-grep/0.3.2-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-grep",
+      "version": "0.3.2-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-grep-cli/0.1.11-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-grep-cli",
+      "version": "0.1.11-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-grep-matcher/0.1.7-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-grep-matcher",
+      "version": "0.1.7-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-grep-pcre2/0.1.8-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-grep-pcre2",
+      "version": "0.1.8-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-grep-printer/0.2.2-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-grep-printer",
+      "version": "0.2.2-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-grep-regex/0.1.13-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-grep-regex",
+      "version": "0.1.13-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-grep-searcher/0.1.14-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-grep-searcher",
+      "version": "0.1.14-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-heck/0.4.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-heck",
+      "version": "0.4.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-iana-time-zone/0.1.63-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-iana-time-zone",
+      "version": "0.1.63-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-idna/1.0.3-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-idna",
+      "version": "1.0.3-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-idna-adapter/1.1.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-idna-adapter",
+      "version": "1.1.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-idna-mapping/1.0.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-idna-mapping",
+      "version": "1.0.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-ignore/0.4.23-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-ignore",
+      "version": "0.4.23-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-is-executable/1.0.1-3/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-is-executable",
+      "version": "1.0.1-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-itoa/1.0.14-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-itoa",
+      "version": "1.0.14-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-just/1.40.0-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "just"
+      ],
+      "source": "rust-just",
+      "version": "1.40.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-lalrpop-util/0.20.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-lalrpop-util",
+      "version": "0.20.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-lazy-static/1.5.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "sqv"
+        ]
+      },
+      "source": "rust-lazy-static",
+      "version": "1.5.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-lexiclean/0.0.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-lexiclean",
+      "version": "0.0.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-lexopt/0.3.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-lexopt",
+      "version": "0.3.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-libc/0.2.169-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-libc",
+      "version": "0.2.169-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-linux-raw-sys/0.4.14-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-linux-raw-sys",
+      "version": "0.4.14-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-log/0.4.26-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-log",
+      "version": "0.4.26-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-lscolors/0.20.0-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust"
+        ]
+      },
+      "source": "rust-lscolors",
+      "version": "0.20.0-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-memchr/2.7.4-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-memchr",
+      "version": "2.7.4-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-memmap2/0.9.5-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-memmap2",
+      "version": "0.9.5-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-memsec/0.7.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-memsec",
+      "version": "0.7.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-nettle/7.3.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Built-Using": [
+          "sqv"
+        ],
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-nettle",
+      "version": "7.3.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-nettle-sys/2.3.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Built-Using": [
+          "sqv"
+        ],
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-nettle-sys",
+      "version": "2.3.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-nix/0.29.0-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Built-Using": [
+          "du-dust",
+          "just"
+        ],
+        "Static-Built-Using": [
+          "du-dust",
+          "just"
+        ]
+      },
+      "source": "rust-nix",
+      "version": "0.29.0-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-nu-ansi-term/0.50.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust"
+        ]
+      },
+      "source": "rust-nu-ansi-term",
+      "version": "0.50.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-num-cpus/1.16.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-num-cpus",
+      "version": "1.16.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-num-traits/0.2.19-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-num-traits",
+      "version": "0.2.19-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-once-cell/1.20.2-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just"
+        ]
+      },
+      "source": "rust-once-cell",
+      "version": "1.20.2-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-option-ext/0.2.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Built-Using": [
+          "du-dust",
+          "just"
+        ],
+        "Static-Built-Using": [
+          "du-dust",
+          "just"
+        ]
+      },
+      "source": "rust-option-ext",
+      "version": "0.2.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-password-hash/0.5.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-password-hash",
+      "version": "0.5.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-pcre2/0.2.9-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-pcre2",
+      "version": "0.2.9-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-pcre2-sys/0.2.9-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-pcre2-sys",
+      "version": "0.2.9-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-percent-encoding/2.3.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-percent-encoding",
+      "version": "2.3.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-ppv-lite86/0.2.20-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-ppv-lite86",
+      "version": "0.2.20-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-rand/0.8.5-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-rand",
+      "version": "0.8.5-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-rand-chacha/0.3.1-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-rand-chacha",
+      "version": "0.3.1-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-rand-core/0.6.4-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-rand-core",
+      "version": "0.6.4-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-rayon/1.10.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust"
+        ]
+      },
+      "source": "rust-rayon",
+      "version": "1.10.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-rayon-core/1.12.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just"
+        ]
+      },
+      "source": "rust-rayon-core",
+      "version": "1.12.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-regex/1.11.1-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-regex",
+      "version": "1.11.1-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-regex-automata/0.4.9-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-regex-automata",
+      "version": "0.4.9-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-regex-syntax/0.8.5-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-regex-syntax",
+      "version": "0.8.5-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-ripgrep/14.1.1-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "ripgrep"
+      ],
+      "source": "rust-ripgrep",
+      "version": "14.1.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-roff/0.2.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-roff",
+      "version": "0.2.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-rustix/0.38.37-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-rustix",
+      "version": "0.38.37-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-rustix/0.38.37-4/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "sqv"
+        ]
+      },
+      "source": "rust-rustix",
+      "version": "0.38.37-4"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-ryu/1.0.19-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-ryu",
+      "version": "1.0.19-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-same-file/1.0.6-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-same-file",
+      "version": "1.0.6-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-semver/1.0.23-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-semver",
+      "version": "1.0.23-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-sequoia-openpgp/2.0.0-2%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Built-Using": [
+          "sqv"
+        ],
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-sequoia-openpgp",
+      "version": "2.0.0-2+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-sequoia-policy-config/0.8.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Built-Using": [
+          "sqv"
+        ],
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-sequoia-policy-config",
+      "version": "0.8.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-sequoia-sqv/1.3.0-3/srcfiles?fileinfo=1",
+      "binaries": [
+        "sqv"
+      ],
+      "source": "rust-sequoia-sqv",
+      "version": "1.3.0-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-serde/1.0.217-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-serde",
+      "version": "1.0.217-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-serde-json/1.0.139-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-serde-json",
+      "version": "1.0.139-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-sha1collisiondetection/0.3.2-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-sha1collisiondetection",
+      "version": "0.3.2-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-sha2/0.10.8-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-sha2",
+      "version": "0.10.8-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-shellexpand/3.1.0-4/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-shellexpand",
+      "version": "3.1.0-4"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-similar/2.7.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-similar",
+      "version": "2.7.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-smallvec/1.13.2-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-smallvec",
+      "version": "1.13.2-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-snafu/0.7.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-snafu",
+      "version": "0.7.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-stfu8/0.2.6-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust"
+        ]
+      },
+      "source": "rust-stfu8",
+      "version": "0.2.6-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-strsim-0.10/0.10.0-4/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-strsim-0.10",
+      "version": "0.10.0-4"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-strum/0.26.3-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-strum",
+      "version": "0.26.3-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-subtle/2.6.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "python3-bcrypt",
+          "sqv"
+        ]
+      },
+      "source": "rust-subtle",
+      "version": "2.6.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-sysinfo/0.30.13-7/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust"
+        ]
+      },
+      "source": "rust-sysinfo",
+      "version": "0.30.13-7"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-target/2.1.0-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-target",
+      "version": "2.1.0-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-tempfile/3.15.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-tempfile",
+      "version": "3.15.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-termcolor/1.4.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-termcolor",
+      "version": "1.4.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-terminal-size/0.4.1-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-terminal-size",
+      "version": "0.4.1-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-textwrap/0.16.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-textwrap",
+      "version": "0.16.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-thiserror/2.0.11-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-thiserror",
+      "version": "2.0.11-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-thiserror-1/1.0.69-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "sqv"
+        ]
+      },
+      "source": "rust-thiserror-1",
+      "version": "1.0.69-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-thousands/0.2.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust"
+        ]
+      },
+      "source": "rust-thousands",
+      "version": "0.2.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-tinyvec/1.6.0-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-tinyvec",
+      "version": "1.6.0-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-tinyvec-macros/0.1.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-tinyvec-macros",
+      "version": "0.1.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-toml-0.5/0.5.11-4/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "sqv"
+        ]
+      },
+      "source": "rust-toml-0.5",
+      "version": "0.5.11-4"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-typed-arena/2.0.2-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-typed-arena",
+      "version": "2.0.2-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-typenum/1.17.0-3/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-typenum",
+      "version": "1.17.0-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-unicode-bidi/0.3.17-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-unicode-bidi",
+      "version": "0.3.17-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-unicode-joining-type/1.0.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-unicode-joining-type",
+      "version": "1.0.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-unicode-normalization/0.1.24-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-unicode-normalization",
+      "version": "0.1.24-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-unicode-segmentation/1.12.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-unicode-segmentation",
+      "version": "1.12.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-unicode-width-0.1/0.1.14-2/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just"
+        ]
+      },
+      "source": "rust-unicode-width-0.1",
+      "version": "0.1.14-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-utf8-iter/1.0.4-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-utf8-iter",
+      "version": "1.0.4-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-utf8parse/0.2.1-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ]
+      },
+      "source": "rust-utf8parse",
+      "version": "0.2.1-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-uuid/1.10.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-uuid",
+      "version": "1.10.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-walkdir/2.5.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rust-walkdir",
+      "version": "2.5.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-xxhash-rust/0.8.15-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "sqv"
+        ]
+      },
+      "source": "rust-xxhash-rust",
+      "version": "0.8.15-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rust-zerocopy/0.7.34-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Static-Built-Using": [
+          "just"
+        ]
+      },
+      "source": "rust-zerocopy",
+      "version": "0.7.34-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/rustc/1.85.0%2Bdfsg3-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Built-Using": [
+          "du-dust",
+          "just",
+          "ripgrep",
+          "sqv"
+        ],
+        "Static-Built-Using": [
+          "du-dust",
+          "just",
+          "sqv"
+        ],
+        "X-Cargo-Built-Using": [
+          "ripgrep"
+        ]
+      },
+      "source": "rustc",
+      "version": "1.85.0+dfsg3-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/sed/4.9-2%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "sed"
+      ],
+      "source": "sed",
+      "version": "4.9-2+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/sensible-utils/0.0.25/srcfiles?fileinfo=1",
+      "binaries": [
+        "sensible-utils"
+      ],
+      "source": "sensible-utils",
+      "version": "0.0.25"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/shadow/1%3A4.17.4-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "login.defs",
+        "passwd"
+      ],
+      "source": "shadow",
+      "version": "1:4.17.4-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/slang2/2.3.3-5/srcfiles?fileinfo=1",
+      "binaries": [
+        "libslang2"
+      ],
+      "source": "slang2",
+      "version": "2.3.3-5"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/sqlite3/3.46.1-7%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libsqlite3-0"
+      ],
+      "source": "sqlite3",
+      "version": "3.46.1-7+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/sudo/1.9.16p2-3%2Bdeb13u5/srcfiles?fileinfo=1",
+      "binaries": [
+        "sudo"
+      ],
+      "source": "sudo",
+      "version": "1.9.16p2-3+deb13u5"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/systemd/257.13-1~deb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libpam-systemd",
+        "libsystemd-shared",
+        "libsystemd0",
+        "libudev1",
+        "systemd",
+        "systemd-sysv",
+        "udev"
+      ],
+      "source": "systemd",
+      "version": "257.13-1~deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/sysvinit/3.14-4/srcfiles?fileinfo=1",
+      "binaries": [
+        "sysvinit-utils"
+      ],
+      "source": "sysvinit",
+      "version": "3.14-4"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/tar/1.35%2Bdfsg-3.1/srcfiles?fileinfo=1",
+      "binaries": [
+        "tar"
+      ],
+      "source": "tar",
+      "version": "1.35+dfsg-3.1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/tmux/3.5a-3/srcfiles?fileinfo=1",
+      "binaries": [
+        "tmux"
+      ],
+      "source": "tmux",
+      "version": "3.5a-3"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/tzdata/2026b-0%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "tzdata"
+      ],
+      "source": "tzdata",
+      "version": "2026b-0+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/uchardet/0.0.8-1/srcfiles?fileinfo=1",
+      "binaries": [
+        "libuchardet0"
+      ],
+      "source": "uchardet",
+      "version": "0.0.8-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/unicode-data/15.1.0-1/srcfiles?fileinfo=1",
+      "binaries": [],
+      "referenced_by": {
+        "Built-Using": [
+          "libslang2"
+        ]
+      },
+      "source": "unicode-data",
+      "version": "15.1.0-1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/unzip/6.0-29%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "unzip"
+      ],
+      "source": "unzip",
+      "version": "6.0-29+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/util-linux/2.41.5-0%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "bsdextrautils",
+        "bsdutils",
+        "fdisk",
+        "libblkid1",
+        "libfdisk1",
+        "liblastlog2-2",
+        "libmount1",
+        "libsmartcols1",
+        "libuuid1",
+        "login",
+        "mount",
+        "util-linux"
+      ],
+      "source": "util-linux",
+      "version": "2.41.5-0+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/vim/2%3A9.1.1230-2%2Bdeb13u2/srcfiles?fileinfo=1",
+      "binaries": [
+        "vim",
+        "vim-common",
+        "vim-runtime",
+        "vim-tiny"
+      ],
+      "source": "vim",
+      "version": "2:9.1.1230-2+deb13u2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/xxhash/0.8.3-2/srcfiles?fileinfo=1",
+      "binaries": [
+        "libxxhash0"
+      ],
+      "source": "xxhash",
+      "version": "0.8.3-2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/xz-utils/5.8.1-1%2Bdeb13u2/srcfiles?fileinfo=1",
+      "binaries": [
+        "liblzma5",
+        "xz-utils"
+      ],
+      "source": "xz-utils",
+      "version": "5.8.1-1+deb13u2"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/zip/3.0-15%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "zip"
+      ],
+      "source": "zip",
+      "version": "3.0-15+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/zlib/1%3A1.3.dfsg%2Breally1.3.1-1%2Bdeb13u1/srcfiles?fileinfo=1",
+      "binaries": [
+        "zlib1g"
+      ],
+      "source": "zlib",
+      "version": "1:1.3.dfsg+really1.3.1-1+deb13u1"
+    },
+    {
+      "api": "https://snapshot.debian.org/mr/package/zsh/5.9-8/srcfiles?fileinfo=1",
+      "binaries": [
+        "zsh",
+        "zsh-common"
+      ],
+      "source": "zsh",
+      "version": "5.9-8"
+    }
+  ],
+  "docker_separate": [
+    {
+      "line": 14,
+      "package": "containerd.io",
+      "sha256": "2980f0c5ed7b2f2166032c378a1f9b51ffe06a69cdfc8b4a7f3c7d4d3e2c6bed",
+      "version": "2.4.3-1~debian.13~trixie"
+    },
+    {
+      "line": 35,
+      "package": "docker-buildx-plugin",
+      "sha256": "23ce9f5e567db2c482c4d62d9e3816d6adc27776b1459905ecfef89bbee52008",
+      "version": "0.39.1-1~debian.13~trixie"
+    },
+    {
+      "line": 36,
+      "package": "docker-ce",
+      "sha256": "65d17c2375af8ad5279245b3aa47ffa353321d4de1c25eabe17f8b1e42519d4c",
+      "version": "5:29.10.2-1~debian.13~trixie"
+    },
+    {
+      "line": 37,
+      "package": "docker-ce-cli",
+      "sha256": "30db99b3dd3b948e9c18749307fdcaf55724c26f5b7a6a7a029dc0eb1ec95f67",
+      "version": "5:29.10.2-1~debian.13~trixie"
+    },
+    {
+      "line": 38,
+      "package": "docker-compose-plugin",
+      "sha256": "94ba7becf78e18a02ce29f1d6d33a9baef0b71de040865130c5a37202387cf31",
+      "version": "5.8.1-1~debian.13~trixie"
+    }
+  ],
+  "lock_sha256": "4ec0643d64320495966476bf0d92d09d1f20fe18fceb76eda5004753f742c3c0"
+}

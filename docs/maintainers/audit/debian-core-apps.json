@@ -1,0 +1,356 @@
+{
+  "additional_installs": {
+    "bun": [
+      "/home/agent/.local/bin/bunx"
+    ],
+    "mise": [
+      "/home/agent/.local/share/mise/shims/node",
+      "/home/agent/.local/share/mise/shims/npm",
+      "/home/agent/.local/share/mise/shims/npx",
+      "/home/agent/.local/share/mise/shims/pnpm"
+    ],
+    "uv": [
+      "/home/agent/.local/bin/uvx"
+    ]
+  },
+  "assembly_only": [
+    "bun",
+    "chezmoi",
+    "gitstatusd",
+    "lightpanda",
+    "mise",
+    "node",
+    "p10k",
+    "pnpm",
+    "uv",
+    "zinit"
+  ],
+  "git_evidence_only": {
+    "p10k": {
+      "commit": "35833ea15f14b71dbcebc7e54c104d8d56ca5268",
+      "entries": {
+        "LICENSE": "7986ede9cf989f5ccd2c0afc85a0b1688e33727c",
+        "powerlevel10k.zsh-theme": "92079d40875e26bc3046cb5a5799e1d246b9f277"
+      },
+      "experiment_sha256": "5c03b9bcd213890b3dbb82bfffe99ef720cb6ec9ad1d9aa99ae5d0c7ce0ec561",
+      "installed": "/home/agent/.local/share/zinit/plugins/romkatv---powerlevel10k",
+      "repo": "romkatv/powerlevel10k",
+      "tree": "4da9abfb263670c24dc63e6b9de0dbdf7dc95c9a"
+    },
+    "zinit": {
+      "commit": "8682ebe560c5c88c0f30e266fc4a6770b06bba77",
+      "entries": {
+        "LICENSE": "19139238f9a3ce7b8241db13f454cc92455a06d6",
+        "zinit.zsh": "13118d1bb8277a3c64db89f0802e2fc7fa817a3c"
+      },
+      "experiment_sha256": "abeb87406baab781c2d654da3cfbd40d384c3d15c783cdfab6748d0d82544a77",
+      "installed": "/home/agent/.local/share/zinit/zinit.git",
+      "repo": "zdharma-continuum/zinit",
+      "tree": "b5921c4ac46d478c72b4a44865896d0b1b855ac4"
+    }
+  },
+  "ordinary": {
+    "apps/bun-v1.4.2-linux-x64-baseline.zip": {
+      "installed": "/home/agent/.local/bin/bun",
+      "kind": "payload",
+      "members": [
+        "bun-linux-x64-baseline/",
+        "bun-linux-x64-baseline/bun"
+      ],
+      "role": "bun",
+      "sha256": "c678040f14fe0440eb839d37cbd0ce4c051a32da72806ac97de6a6aab6bf728f",
+      "url": "https://github.com/oven-sh/bun/releases/download/bun-v1.4.2/bun-linux-x64-baseline.zip"
+    },
+    "apps/gitstatus-v1.5.4-source.tar.gz": {
+      "archive": {
+        "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "build_info": {
+          "libgit2_sha256": "c5d0117ae74d3ef244c26f10cce022019077dbc4563e6251fa9f56d36868ce74",
+          "libgit2_version": "tag-0ad3d776aa86dd607dc86dcd7f77ad3ed7ebec61"
+        },
+        "notice_dirs": 1,
+        "regular_files": 62
+      },
+      "installed": "/home/agent/.local/share/doc/debian13-agent-apps/gitstatus-v1.5.4-source.tar.gz",
+      "kind": "source",
+      "role": "gitstatusd",
+      "sha256": "23215748fe413b5537e7ce71ea9eae2075bfa43ff0fbe0ed451d1688f6d5c415",
+      "url": "https://github.com/romkatv/gitstatus/archive/refs/tags/v1.5.4.tar.gz"
+    },
+    "apps/gitstatusd-v1.5.4-linux-x86_64.tar.gz": {
+      "archive": {
+        "members": [
+          "gitstatusd-linux-x86_64"
+        ],
+        "notice_dirs": 0,
+        "regular_files": 1
+      },
+      "installed": "/home/agent/.local/share/zinit/plugins/romkatv---powerlevel10k/gitstatus/usrbin/gitstatusd",
+      "kind": "payload",
+      "role": "gitstatusd",
+      "sha256": "9633816e7832109e530c9e2532b11a1edae08136d63aa7e40246c0339b7db304",
+      "url": "https://github.com/romkatv/gitstatus/releases/download/v1.5.4/gitstatusd-linux-x86_64.tar.gz"
+    },
+    "apps/libgit2-tag-2ecf33948a4df9ef45a66c68b8ef24a5e60eaac6.tar.gz": {
+      "archive": {
+        "COPYING": "afc8bde99ba630012107c25d3c42dde628ec5f0cd3f428131f7e3a0f7d58ff42",
+        "notice_dirs": 7,
+        "regular_files": 619
+      },
+      "installed": "/home/agent/.local/share/doc/debian13-agent-apps/libgit2-tag-2ecf33948a4df9ef45a66c68b8ef24a5e60eaac6.tar.gz",
+      "kind": "source",
+      "role": "gitstatusd",
+      "sha256": "4ce11d71ee576dbbc410b9fa33a9642809cc1fa687b315f7c23eeb825b251e93",
+      "url": "https://github.com/romkatv/libgit2/archive/tag-2ecf33948a4df9ef45a66c68b8ef24a5e60eaac6.tar.gz"
+    },
+    "apps/license-bun-b9caf52728691b4057e371232c221a132883198be2f3d2ddf92c90404c984b1a.txt": {
+      "installed": "/home/agent/.local/share/doc/debian13-agent-apps/bun.txt",
+      "kind": "notice",
+      "role": "bun",
+      "sha256": "b9caf52728691b4057e371232c221a132883198be2f3d2ddf92c90404c984b1a",
+      "url": "https://raw.githubusercontent.com/oven-sh/bun/bun-v1.4.2/LICENSE.md"
+    },
+    "apps/license-gitstatusd-3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986.txt": {
+      "installed": "/home/agent/.local/share/doc/debian13-agent-apps/gitstatusd.txt",
+      "kind": "notice",
+      "role": "gitstatusd",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "url": "https://raw.githubusercontent.com/romkatv/gitstatus/v1.5.4/LICENSE"
+    },
+    "apps/license-lightpanda-8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef.txt": {
+      "installed": "/home/agent/.local/share/doc/debian13-agent-apps/lightpanda.txt",
+      "kind": "notice",
+      "role": "lightpanda",
+      "sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+      "url": "https://raw.githubusercontent.com/lightpanda-io/browser/6e6e18813f52794f00bf1809cd60f4798e3e4992/LICENSE"
+    },
+    "apps/license-mise-4d22d6f9222adef0a45ef895bfdd6f71d6394b1784b1001a4bebb4298b8ddc69.txt": {
+      "installed": "/home/agent/.local/share/doc/debian13-agent-apps/mise.txt",
+      "kind": "notice",
+      "role": "mise",
+      "sha256": "4d22d6f9222adef0a45ef895bfdd6f71d6394b1784b1001a4bebb4298b8ddc69",
+      "url": "https://raw.githubusercontent.com/jdx/mise/v2026.7.3/LICENSE"
+    },
+    "apps/license-p10k-4fb6c63d7d7ece6d4a68c9a8cc42d3c6a5c7e1303f0b501f68aa6b470270aec6.txt": {
+      "installed": "/home/agent/.local/share/doc/debian13-agent-apps/p10k.txt",
+      "kind": "notice",
+      "role": "p10k",
+      "sha256": "4fb6c63d7d7ece6d4a68c9a8cc42d3c6a5c7e1303f0b501f68aa6b470270aec6",
+      "url": "https://raw.githubusercontent.com/romkatv/powerlevel10k/35833ea15f14b71dbcebc7e54c104d8d56ca5268/LICENSE"
+    },
+    "apps/license-pnpm-4b8e2a57502758b2d034ece9cabf19dd098c5609003ed8dbdafd085274f25bd9.txt": {
+      "installed": "/home/agent/.local/share/doc/debian13-agent-apps/pnpm.txt",
+      "kind": "notice",
+      "role": "pnpm",
+      "sha256": "4b8e2a57502758b2d034ece9cabf19dd098c5609003ed8dbdafd085274f25bd9",
+      "url": "https://raw.githubusercontent.com/pnpm/pnpm/v11.15.1/LICENSE"
+    },
+    "apps/license-uv-860e3d7a86b84e6a7012c7a635fc64df475cebc6cce34dfeb73a5982ec58176c.txt": {
+      "installed": "/home/agent/.local/share/doc/debian13-agent-apps/uv.txt",
+      "kind": "notice",
+      "role": "uv",
+      "sha256": "860e3d7a86b84e6a7012c7a635fc64df475cebc6cce34dfeb73a5982ec58176c",
+      "url": "https://raw.githubusercontent.com/astral-sh/uv/0.11.28/LICENSE-MIT"
+    },
+    "apps/license-uv-apache-c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4.txt": {
+      "installed": "/home/agent/.local/share/doc/debian13-agent-apps/uv.txt",
+      "kind": "notice",
+      "role": "uv",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "url": "https://raw.githubusercontent.com/astral-sh/uv/0.11.28/LICENSE-APACHE"
+    },
+    "apps/license-zinit-9d47ab1d2f16d2f6cc9931b41ff1b72528e612fa09a5d89b5356ea4c5d5a4e10.txt": {
+      "installed": "/home/agent/.local/share/doc/debian13-agent-apps/zinit.txt",
+      "kind": "notice",
+      "role": "zinit",
+      "sha256": "9d47ab1d2f16d2f6cc9931b41ff1b72528e612fa09a5d89b5356ea4c5d5a4e10",
+      "url": "https://raw.githubusercontent.com/zdharma-continuum/zinit/8682ebe560c5c88c0f30e266fc4a6770b06bba77/LICENSE"
+    },
+    "apps/lightpanda-1.0.11-source.tar.gz": {
+      "archive": {
+        "notice_dirs": 2,
+        "regular_files": 1769
+      },
+      "installed": "/home/agent/.local/share/doc/debian13-agent-apps/lightpanda-1.0.11-source.tar.gz",
+      "kind": "source",
+      "role": "lightpanda",
+      "sha256": "77d9fbbff88815ed3ab9313607482cde7a778990014d716826ef6a700f117ffd",
+      "url": "https://codeload.github.com/lightpanda-io/browser/tar.gz/6e6e18813f52794f00bf1809cd60f4798e3e4992"
+    },
+    "apps/lightpanda-1.0.11-x86_64-linux": {
+      "installed": "/home/agent/.local/bin/lightpanda",
+      "kind": "payload",
+      "role": "lightpanda",
+      "sha256": "8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120",
+      "url": "https://github.com/lightpanda-io/browser/releases/download/1.0.11/lightpanda-x86_64-linux"
+    },
+    "apps/mise-v2026.7.3-linux-x64": {
+      "installed": "/home/agent/.local/bin/mise",
+      "kind": "payload",
+      "role": "mise",
+      "sha256": "06088e84e4514b59fd2b6b17927bcc37aa0ab10020a270868871fb010b92069b",
+      "url": "https://github.com/jdx/mise/releases/download/v2026.7.3/mise-v2026.7.3-linux-x64"
+    },
+    "apps/node-v22.23.1-linux-x64.tar.xz": {
+      "archive": {
+        "bundled": [
+          "npm@10.9.8",
+          "corepack@0.34.6"
+        ],
+        "copied_to": "/home/agent/.local/share/doc/debian13-agent-apps/node.txt",
+        "executables": [],
+        "license_sha256": "c738ae413cf561f174e34f6961f8ca458aae2369a73640dda6234c629b98bcc4",
+        "no_adjacent_notice": [
+          "@npmcli/agent@3.0.0",
+          "@sigstore/verify@2.1.1",
+          "eastasianwidth@0.2.0",
+          "err-code@2.0.3",
+          "imurmurhash@0.1.4",
+          "spdx-exceptions@2.5.0",
+          "spdx-license-ids@3.0.23"
+        ],
+        "notice_dirs": 195,
+        "package_manifests": 197,
+        "regular_files": 4750,
+        "sections": [
+          "Acorn",
+          "c-ares",
+          "cjs-module-lexer",
+          "ittapi",
+          "amaro",
+          "swc",
+          "ICU",
+          "libuv",
+          "llhttp",
+          "corepack",
+          "undici",
+          "postject",
+          "OpenSSL",
+          "Punycode.js",
+          "V8",
+          "SipHash",
+          "zlib",
+          "simdjson",
+          "simdutf",
+          "ada",
+          "minimatch",
+          "npm",
+          "GYP",
+          "inspector_protocol",
+          "jinja2",
+          "markupsafe",
+          "cpplint.py",
+          "gypi_to_gn.py",
+          "gtest",
+          "nghttp2",
+          "large_pages",
+          "caja",
+          "brotli",
+          "zstd",
+          "HdrHistogram",
+          "node-heapdump",
+          "rimraf",
+          "uvwasi",
+          "ngtcp2",
+          "nghttp3",
+          "node-fs-extra",
+          "on-exit-leak-free",
+          "sonic-boom"
+        ]
+      },
+      "installed": "/home/agent/.local/share/mise/installs/node/22.23.1",
+      "kind": "payload",
+      "role": "node",
+      "sha256": "9749e988f437343b7fa832c69ded82a312e41a03116d766797ac14f6f9eee578",
+      "url": "https://nodejs.org/dist/v22.23.1/node-v22.23.1-linux-x64.tar.xz"
+    },
+    "apps/pnpm-11.15.1-linux-x64.tar.gz": {
+      "archive": {
+        "executables": [
+          "dist/vendor/fastlist-0.3.0-x64.exe",
+          "dist/vendor/fastlist-0.3.0-x86.exe"
+        ],
+        "no_adjacent_notice": [
+          "@reflink/reflink@0.1.19",
+          "chownr@3.0.0",
+          "isexe@4.0.0",
+          "minipass@7.1.3",
+          "tar@7.5.20",
+          "yallist@5.0.0"
+        ],
+        "notice_dirs": 19,
+        "package_manifests": 22,
+        "regular_files": 440,
+        "sea_fuse": true,
+        "version_strings": [
+          "v26.0.0"
+        ]
+      },
+      "installed": "/home/agent/.local/share/mise/installs/pnpm/11.15.1",
+      "kind": "payload",
+      "role": "pnpm",
+      "sha256": "0c1373b6390f6b89ff8b896d3647c9826577ddc49173a2f732da69b36569f9e0",
+      "url": "https://github.com/pnpm/pnpm/releases/download/v11.15.1/pnpm-linux-x64.tar.gz"
+    },
+    "apps/uv-0.11.28-x86_64-unknown-linux-gnu.tar.gz": {
+      "archive": {
+        "members": [
+          "uv-x86_64-unknown-linux-gnu/uv",
+          "uv-x86_64-unknown-linux-gnu/uvx"
+        ],
+        "notice_dirs": 0,
+        "regular_files": 2
+      },
+      "installed": "/home/agent/.local/bin/uv",
+      "kind": "payload",
+      "role": "uv",
+      "sha256": "e490a6464492183c5d4534a5527fb4440f7f2bb2f228162ad7e4afe076dc0224",
+      "url": "https://github.com/astral-sh/uv/releases/download/0.11.28/uv-x86_64-unknown-linux-gnu.tar.gz"
+    },
+    "components/chezmoi.LICENSE": {
+      "installed": "/usr/local/share/doc/chezmoi/LICENSE",
+      "kind": "notice",
+      "role": "chezmoi",
+      "sha256": "6ce2375d89522ac7a1417320c8406886bc0ecb984baf41e3c27b8a07a81a30b2",
+      "url": "https://raw.githubusercontent.com/twpayne/chezmoi/v2.75.0/LICENSE"
+    },
+    "components/chezmoi_2.75.0_linux_amd64.tar.gz": {
+      "archive": {
+        "LICENSE": "6ce2375d89522ac7a1417320c8406886bc0ecb984baf41e3c27b8a07a81a30b2",
+        "binary_sha256": "939c4014ba174d7cc8af9080d6f140746454775605fab551badf2877fc09e98a",
+        "distinct_go_dep_pairs": 170,
+        "members": [
+          "LICENSE",
+          "README.md",
+          "chezmoi",
+          "completions/chezmoi-completion.bash",
+          "completions/chezmoi.fish",
+          "completions/chezmoi.ps1",
+          "completions/chezmoi.zsh"
+        ],
+        "notice_dirs": 1,
+        "regular_files": 7
+      },
+      "installed": "/usr/local/bin/chezmoi",
+      "kind": "payload",
+      "role": "chezmoi",
+      "sha256": "b98d9f3b398399417924a8f999b36a3bad6f970d0758897f7299abf437e18f84",
+      "url": "https://github.com/twpayne/chezmoi/releases/download/v2.75.0/chezmoi_2.75.0_linux_amd64.tar.gz"
+    }
+  },
+  "public_seed_roles": [],
+  "review_topics": {
+    "bun": "LGPL-relink-and-notices",
+    "chezmoi": "go-dependencies",
+    "gitstatusd": "libgit2-source-mismatch",
+    "lightpanda": "AGPL-3.0-and-build-dependencies",
+    "mise": "rust-dependencies",
+    "node": "bundled-notices",
+    "p10k": "git-history",
+    "pnpm": "embedded-runtime-and-vendor",
+    "uv": "rust-dependencies",
+    "zinit": "git-history"
+  },
+  "scope": "debian-13-amd64-core",
+  "status": "review-required"
+}
