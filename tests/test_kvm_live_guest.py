@@ -38,6 +38,8 @@ class LiveGuestTests(unittest.TestCase):
             self.assertIn(hashlib.sha256((ROOT / "lib" / name).read_bytes()).hexdigest(), SOURCE)
         digest = hashlib.sha256((ROOT / "lib/mkosi-finalize.chroot").read_bytes()).hexdigest()
         self.assertIn(f'{digest} "$job/finalize.chroot"', SOURCE)
+        probe = hashlib.sha256((ROOT / "lib/kvm_browser.py").read_bytes()).hexdigest()
+        self.assertIn(f'{probe} "$dir/probe.py"', SOURCE)
 
     def test_offline_browser_version_gate(self):
         app = runpy.run_path(str(ROOT / "assets/apps/provision.py"))
@@ -79,6 +81,14 @@ mount() { [[ $fault != workspace ]]; }
 tar() { printf 'extract %s\n' "$*" >&4; [[ $fault != base ]]; }
 inspect() { echo "metadata $3" >&4; [[ $fault != capabilities ]]; }
 install() { :; }
+env() {
+    echo browser >&4
+    echo private >&2
+    case "$fault" in
+        connect) return 85 ;;
+        timeout) return 124 ;;
+    esac
+}
 cmp() { [[ $fault != keyring ]]; }
 mk() {
     printf '%s\n' "$*" >&4
@@ -94,7 +104,10 @@ stat() {
     else echo 4; fi
 }
 sha256sum() {
-    if [[ $1 == --check ]]; then read -r line; read -r line; [[ $fault != recipe ]]
+    if [[ $1 == --check ]]; then
+        read -r line
+        if [[ $line != */probe.py ]]; then read -r line; fi
+        [[ $fault != recipe ]]
     elif [[ $fault == digest ]]; then echo 'private log'
     else printf '%064d  file\n' 0; fi
 }
@@ -136,8 +149,15 @@ build
             result = self.simulate(phase=phase)
             self.assertEqual(result.returncode, 0)
             self.assertEqual(result.stdout, f"KVM_LIVE OK {stage} 4 {'0' * 64}\n")
-            self.assertEqual(result.stderr.splitlines(), [
-                "--version", "--directory=/mnt/pilot/job summary", "--directory=/mnt/pilot/job build", "dd"])
+            steps = ["--version", "--directory=/mnt/pilot/job summary", "--directory=/mnt/pilot/job build"]
+            self.assertEqual(result.stderr.splitlines(), steps + (["browser"] if stage == "core" else []) + ["dd"])
+
+    def test_browser_failure_blocks_export(self):
+        for fault, stage in (("connect", "browser_85"), ("timeout", "browser")):
+            result = self.simulate(fault, phase="restore")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, f"KVM_LIVE ERROR {stage}\n")
+            self.assertNotIn("dd\n", result.stderr)
 
     def test_fail_closed(self):
         for fault in ("recipe", "version", "workspace", "summary", "build", "size", "link", "digest", "write"):

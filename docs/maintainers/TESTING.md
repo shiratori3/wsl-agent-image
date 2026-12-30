@@ -71,11 +71,21 @@ powershell.exe -NoProfile -NonInteractive -File .\tests\test_preview_wsl.ps1
 
 换包时先预检，核对默认项、预览版标记和实际文件名。更新后核对源码与交付副本一致、`SHA256SUMS.txt` 五项通过、RootFS 摘要不变。用真实 ZIP 测试首次解压及复用时，可替换启动函数；这只能证明校验、解压和调用路径，不代表已打开 GUI 或导入实例。
 
+## 断网 Core 浏览器功能验收
+
+离线回归：`/usr/bin/python3 -IB -m unittest discover -s tests -p 'test_kvm*.py'`。只用合成数据和替身，不能证明浏览器兼容。
+
+真实试验限获准的受保护 `main`、首轮 [native-probe](../../.github/workflows/native-probe.yml) 的 `core-trial` 和 `noble-core-trial`。先核对提交、独立基线工作包和两份签名 Git 材料的摘要。A、B 都没有外部网卡或共享目录。B 在目标系统内核验版本，另在导出前以无能力的 UID 65534 从只读归档取出锁定的 Lightpanda、目标加载器、libc 和 libm，在 Live 客体中运行。它不是启动完整目标系统。
+
+[测试锁](../../lib/kvm_browser.py)取自 [LiveKit 固定提交的 uv.lock](https://github.com/livekit/agents/blob/08db4e9e727f1ff6246d89a4c50ae1e7a9984543/uv.lock)，与 PyPI 的文件名、大小、SHA-256 逐件比对。Playwright Python 1.61.0（Apache-2.0，含驱动）、greenlet 3.5.3（MIT 和 PSF-2.0）、pyee 13.0.1（MIT）、typing-extensions 4.16.0（PSF-2.0）仅作测试，宿主与客体分别校验，不安装到镜像，不下载 Chromium。
+
+仅在客体回环上用 `connect_over_cdp` 建立 WebSocket 连接，访问固定页面，验证内联 JavaScript 将 DOM 从 `pending` 改为 `ready:42`，再经独立的 CDP 会话核对 `Runtime.evaluate`。要求 `connect_over_cdp=ok dom=ok js=ok cdp_runtime=ok`、两阶段 `audit_rc=0`、`handoff=verified`、`approved=0 publish=0`、清理成功且零制品。`browser_80` 至 `browser_89` 依次表示身份、目标文件、测试依赖、驱动、监听、连接、导航、DOM、CDP、收尾；其余启动或超时错误只报 `browser`。失败不写回归档，不回传页面或异常文本。不据此推断一般站点、完整 CDP、其他客户端或 WSL 兼容性。
+
 ## 验收最终交付包
 
 以下以 Debian 为例；Ubuntu 使用本产品归档、向导和 `ubuntu2404-agent`。两产品母版不预装 GUI，也不含 Chromium、OpenH264 或其专属依赖；按各产品核查包集合、程序数据及各档归档，不能以旧记录代替。分别验 WSLg；人工可视化用 Windows 宿主浏览器访问 `http://localhost:<端口>` 并按 `F12`，依赖 `localhostForwarding=true`，不要擅自修改现有 WSL 配置。不要求 Linux Chromium 沙箱验收；这不改变前述 Full 运行层的 Landlock 和 `libseccomp.so.2` 隔离要求。第 1 步是离线复核；后续步骤会在真实主机上注册实例、写入用户数据或启动服务，不能用离线结果代替。
 
-两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0）用于自动化，按锁与许可核对来源、制品和对应源码，并分别验证无头 CDP/Playwright 的实际兼容范围；目前尚未实测。它不是图形浏览器，不自启，不能替代 Windows 宿主浏览器的图形调试验收。上游使用方式如下，尚未实测，仅绑定回环地址，不向网络暴露端口：
+两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0）用于自动化。按锁与许可核对来源、制品和对应源码。断网 Core 试验不替代各档在 WSL 的 CDP/Playwright 实测。它不是图形浏览器，不自启，不能替代 Windows 宿主浏览器的图形调试验收。上游使用方式如下，仅绑定回环地址，不向网络暴露端口：
 
 ```bash
 LIGHTPANDA_DISABLE_TELEMETRY=true lightpanda serve --host 127.0.0.1 --port 9222

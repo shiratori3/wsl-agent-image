@@ -21,7 +21,7 @@ report() {
 
 failed() {
     case "$step" in
-        platform|media|recipe|version|workspace|base|summary|build|archive|write) ;;
+        platform|media|recipe|version|workspace|base|summary|build|archive|write|browser|browser_8[0-9]) ;;
         *) step=internal ;;
     esac
     report "KVM_LIVE ERROR $step"
@@ -100,6 +100,23 @@ mk() {
         /mnt/pilot/tools/bin/mkosi "$@"
 }
 
+browser() {
+    # 输入盘的父目录仅 root 可读。将已审测试文件复制到一次性 Live 系统，不写入目标树。
+    local dir=/kvm-browser rc
+    mkdir -m 0755 "$dir"
+    install -m 0444 /mnt/pilot/browser/{probe.py,*.whl} "$dir/"
+    printf '%s  %s\n' b3f1fe4523945eee54be01889465c03e3d63c19ad9c9a4adda90287d6c04da03 "$dir/probe.py" |
+        sha256sum --check --strict --status
+    env -i LANG=C.UTF-8 PATH=/usr/bin:/bin /usr/bin/timeout -k 5s 180s \
+        /usr/bin/setpriv --reuid=65534 --regid=65534 --clear-groups --no-new-privs \
+        --bounding-set=-all --inh-caps=-all --ambient-caps=-all \
+        /usr/bin/python3 -IBS "$dir/probe.py" "$distro" < "$1" || {
+            rc=$?
+            if (( rc >= 80 && rc <= 89 )); then step=browser_$rc; fi
+            return 1
+        }
+}
+
 build() {
     step=version
     local version
@@ -127,6 +144,10 @@ build() {
     digest=$(sha256sum -- "$archive")
     digest=${digest%% *}
     [[ $digest =~ ^[0-9a-f]{64}$ ]]
+    if [[ $stage == core ]]; then
+        step=browser
+        browser "$archive"
+    fi
     step='write'
     dd if="$archive" of="$output" bs=1M conv=notrunc,fsync status=none
     trap - EXIT

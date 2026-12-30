@@ -47,11 +47,14 @@ class LiveTests(unittest.TestCase):
         core["locked_inputs"] = Mock()
         git = {"prepare": Mock(return_value={}), "AUDIT": {"UPSTREAM": {}}}
         count = len(LIVE["INPUTS"]["inventory"]("core"))
-        with tempfile.TemporaryDirectory() as tmp, patch("runpy.run_path", side_effect=[git, core]), \
+        probe = Mock()
+        with tempfile.TemporaryDirectory() as tmp, patch("runpy.run_path", side_effect=[git, core, {"prepare": probe}]), \
                 patch("builtins.print") as output:
             LIVE["core_sources"](Path(tmp), None, {})
             core["locked_inputs"].assert_called_once_with(Path(tmp) / "core-cache", None)
-            output.assert_called_with(f"KVM_CORE inputs={count} verified=1", flush=True)
+            probe.assert_called_once_with(Path(tmp) / "browser", None)
+            output.assert_any_call(f"KVM_CORE inputs={count} verified=1", flush=True)
+            output.assert_called_with("KVM_CORE test_wheels=4 verified=1", flush=True)
 
     def test_shutdown(self):
         replies = [{"return": {}}, {"return": {"enabled": True, "present": True}},
@@ -64,6 +67,10 @@ class LiveTests(unittest.TestCase):
 
         self.assertEqual(result(replies), ok.decode().strip())
         self.assertEqual(result(replies, b"KVM_LIVE ERROR base\n"), "KVM_LIVE ERROR base")
+        self.assertEqual(result(replies, b"KVM_LIVE ERROR browser_85\n", stage="core"), "KVM_LIVE ERROR browser_85")
+        for suffix in (b"_90", b"_8", b"_85 private", b"_85\n::error::secret"):
+            self.assertEqual(result(replies, b"KVM_LIVE ERROR browser" + suffix + b"\n", stage="core"),
+                             "KVM_LIVE ERROR serial")
         core = ok.replace(b"baseline", b"core")
         self.assertEqual(result(replies, core, stage="core"), core.decode().strip())
         self.assertEqual(result(replies, stage="core"), "KVM_LIVE ERROR serial")

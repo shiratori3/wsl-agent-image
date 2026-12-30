@@ -229,6 +229,9 @@ def core_sources(work, fetch, expected):
     print("KVM_CORE verify=inputs", flush=True)
     core["locked_inputs"](cache, fetch)
     print(f"KVM_CORE inputs={core['CORE_INPUT_COUNT']} verified=1", flush=True)
+    # 仅供 B 的 Live 环境运行测试，绝不加入工作包或 Core 归档。
+    runpy.run_path(str(LIB / "kvm_browser.py"))["prepare"](work / "browser", fetch)
+    print("KVM_CORE test_wheels=4 verified=1", flush=True)
     return cache, bundles, pins
 
 
@@ -255,6 +258,7 @@ def handoff(work, archive, digest, sources, distro):
     tree = b / "tree"
     tree.mkdir(mode=0o700)
     shutil.copytree(work / "tree/tools", tree / "tools")
+    (work / "browser").rename(tree / "browser")
     core = runpy.run_path(str(LIB / "kvm_core.py"))
     print("KVM_CORE prepare=restore", flush=True)
     job = tree / "job"
@@ -292,6 +296,7 @@ def baseline(work, fetch, source, launch, job_sha, expected=None, *, distro=DEBI
         run_vm(b, source, launch, "core", distro)
         require(file_sha(archive) == digest)
         print("KVM_CORE lightpanda_version=1.0.11 guest_smoke=ok archive_hashes=3 chromium=absent", flush=True)
+        print("KVM_CORE loopback=only playwright=1.61.0 connect_over_cdp=ok dom=ok js=ok cdp_runtime=ok", flush=True)
         print("KVM_CORE handoff=verified approved=0 publish=0", flush=True)
     return 0
 
