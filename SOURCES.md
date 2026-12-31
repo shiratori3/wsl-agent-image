@@ -70,7 +70,7 @@ WSLg 脚本仅供手动恢复，默认不发信号。应用前保存工作，所
 | 范围 | 已记录的来源与仍需确认的事项 |
 | --- | --- |
 | Linux 及 Docker | [构建指南](BUILD.md)与 `lib/system*.lock` 记录发行版和包版本。按实际 Debian、Ubuntu、Docker 等包核对版权、对应源码及发行版政策；签名只验证来源。 |
-| CLI、代理和数据 | [组件说明](COMPONENTS.md)和 [组件锁](components.lock.json)记录 Codex、AGY、Mihomo、Zashboard、Clash、yq、subconverter 等。AGY 的适用协议、复制及分发权未核实；不能以原样打包代替授权。核对 GPL 组件完整对应源码、构建依赖、提供方式及 GEO 数据各上游条款。 |
+| CLI、代理和数据 | [组件说明](COMPONENTS.md)和 [组件锁](components.lock.json)记录 Codex、AGY、Mihomo、Zashboard、Clash、yq、subconverter 等。已核对 Antigravity 附加条款和 Google 通用条款：第三方界面可通过 ACP 等受支持接口调用未修改的 AGY 官方程序。本项目未获得复制与再分发授权，不能以原样打包代替授权。核对 GPL 组件完整对应源码、构建依赖、提供方式及 GEO 数据各上游条款。 |
 | 应用、模型与插件 | [制品说明](assets/apps/README.md)和 [输入工具](lib/app_inputs.py)记录来源。保留 Paseo、Better Paseo、Magpie、DSH、模型和插件各自的通知及许可。按 [npm 锁](lib/app-locks/) 逐包核查，包括 LibreOffice Kit 的 MPL、libvips 的 LGPL 和 Claude Agent SDK 的专门条款。Better Paseo 是非沙箱插件，不应把许可核验当作运行安全保证。 |
 | 技能 | [技能锁](assets/apps/magpie-skills.lock.json)中 28 项均选入内部镜像：16 项 Apache-2.0、11 项 MIT、1 项 `NOASSERTION`（`doc-coauthoring`）。须补核最后一项授权，以及字体、XML Schema 等内嵌资产的许可。 |
 | Windows 与 Zed | [附件清单](files/packages.json)、[Ubuntu Zed 清单](files/zed.ubuntu-24.04.json)和[构建指南](BUILD.md)列出输入。核对 Dashboard 的 GPL 对应源码、WSL MSI、Terminal、Zed 安装包、服务端及所有附带组件。重封装不额外授予分发权；已核验的 Ubuntu 便携包见[试装范围](#预构建制品的试装范围)。 |

@@ -116,7 +116,7 @@ Paseo 0.22.4 支持发现同用户的 OpenCode 2.6.7，无需另装 SDK。账号
 
 旧目录中的 `codex`、`agy_cli_linux_x64.tar.gz`、`mihomo`、`zashboard.zip` 和六份许可、声明及源码材料均已内置。另有 13 件 [Clash for Linux 离线附件](../COMPONENTS.md#clash-for-linux-离线附件)，共 23 件。校验依据是[组件锁](../components.lock.json)，不是 Windows 的 `packages.json` 或旧目录的 `SHA256SUMS.txt`。内置文件损坏时按同版可信归档恢复，不要把旧目录补进新交付包。升级这些安装源需要更新锁和 RootFS，不能靠选项 `5` 或换 Windows 附件完成。
 
-`agent` 首次改密后依次选择代理、编程工具和输入法。用户管理器先启动以供代理配置使用，三项完成后再检查并集中显示 Paseo、Magpie 的状态和入口。随时运行 `just -g services` 复查。
+`agent` 首次改密后依次选择网络代理、编程工具、中文输入法和预装插件。用户管理器先启动以供代理配置使用，四步完成后再检查并集中显示 Paseo、Magpie 的状态和入口。随时运行 `just -g services` 复查。
 
 在网络代理菜单按回车或选 `0` 保留当前代理（出厂无代理），选 `1` 明确设为无代理，选 `2` 设置 Windows NAT 端口（默认 `7890`），选 `3` 离线选装订阅组件，启用订阅需另行确认。选 `2` 前先确认 Windows 代理允许来自 WSL 的局域网连接。端口无效时原处重输，`Q` 取消本次设置。已是无代理且没有 Mihomo 配置时，选择无代理无需再次确认，也不会重启服务。编程工具和中文输入法均可选 `0` 或回车跳过。
 
@@ -227,7 +227,7 @@ just -g proxy sub list        # 查看 Clash 订阅
 
 ### 浏览器调试
 
-两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），用于无头 CDP/Playwright 自动化，不纳入公开瘦种子。它不自启、有兼容性限制，并非图形浏览器；以下上游用法及实际兼容性尚未实测：
+两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），用于无头 CDP/Playwright 自动化，不纳入公开瘦种子。它不自启、有兼容性限制，并非图形浏览器；以下上游用法及兼容性在真实 WSL 环境尚未实测：
 
 ```bash
 LIGHTPANDA_DISABLE_TELEMETRY=true lightpanda serve --host 127.0.0.1 --port 9222

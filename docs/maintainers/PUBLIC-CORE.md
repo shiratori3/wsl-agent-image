@@ -18,7 +18,7 @@
 
 ### Core 和 Agent（含 Colab）
 
-- **Colab**：用自己的独占 CPU 运行时、普通账号和本地磁盘，不挂载 Drive，不传入 Secrets。将整段放入同一个 `%%bash` 单元，停机前下载成品。
+- **Colab**：使用独占 CPU 运行时和本地磁盘，不挂载 Drive，不传入 Secrets。Colab 默认以 `root` 启动，运行脚本前先切换到普通账号。将整段放入同一个 `%%bash` 单元，停机前下载成品。
 - **Agent**：把 `PROFILE=core` 改成 `PROFILE=agent`，即可加入 OpenCode、RTK 和 Codex 选装材料。
 - **已有缓存**：将 `CACHE` 指向已有 Debian 13 专用缓存，跳过 `mkdir -m 700`。原件齐全时还可跳过不带 `--check-only` 的预取命令。
 
