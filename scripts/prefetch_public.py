@@ -88,6 +88,13 @@ def check_layout(cache):
         raise InvalidInput("请选择空目录或独立的 Debian 13 应用缓存")
 
 
+def verify_bundle(cache, name, commit):
+    try:
+        GIT["verify"](cache.read(name, None, 128 << 20), commit)
+    except Exception:
+        raise InvalidInput(f"Git 缓存缺失或无效：{name}") from None
+
+
 def prefetch(profile, path, check_only):
     if os.getuid() == 0 or os.getuid() != os.geteuid() or os.getgid() == 0 or os.getgid() != os.getegid():
         raise InvalidInput("须使用普通 Linux 账号")
@@ -100,14 +107,13 @@ def prefetch(profile, path, check_only):
         absent = []
         for name, (_, commit) in bundles.items():
             try:
-                if not cache.check(name, None):
-                    if check_only:
-                        raise FileNotFoundError()
-                    absent.append(name)
-                else:
-                    GIT["verify"](cache.read(name, None, 128 << 20), commit)
+                present = cache.check(name, None)
             except Exception:
                 raise InvalidInput(f"Git 缓存缺失或无效：{name}") from None
+            if present or check_only:
+                verify_bundle(cache, name, commit)
+            else:
+                absent.append(name)
 
         if profile == "full":
             # 第三份 npm 锁来自上游快照，仅为解析锁而先补这一件。
@@ -125,7 +131,11 @@ def prefetch(profile, path, check_only):
                 url, commit = bundles[name]
                 with cache.workspace() as tmp:
                     data = GIT["fetch"](url, commit, tmp)
-                    cache.store(name, data, None)
+                    try:
+                        cache.store(name, data, None)
+                    except FileExistsError:
+                        # 同一提交可有不同的打包结果，仍按固定提交和对象闭包复核。
+                        verify_bundle(cache, name, commit)
             if profile == "full":
                 with cache.workspace() as tmp:
                     check_skills(cache, files, tmp)

@@ -1,7 +1,7 @@
 """公开缓存的文件描述符、发布和匿名 HTTPS 边界；不访问真实网络或现有缓存。"""
 
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import redirect_stderr
+from contextlib import contextmanager, redirect_stderr
 from email.message import Message
 import errno
 import hashlib
@@ -15,8 +15,9 @@ import ssl
 import subprocess
 import sys
 import tempfile
+from threading import Event
 import unittest
-from unittest.mock import Mock, call, patch
+from unittest.mock import ANY, Mock, call, patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -335,19 +336,208 @@ class PublicCacheTests(unittest.TestCase):
             self.assertFalse(cache.check("bad", D256))
             self.assertEqual(len(self.requests), 4)
 
-    def test_local_staging_failure_precedes_network(self):
+    @contextmanager
+    def staging_error(self, code=errno.EOPNOTSUPP):
         real_open = os.open
+        attempts = []
+        created = []
 
-        def unsupported(path, flags, *args, **kwargs):
+        def unsupported(path, flags, mode=0o777, *, dir_fd=None):
             if flags & os.O_TMPFILE == os.O_TMPFILE:
-                raise OSError(errno.EOPNOTSUPP, "private")
-            return real_open(path, flags, *args, **kwargs)
+                attempts.append(dir_fd)
+                raise OSError(code, "private")
+            if flags & os.O_CREAT:
+                self.assertIn(dir_fd, attempts)
+                self.assertEqual(os.fstat(dir_fd).st_mode & 0o7777, 0o700)
+                self.assertRegex(path, r"^\.[^/]+$")
+                required = os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+                self.assertEqual(flags & required, required)
+                self.assertEqual(flags & os.O_ACCMODE, os.O_WRONLY)
+                self.assertEqual(mode, 0o600)
+                created.append((path, dir_fd))
+            return real_open(path, flags, mode, dir_fd=dir_fd)
 
-        with Cache(self.root, False) as cache, patch("os.open", side_effect=unsupported):
-            with self.assertRaisesRegex(MODULE["DownloadError"], "打开匿名暂存.*HTTP=-") as raised:
+        with patch("os.open", side_effect=unsupported):
+            yield created
+        self.assertTrue(attempts)
+
+    def test_named_staging_publication(self):
+        names = set()
+        with Cache(self.root, False) as cache:
+            for code in (errno.EOPNOTSUPP, errno.ENOTSUP, errno.EISDIR, errno.EINVAL):
+                with self.subTest(code=code), self.staging_error(code) as created:
+                    for name, digest in (("apps/item", D256), (GIT, None)):
+                        target = self.root / name
+                        events = Mock()
+                        with (patch("os.link", wraps=os.link) as link,
+                              patch("os.unlink", wraps=os.unlink) as unlink,
+                              patch("os.fsync", wraps=os.fsync) as sync):
+                            events.attach_mock(link, "link")
+                            events.attach_mock(unlink, "unlink")
+                            events.attach_mock(sync, "sync")
+                            if digest is None:
+                                cache.store(name, DATA, digest)
+                            else:
+                                self.responses.append(Response())
+                                cache.fetch(name, GITHUB, digest)
+                        temp, parent = created.pop()
+                        self.assertNotIn(temp, names)
+                        names.add(temp)
+                        events.assert_has_calls([
+                            call.sync(ANY),
+                            call.link(temp, target.name, src_dir_fd=parent, dst_dir_fd=parent,
+                                      follow_symlinks=False),
+                            call.unlink(temp, dir_fd=parent),
+                            call.sync(parent),
+                        ])
+                        self.assertEqual(os.listdir(target.parent), [target.name])
+                        self.assertEqual(target.stat().st_mode & 0o7777, 0o600)
+                        self.assertEqual(cache.read(name, digest, 100), DATA)
+                        target.unlink()
+        self.assertEqual(len(self.requests), 4)
+
+    def test_named_staging_cleanup(self):
+        with Cache(self.root, False) as cache, self.staging_error() as created:
+            self.responses.append(Response(b"wrong"))
+            with self.assertRaisesRegex(MODULE["DownloadError"], "摘要校验"):
                 cache.fetch("item", GITHUB, D256)
-            self.assertIn(f"errno={errno.EOPNOTSUPP}", str(raised.exception))
-            self.assertNotIn("private", str(raised.exception))
+            self.assertEqual(cache.entries(), set())
+            with self.assertRaises(ValueError):
+                cache.store("item", b"wrong", D256)
+            self.assertEqual(cache.entries(), set())
+            for error in (OSError(errno.EIO, "private"), KeyboardInterrupt()):
+                with patch("os.link", side_effect=error), self.assertRaises(type(error)):
+                    cache.store(GIT, DATA, None)
+                self.assertEqual(os.listdir(self.root / "apps"), [])
+            self.assertEqual(len(created), 4)
+
+    def test_named_staging_read_during_publication(self):
+        linked = Event()
+        waiting = Event()
+        unlink = os.unlink
+
+        def pause_cleanup(*args, **kwargs):
+            self.assertEqual((self.root / "item").stat().st_nlink, 2)
+            linked.set()
+            self.assertTrue(waiting.wait(5), "读取未进入发布窗口")
+            unlink(*args, **kwargs)
+
+        with Cache(self.root, False) as cache, self.staging_error():
+            lock = cache._publishing
+
+            # 观察真实锁的竞争，确保读线程已尝试进入临界区才放行清理。
+            class ObservedLock:
+                def __enter__(self):
+                    if not lock.acquire(blocking=False):
+                        waiting.set()
+                        if not lock.acquire(timeout=5):
+                            raise AssertionError("发布锁未释放")
+
+                def __exit__(self, *exc):
+                    lock.release()
+
+            with (patch.object(cache, "_publishing", ObservedLock()),
+                  patch("os.unlink", side_effect=pause_cleanup), ThreadPoolExecutor(max_workers=1) as pool):
+                writer = pool.submit(cache.store, "item", DATA, D256)
+                self.assertTrue(linked.wait(5), "未进入双链接窗口")
+                try:
+                    self.assertEqual(cache.read("item", D256, 100), DATA)
+                finally:
+                    waiting.set()
+                writer.result(timeout=5)
+            self.assertEqual(cache.entries(), {"item"})
+
+    def test_named_staging_unlink_error(self):
+        def fail(name, *, dir_fd):
+            raise OSError(errno.EIO, "private", str(self.root / name))
+
+        self.responses.append(Response())
+        with Cache(self.root, False) as cache, self.staging_error() as created:
+            with patch("os.unlink", side_effect=fail), self.assertRaisesRegex(
+                    MODULE["DownloadError"], "阶段=清理具名暂存") as raised:
+                cache.fetch("item", GITHUB, D256)
+            message = str(raised.exception)
+            self.assertIn(f"errno={errno.EIO}", message)
+            temp, _ = created.pop()
+            for private in (temp, str(self.root), "private"):
+                self.assertNotIn(private, message)
+            self.assertEqual(cache.entries(), {"item", temp})
+            self.assertTrue((self.root / "item").samefile(self.root / temp))
+            with self.assertRaises(ValueError):
+                cache.check("item", D256)
+
+    def test_named_staging_already_unlinked(self):
+        unlink = os.unlink
+
+        def disappear(name, *, dir_fd):
+            unlink(name, dir_fd=dir_fd)
+            raise FileNotFoundError(errno.ENOENT, "private", name)
+
+        self.responses.append(Response())
+        with Cache(self.root, False) as cache, self.staging_error():
+            with patch("os.unlink", side_effect=disappear) as cleanup:
+                cache.fetch("item", GITHUB, D256)
+                cleanup.assert_called_once()
+            self.assertEqual(cache.entries(), {"item"})
+            self.assertTrue(cache.check("item", D256))
+
+    def test_named_staging_races(self):
+        target = self.root / "item"
+        link = os.link
+        winner_info = None
+
+        def race(*args, **kwargs):
+            nonlocal winner_info
+            target.write_bytes(winner)
+            target.chmod(0o600)
+            winner_info = target.stat()
+            link(*args, **kwargs)
+
+        with Cache(self.root, False) as cache, self.staging_error() as created:
+            for store, winner in ((True, b"winner"), (False, DATA), (False, b"winner")):
+                with self.subTest(store=store, winner=winner), patch("os.link", side_effect=race):
+                    if store:
+                        with self.assertRaises(FileExistsError):
+                            cache.store("item", DATA, D256)
+                    else:
+                        self.responses.append(Response())
+                        if winner == DATA:
+                            cache.fetch("item", GITHUB, D256)
+                        else:
+                            with self.assertRaises(MODULE["DownloadError"]):
+                                cache.fetch("item", GITHUB, D256)
+                    self.assertEqual(cache.entries(), {"item"})
+                    self.assertTrue(os.path.samestat(winner_info, target.stat()))
+                    self.assertEqual(target.read_bytes(), winner)
+                    target.unlink()
+            self.assertEqual(len(created), 3)
+
+    def test_named_staging_requires_private_parent(self):
+        parent = self.root / "apps"
+        parent.mkdir()
+        parent.chmod(0o755)
+        with Cache(self.root, False) as cache, self.staging_error() as created:
+            with self.assertRaises(MODULE["DownloadError"]):
+                cache.fetch("apps/item", GITHUB, D256)
+            with self.assertRaises(ValueError):
+                cache.store(GIT, DATA, None)
+            self.assertEqual(created, [])
+            self.assertEqual(os.listdir(parent), [])
+            self.connect.assert_not_called()
+
+    def test_local_staging_failure_precedes_network(self):
+        with Cache(self.root, False) as cache:
+            for code in (errno.EACCES, errno.ENOSPC):
+                with self.subTest(code=code), self.staging_error(code) as created:
+                    with self.assertRaisesRegex(MODULE["DownloadError"], "HTTP=-") as raised:
+                        cache.fetch("item", GITHUB, D256)
+                    self.assertIn(f"errno={code}", str(raised.exception))
+                    self.assertNotIn("private", str(raised.exception))
+                    with self.assertRaises(OSError) as error:
+                        cache.store("item", DATA, D256)
+                    self.assertEqual(error.exception.errno, code)
+                    self.assertEqual(created, [])
+            self.assertEqual(cache.entries(), set())
             self.connect.assert_not_called()
 
     def test_reject_untrusted_sources_and_redirects(self):

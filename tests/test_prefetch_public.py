@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -109,6 +109,28 @@ assert len(children) == 1 and children[0].returncode == -signal.SIGKILL
                                 capture_output=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(list(self.cache.iterdir()), [])
+
+    def test_bundle_race_verifies_existing_commit(self):
+        name, (url, commit) = next(iter(INPUTS["bundles"]().items()))
+        target = self.cache / name
+
+        def fetch(*args):
+            target.parent.mkdir(mode=0o700, exist_ok=True)
+            target.write_bytes(b"winner")
+            target.chmod(0o600)
+            return b"other pack"
+
+        verify = Mock()
+        with (patch.dict(INPUTS, inventory=lambda profile: {}, bundles=lambda: {name: (url, commit)}),
+              patch.dict(P["GIT"], fetch=fetch, verify=verify)):
+            self.assertIn("Git=1", self.invoke("agent", False))
+            verify.assert_called_once_with(b"winner", commit)
+            self.assertEqual(target.read_bytes(), b"winner")
+            target.unlink()
+            verify.side_effect = ValueError("private")
+            with self.assertRaisesRegex(P["InvalidInput"], "Git 缓存缺失或无效"):
+                self.invoke("agent", False)
+            self.assertEqual(target.read_bytes(), b"winner")
 
     def test_full_populates_missing_only_and_detects_corruption(self):
         better = INPUTS["BETTER_PATH"]

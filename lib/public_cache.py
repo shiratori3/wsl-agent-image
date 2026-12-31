@@ -1,6 +1,7 @@
 """公开应用原件缓存。仅在显式下载时访问锁定站点；Git 提交另由调用方验证。"""
 
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, ExitStack
+import errno
 import fcntl
 from functools import lru_cache
 import hashlib
@@ -14,6 +15,7 @@ import socket
 import ssl
 import stat
 import sys
+import threading
 import time
 
 
@@ -210,12 +212,57 @@ def _verify(hasher, digest):
         raise ValueError("缓存原件摘要不符")
 
 
+def _private_parent(parent):
+    if stat.S_IMODE(_folder(parent).st_mode) != 0o700:
+        raise ValueError("具名暂存需要 0700 私有目录")
+
+
+def _same_file(parent, name, fd):
+    return os.path.samestat(os.fstat(fd), os.stat(name, dir_fd=parent, follow_symlinks=False))
+
+
+@contextmanager
+def _staged(parent, attempt):
+    attempt.stage = "打开匿名暂存"
+    name = None
+    try:
+        fd = os.open(".", os.O_TMPFILE | os.O_WRONLY, 0o600, dir_fd=parent)
+    except OSError as exc:
+        if exc.errno not in (errno.EOPNOTSUPP, errno.ENOTSUP, errno.EINVAL, errno.EISDIR):
+            raise
+        # 仅在文件系统不支持匿名文件时回退；不重新解析路径，不接管同名旧暂存。
+        attempt.stage = "打开私有具名暂存"
+        _private_parent(parent)
+        name = ".part-" + secrets.token_hex(16)
+        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW
+        fd = os.open(name, flags, 0o600, dir_fd=parent)
+    try:
+        with os.fdopen(fd, "wb", closefd=False) as dest:
+            yield dest, name
+    finally:
+        try:
+            if name is not None:
+                try:
+                    if not _same_file(parent, name, fd):
+                        raise ValueError("具名暂存身份发生变化")
+                    os.unlink(name, dir_fd=parent)
+                except FileNotFoundError:
+                    pass
+                except (OSError, ValueError):
+                    attempt.stage = "清理具名暂存"
+                    raise
+        finally:
+            os.close(fd)
+
+
 class Cache:
     def __init__(self, path: Path, check_only: bool):
         self.path = path.absolute()
         if self.path.anchor != "/" or ".." in self.path.parts:
             raise ValueError("缓存根路径无效")
         self.check_only = check_only
+        # 根目录锁隔离其他进程；同一缓存的线程不能把发布中的双链接当作损坏条目。
+        self._publishing = threading.Lock()
         self._fd = None
 
     def __enter__(self):
@@ -282,7 +329,8 @@ class Cache:
             except FileNotFoundError:
                 return None
             try:
-                info = os.fstat(ref)
+                with self._publishing:
+                    info = os.fstat(ref)
                 _safe(info)
                 if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_mode & 0o111
                         or not info.st_mode & 0o400 or not 0 < info.st_size <= maximum
@@ -325,10 +373,8 @@ class Cache:
             raise ValueError("只读检查禁止写入缓存")
         parts, hasher, maximum = _spec(name, digest)
         with _walk(parts[:-1], self._root(), create=True) as parent:
-            # 无名文件在异常、断线或进程退出时自动回收；最终链接不覆盖任何已有条目。
-            attempt.stage = "打开匿名暂存"
-            fd = os.open(".", os.O_TMPFILE | os.O_WRONLY, 0o600, dir_fd=parent)
-            with os.fdopen(fd, "wb") as dest:
+            with ExitStack() as publication, _staged(parent, attempt) as (dest, tmp_name):
+                fd = dest.fileno()
                 size = 0
                 for block in blocks:
                     size += len(block)
@@ -350,9 +396,19 @@ class Cache:
                 os.fsync(fd)
                 self._confirm(parent, parts)
                 attempt.stage = "无覆盖发布"
-                os.link(f"/proc/self/fd/{fd}", parts[-1], dst_dir_fd=parent, follow_symlinks=True)
-                attempt.stage = "发布后同步目录"
-                os.fsync(parent)
+                if tmp_name is None:
+                    os.link(f"/proc/self/fd/{fd}", parts[-1], dst_dir_fd=parent, follow_symlinks=True)
+                else:
+                    # 只在链接到暂存清理之间持锁，不串行化下载、摘要计算或文件同步。
+                    publication.enter_context(self._publishing)
+                    _private_parent(parent)
+                    if not _same_file(parent, tmp_name, fd) or os.fstat(fd).st_nlink != 1:
+                        raise ValueError("具名暂存身份或链接数异常")
+                    os.link(tmp_name, parts[-1], src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False)
+                    if not _same_file(parent, parts[-1], fd):
+                        raise ValueError("缓存发布身份发生变化")
+            attempt.stage = "发布后同步目录"
+            os.fsync(parent)
 
     def store(self, name: str, source: bytes, digest: str | None):
         self._publish(name, (source,), digest, _Attempt("-", 1))
@@ -383,4 +439,12 @@ class Cache:
                     pass  # 日志管道关闭不能打断重试。
                 time.sleep(number)
             except (OSError, ValueError, OverflowError, TypeError, http.client.HTTPException) as exc:
+                if isinstance(exc, FileExistsError) and attempt.stage == "无覆盖发布":
+                    # 只接受并发发布的同一原件，仍须通过完整的缓存身份和摘要校验。
+                    try:
+                        if self.check(name, digest):
+                            return
+                    except (OSError, ValueError) as check_error:
+                        attempt.stage = "并发缓存校验"
+                        raise DownloadError(attempt.describe(check_error)) from None
                 raise DownloadError(attempt.describe(exc)) from None
