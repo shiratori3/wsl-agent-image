@@ -19,6 +19,7 @@ SOURCE = "shiratori3/wsl-agent-image"
 PROJECTION = runpy.run_path(str(LIB / "public_projection.py"))
 NAME = PROJECTION["NAME"]
 TYPE = "application/vnd.wsl-agent.public-seed.v2"
+HISTORICAL_RELEASE = "8a0934719b9bd641923fa6e2d3c7db2dd52cfc0eb07109d3d3bd8edf9a154fbf"
 
 # 单人维护者复算正式结果、投影配方、分发材料及发布回读后登记。
 # 外部摘要只选择已登记记录；不能通过参数、环境变量或从待下载清单自行批准。
@@ -45,8 +46,6 @@ APPROVED_RELEASES = ({
 
 def manifest(revision, result, size, seed_sha256):
     """用可信记录重建唯一允许的清单，绝不采用远端的路径、角色或 URL。"""
-    if type(size) is not int or not 0 < size <= OCI["LIMITS"][2]:
-        raise ValueError("公开 Core 大小异常")
     if not isinstance(result, dict):
         raise ValueError("无效的 Core 结果")
     if result.get("format") == "wsl-agent-mkosi-result-v1":
@@ -58,7 +57,15 @@ def manifest(revision, result, size, seed_sha256):
         formal = PROJECTION["docker_result"](result.get("archive_sha256"))
     else:
         raise ValueError("未知的 Core 结果格式")
-    if result != formal or formal["distro"] != DISTRO or seed_sha256 == formal["archive_sha256"]:
+    if result != formal:
+        raise ValueError("只接受匹配本地配方的正式 Debian Core 结果")
+    return _encode_manifest(revision, formal, size, seed_sha256, backend, PROJECTION["recipe"](backend))
+
+
+def _encode_manifest(revision, formal, size, seed_sha256, backend, projection):
+    if type(size) is not int or not 0 < size <= OCI["LIMITS"][2]:
+        raise ValueError("公开 Core 大小异常")
+    if formal["distro"] != DISTRO or seed_sha256 == formal["archive_sha256"]:
         raise ValueError("只接受匹配本地配方的正式 Debian Core 结果")
     doc = {
         "schemaVersion": 2, "mediaType": OCI["MANIFEST"], "artifactType": TYPE,
@@ -69,7 +76,7 @@ def manifest(revision, result, size, seed_sha256):
             "io.wsl-agent.target": DISTRO + "/amd64/public-seed",
             "io.wsl-agent.backend": backend,
             "io.wsl-agent.recipe": formal["recipe"],
-            "io.wsl-agent.projection": PROJECTION["recipe"](backend),
+            "io.wsl-agent.projection": projection,
             "io.wsl-agent.result": PLAN["digest"](formal),
             "org.opencontainers.image.revision": OCI["require_hash"](revision, 40),
         },
@@ -89,7 +96,13 @@ def approved(release_sha):
             or record["source"] != SOURCE or record["package"] != PACKAGE or WIRE["PACKAGE"] != PACKAGE):
         raise ValueError("公开签核记录身份不符")
     OCI["require_hash"](record["review_sha256"])
-    raw = manifest(record["revision"], record["result"], record["size"], record["seed_sha256"])
+    if release_sha == HISTORICAL_RELEASE:
+        history = runpy.run_path(str(LIB / "public_seed_b86471a.py"))
+        projection = history["verify"](record, PROJECTION)
+        raw = _encode_manifest(record["revision"], record["result"], record["size"],
+                               record["seed_sha256"], record["result"]["backend"], projection)
+    else:
+        raw = manifest(record["revision"], record["result"], record["size"], record["seed_sha256"])
     if OCI["sha"](raw) != OCI["require_digest"](record["digest"]):
         raise ValueError("签核记录与单层清单摘要不符")
     return record, raw
