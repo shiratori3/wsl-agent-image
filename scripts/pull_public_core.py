@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""按登记记录摘要匿名拉取并核验 Debian 13 瘦种子；不解包、不执行、不发布。"""
+"""按登记记录摘要匿名拉取并核验瘦种子；不解包、不执行、不发布。"""
 
 import argparse
 import os
 from pathlib import Path
 import runpy
 import sys
+
+
+TARGETS = runpy.run_path(str(Path(__file__).resolve().parents[1] / "lib/public_targets.py"))
 
 
 class Parser(argparse.ArgumentParser):
@@ -15,6 +18,7 @@ class Parser(argparse.ArgumentParser):
 
 def main():
     parser = Parser(description=__doc__, allow_abbrev=False)
+    TARGETS["add_distro"](parser)
     parser.add_argument("--release-sha256", required=True, help="独立核准的登记记录 SHA-256，不是归档摘要")
     parser.add_argument("--output", required=True, type=Path, help="私有目录（0700）下尚不存在的输出目录绝对路径")
     args = parser.parse_args()
@@ -22,9 +26,12 @@ def main():
             or sys.version_info < (3, 11) or os.getuid() != os.geteuid() or os.getgid() != os.getegid()):
         raise ValueError("需要隔离解释器和一致的真实、有效身份")
     os.umask(0o077)
-    public = runpy.run_path(str(Path(__file__).resolve().parents[1] / "lib/public_seed.py"))
+    public = TARGETS["public_seed"](args.distro)
+    if args.distro == "ubuntu-24.04" and not public["APPROVED_RELEASES"]:
+        sys.exit("Ubuntu 尚无公开签核登记，未联网。")
     digest = public["fetch"](args.release_sha256, args.output)
-    print("已核验 Debian 13 瘦种子，未解包，不可直接导入。SHA-256:", digest)
+    label = "Debian 13" if args.distro == "debian-13" else "Ubuntu 24.04"
+    print(f"已核验 {label} 瘦种子，未解包，不可直接导入。SHA-256:", digest)
 
 
 if __name__ == "__main__":

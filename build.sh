@@ -286,7 +286,11 @@ main() {
     [[ "${actual%% *}" == "${expected,,}" ]] || die '官方 RootFS 的 SHA-256 不匹配'
     printf '[debian13-agent-build] OK 校验官方 RootFS\n'
     if [[ "$cache_mode" == off ]]; then
-      extract_rootfs "$workspace/base.tar" "$stage"
+      if [[ $AGENT_DISTRO == ubuntu-24.04 ]]; then
+        extract_rootfs "$workspace/base.tar" "$stage" --xattrs --xattrs-include=security.capability
+      else
+        extract_rootfs "$workspace/base.tar" "$stage"
+      fi
       rm -- "$workspace/base.tar"
       run_phase "$project" "$stage" "$inputs" "$docker_source" "${phase[@]}"
     else

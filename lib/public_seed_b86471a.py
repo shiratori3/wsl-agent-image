@@ -45,6 +45,29 @@ def _check_components(digest):
         raise ValueError("历史 Core 组件锁不符")
 
 
+def _historical_baseline(baseline, sha, hashes):
+    """只逆转审定的 Ubuntu 冷解包分支，不改变新构建的基线身份。"""
+    current = "97504ecce7cacc6e856cf402ff8432b7bf9e0a6d9621eec21e30188ec70e0034"
+    original = "ddc58a64e1449e6b3305d584893e68c785b65993b3f3bc5fdfbfae33e1c5741c"
+    if hashes(("build.sh",))["build.sh"] != current:
+        raise ValueError("build.sh 不匹配已审定的冷解包变更")
+    script = (LIB.parent / "build.sh").read_bytes()
+    branch = b"""      if [[ $AGENT_DISTRO == ubuntu-24.04 ]]; then
+        extract_rootfs "$workspace/base.tar" "$stage" --xattrs --xattrs-include=security.capability
+      else
+        extract_rootfs "$workspace/base.tar" "$stage"
+      fi
+"""
+    old = b'      extract_rootfs "$workspace/base.tar" "$stage"\n'
+    if script.count(branch) != 1 or sha(script.replace(branch, old, 1)) != original:
+        raise ValueError("无法精确还原 b86471a 的 build.sh")
+    raw = baseline["manifest"]("debian-13", "0" * 64)
+    key = b'"build.sh": "' + current.encode() + b'"'
+    if raw.count(key) != 1:
+        raise ValueError("基线未绑定审定的 build.sh")
+    return raw.replace(key, b'"build.sh": "' + original.encode() + b'"', 1)
+
+
 def verify(record, projection):
     """依照原 public_projection.docker_recipe 和 recipe 的字段逐项复算。"""
     plan, build = projection["PLAN"], projection["BUILD"]
@@ -70,7 +93,7 @@ def verify(record, projection):
     _check_components(digest)
     core = digest({
         "backend": "docker-locked", "stage": "core", "distro": "debian-13", "architecture": "amd64",
-        "baseline": sha(baseline["manifest"]("debian-13", "0" * 64)),
+        "baseline": sha(_historical_baseline(baseline, sha, hashes)),
         "sources": sources | SHARED, "system": inputs["inventory"]("baseline"),
         "apps": inputs["inventory"]("core"), "bundles": inputs["bundles"](),
     })

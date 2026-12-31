@@ -99,6 +99,29 @@ class HistoricalSeedTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "提交角色"):
             self.load()["approved"](PIN)
 
+    def test_only_audited_noble_extract_change_is_reversible(self):
+        approved = self.load()["approved"]
+        path = self.root / "build.sh"
+        script = path.read_bytes()
+        expected = approved(PIN)
+        for changed in (script + b"\n", script.replace(b"security.capability", b"*"),
+                        script.replace(b"AGENT_DISTRO=debian-13", b"AGENT_DISTRO=ubuntu-24.04"),
+                        script.replace(b" --xattrs --xattrs-include=security.capability", b"")):
+            self.assertNotEqual(script, changed)
+            path.write_bytes(changed)
+            with self.assertRaisesRegex(ValueError, "build.sh"):
+                approved(PIN)
+        path.write_bytes(script)
+        self.assertEqual(approved(PIN), expected)
+        target = path.rename(self.root / "other.sh")
+        path.symlink_to(target)
+        with self.assertRaises(ValueError):
+            approved(PIN)
+        path.unlink()
+        path.hardlink_to(target)
+        with self.assertRaises(ValueError):
+            approved(PIN)
+
     def test_live_inputs_remain_bound(self):
         for name, extra in (
             (REVIEW, b"\n"), ("lib/system.lock", b"\n"), ("assets/lean/help.txt", b"\n"),

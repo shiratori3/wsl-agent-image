@@ -132,6 +132,41 @@ main "$@"
         self.assertEqual(result.stderr.count("RESULT"), 1, result.stderr)
         return result
 
+    def test_locked_cold_extract_keeps_only_noble_capabilities(self):
+        base, digest = self.archive(".wsl", True)
+        script = self.project / "build.sh"
+        script.write_text(script.read_text().replace(
+            "5ec7dc68216e75d1d4d4761474e99d8461a98d316537110314b137122a879e0f", digest))
+        # 用小归档走真实冷解包；只记录 tar 参数，不在宿主创建带能力的程序。
+        for distro in ("ubuntu-24.04", "debian-13"):
+            for phase in ("--locked-system", "--locked-baseline"):
+                with self.subTest(distro=distro, phase=phase):
+                    result = self.shell(r'''
+source "$1"
+pin=$5
+require_host() { :; }
+python3() {
+  case "$4" in
+    preflight) return 0 ;;
+    noble-base) printf 'base.wsl %s\n' "$pin" ;;
+    *) exit 73 ;;
+  esac
+}
+tar() {
+  [[ -z $TAR_OPTIONS ]]
+  printf 'arg=%s\n' "$@"
+  command tar "$@"
+}
+run_phase() { [[ $(cat "$2/fixture") == 'test fixture' ]]; echo extracted; exit 0; }
+TAR_OPTIONS=--no-xattrs
+main --distro "$2" "$3" --base "$4" --base-sha256 "$5" --inputs "$6" --rootfs "$7"
+''', script, distro, phase, base, digest, self.inputs, self.output)
+                    self.assert_ok(result)
+                    self.assertIn("extracted", result.stdout)
+                    flags = [s for s in result.stdout.splitlines() if s.startswith("arg=") and "xattr" in s]
+                    self.assertEqual(flags, ["arg=--xattrs", "arg=--xattrs-include=security.capability"]
+                                     if distro == "ubuntu-24.04" else [])
+
     def test_default_base_uses_verified_local_snapshot(self):
         base, digest = self.archive(".wsl", True)
         self.cached_base.parent.mkdir(parents=True)

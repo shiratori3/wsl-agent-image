@@ -173,7 +173,7 @@ class PublicSeedTests(unittest.TestCase):
         args = SimpleNamespace(distro="debian-13", profile="core", seed=self.out / NAME, seed_sha256=None,
                                public_release_sha256=PIN(self.record), cache=self.work / "cache",
                                output=self.work / "delivery", runtime=None, runtime_sha256=None)
-        args.cache.mkdir()
+        args.cache.mkdir(mode=0o700)
         with patch.object(runpy, "run_path", fixture_locks), patch("socket.socket", side_effect=AssertionError):
             image["archive"](args)
             self.assertEqual(args.seed.read_bytes(), data)

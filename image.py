@@ -349,8 +349,13 @@ def verify_image(path, *, locked=False, public_seed=False):
     expected_marker = MARKER_TEXT
     notices = {}
     if public_seed:
-        check(locked and (DISTRO, PROFILE) == ("debian-13", "core"), "公开种子只接受锁定 Debian Core 投影")
-        policy = runpy.run_path(str(HERE / "lib/public_projection.py"))
+        check(locked and PROFILE == "core", "公开种子只接受锁定 Core 投影")
+        if DISTRO == "ubuntu-24.04":
+            policy = runpy.run_path(str(HERE / "lib/noble_public_projection.py"))
+            policy["check_metadata"](path)
+        else:
+            check(DISTRO == "debian-13", "不支持此公开种子发行版")
+            policy = runpy.run_path(str(HERE / "lib/public_projection.py"))
         deferred = policy["roots"](globals())
         expected_marker = policy["MARKER"]
         notices = policy["notices"]()
@@ -809,8 +814,17 @@ def verify(args, *, locked=False):
 
 
 def archive(args):
-    backend = runpy.run_path(str(HERE / "lib/archive_backend.py"))
-    backend["assemble"](args, globals())
+    # 仅分派 Ubuntu 公开种子；完整 Core 和 Debian 仍走原有验收链。
+    public = any(getattr(args, field, None) is not None
+                 for field in ("public_seed_sha256", "public_release_sha256"))
+    name = "noble_public_archive.py" if DISTRO == "ubuntu-24.04" and public else "archive_backend.py"
+    backend = runpy.run_path(str(HERE / "lib" / name))
+    if not public:
+        return backend["assemble"](args, globals())
+    targets = runpy.run_path(str(HERE / "lib/public_targets.py"))
+    with targets["CACHE"]["Cache"](args.cache, check_only=True) as cache:
+        targets["check_layout"](cache, DISTRO)
+        backend["assemble"](args, globals())
 
 
 def runtime_command(args):
@@ -843,8 +857,8 @@ def main():
     offline.add_argument("--profile", choices=("core", "agent", "full"), required=True)
     trust = offline.add_mutually_exclusive_group(required=True)
     trust.add_argument("--seed-sha256", help="独立可信的未初始化 Core 归档 SHA-256")
-    trust.add_argument("--public-seed-sha256", help="仅 Debian：独立可信的本地瘦种子归档 SHA-256，无需发布登记")
-    trust.add_argument("--public-release-sha256", help="仅 Debian：可信公开瘦种子登记摘要，不接受归档摘要")
+    trust.add_argument("--public-seed-sha256", help="独立可信的同发行版本地瘦种子归档 SHA-256，无需发布登记")
+    trust.add_argument("--public-release-sha256", help="同发行版已登记的公开瘦种子摘要，不接受归档摘要")
     for name in ("seed", "cache", "output"):
         offline.add_argument("--" + name, type=Path, required=True)
     generate = sub.add_parser("build-runtime", allow_abbrev=False, help="隔离生成离线 Full 共享运行层")

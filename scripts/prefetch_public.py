@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""按 Debian 13 档位补齐公开原件，或只读检查已有缓存；不构建运行层。"""
+"""按发行版和档位补齐公开原件，或只读检查已有缓存；不构建运行层。"""
 
 import argparse
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -13,14 +13,15 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 LIB = ROOT / "lib"
+PUBLIC = runpy.run_path(str(LIB / "public_targets.py"))
+TARGETS = PUBLIC["TARGETS"]
 INPUTS = runpy.run_path(str(LIB / "public_inputs.py"))
 GIT = runpy.run_path(str(LIB / "public_bundles.py"))
-CACHE = runpy.run_path(str(LIB / "public_cache.py"))
+CACHE = PUBLIC["CACHE"]
 Cache = CACHE["Cache"]
 
 
-class InvalidInput(Exception):
-    """仅报告本地清单中的名称，不转发网络或子进程异常。"""
+InvalidInput = PUBLIC["InvalidInput"]
 
 
 def missing(cache, files, check_only):
@@ -78,16 +79,6 @@ def check_skills(cache, files, work):
         raise InvalidInput("离线裁剪技能集合不符")
 
 
-def check_layout(cache):
-    # 兼容已有 Debian 构建缓存和本工具的部分下载，不接管其他用途的目录。
-    names = cache.entries()
-    allowed = {"apps", "components", "skills", "system", INPUTS["NATIVE"]["BASE"]}
-    if names - allowed or any(part.startswith("ubuntu2404-agent-reproduce")
-                              or part.endswith(("-reproduce-windows", "-reproduce-root-windows"))
-                              for part in cache.path.parts):
-        raise InvalidInput("请选择空目录或独立的 Debian 13 应用缓存")
-
-
 def verify_bundle(cache, name, commit):
     try:
         GIT["verify"](cache.read(name, None, 128 << 20), commit)
@@ -95,14 +86,14 @@ def verify_bundle(cache, name, commit):
         raise InvalidInput(f"Git 缓存缺失或无效：{name}") from None
 
 
-def prefetch(profile, path, check_only):
+def prefetch(profile, path, check_only, distro="debian-13"):
     if os.getuid() == 0 or os.getuid() != os.geteuid() or os.getgid() == 0 or os.getgid() != os.getegid():
         raise InvalidInput("须使用普通 Linux 账号")
     files = INPUTS["inventory"](profile)
     bundles = INPUTS["bundles"]()
     npm = {}
     with Cache(path, check_only) as cache:
-        check_layout(cache)
+        PUBLIC["check_layout"](cache, distro)
         pending = missing(cache, files, check_only)
         absent = []
         for name, (_, commit) in bundles.items():
@@ -141,7 +132,8 @@ def prefetch(profile, path, check_only):
                     check_skills(cache, files, tmp)
                 fetch_npm(cache, npm, npm_pending)
     print(f"OK 档位={profile} 模式={'只读' if check_only else '预取'} 普通原件={len(files)} "
-          f"Git={len(bundles)} npm={len(npm)} 技能裁剪={len(INPUTS['SKILLS']) if profile == 'full' and not check_only else 0}")
+          f"Git={len(bundles)} npm={len(npm)} 技能裁剪={len(INPUTS['SKILLS']) if profile == 'full' and not check_only else 0} "
+          f"发行版={distro}")
 
 
 class Parser(argparse.ArgumentParser):
@@ -150,7 +142,9 @@ class Parser(argparse.ArgumentParser):
 
 
 def main():
-    parser = Parser(description=__doc__, allow_abbrev=False)
+    parser = Parser(description=__doc__, allow_abbrev=False,
+                    epilog="两种发行版须使用独立缓存；这里只预取应用原件，不下载公开种子。")
+    PUBLIC["add_distro"](parser)
     parser.add_argument("--profile", required=True, choices=("core", "agent", "full"),
                         help="目标档位；仅 full 需要技能快照和 npm 原件")
     parser.add_argument("--cache", type=Path, required=True, help="预先创建的本人私有缓存目录")
@@ -167,7 +161,7 @@ def main():
 
     previous = signal.signal(signal.SIGTERM, terminate)
     try:
-        prefetch(args.profile, args.cache.absolute(), args.check_only)
+        prefetch(args.profile, args.cache.absolute(), args.check_only, args.distro)
     finally:
         signal.signal(signal.SIGTERM, previous)
 

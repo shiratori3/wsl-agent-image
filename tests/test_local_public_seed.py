@@ -24,7 +24,7 @@ class LocalSeedTests(unittest.TestCase):
         self.work = Path(self.enterContext(tempfile.TemporaryDirectory(dir=tmp, prefix="local-seed.")))
         self.seed = self.work / NAME
         self.cache = self.work / "cache"
-        self.cache.mkdir()
+        self.cache.mkdir(mode=0o700)
         self.out = self.work / "delivery"
 
     def command(self, *trust, distro="debian-13", profile="core", seed=None):
