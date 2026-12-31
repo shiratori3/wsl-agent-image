@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 PROJECT = Path(__file__).resolve().parents[1]
 official_build = runpy.run_path(str(PROJECT / "lib/official_history.py"))["official_build"]
+magpie_defaults = runpy.run_path(str(PROJECT / "assets/apps/provision.py"))["magpie_defaults"]
 spec = importlib.util.spec_from_file_location("managed", PROJECT / "assets/setup/managed.py")
 managed = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(managed)
@@ -36,6 +37,7 @@ class Managed(unittest.TestCase):
         self.output = self.enterContext(contextlib.redirect_stdout(io.StringIO()))
         self.confirm = self.enterContext(patch("builtins.input", return_value="yes"))
         self.paseo = self.home / managed.PASEO
+        self.magpie = self.home / managed.MAGPIE_PLUGINS
         self.proxy = self.home / managed.PROXY
         digests = {}
         for relative, name in managed.TARGETS.items():
@@ -44,6 +46,8 @@ class Managed(unittest.TestCase):
                 data = b'{"mode":"none"}\n'
             if relative == managed.PASEO:
                 data = (PROJECT / "assets/apps/paseo.json").read_bytes()
+            if relative == managed.MAGPIE_PLUGINS:
+                data = magpie_defaults()
             digests[relative] = hashlib.sha256(data).hexdigest()
             for path in (self.home / relative, self.source / name):
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -302,6 +306,135 @@ class Managed(unittest.TestCase):
         self.assertNotIn("custom", json.loads(self.paseo.read_bytes()))
         self.assertNotIn("hash", self.output.getvalue())
         self.assertNotIn("target-secret", self.output.getvalue())
+
+    def test_plugin_deltas_keep_sources_and_active_separate(self):
+        self.mock_cat()
+        self.assertEqual(managed.plugin_state(), (frozenset(), False))
+        source = self.source / managed.TARGETS[managed.MAGPIE_PLUGINS]
+        baseline = json.loads(source.read_bytes())
+        baseline["plugins"][1].pop("off")
+        source.write_text(json.dumps(baseline))
+        magpie = json.loads(self.magpie.read_bytes())
+        magpie["plugins"][0]["options"] = {"token": "active-secret"}
+        magpie["plugins"].append({"spec": "/custom/qoder", "off": True})
+        magpie["plugins"].reverse()
+        self.magpie.write_text(json.dumps(magpie))
+        paseo = json.loads(self.paseo.read_bytes())
+        paseo["daemon"]["auth"] = {"password": "active-secret"}
+        paseo["plugins"]["better-paseo"]["config"] = {"key": "active-secret"}
+        paseo["plugins"]["custom"] = {"enabled": False}
+        self.paseo.write_text(json.dumps(paseo))
+        before = managed.plugin_state()
+        with patch.object(managed, "_apply", side_effect=AssertionError):
+            managed.write_plugins(before, *before)
+        managed.write_plugins(before, {"qoder"}, True)
+        self.assertEqual(managed.plugin_state(), (frozenset({"qoder"}), True))
+        baseline["plugins"][0].pop("off")
+        magpie["plugins"][-1].pop("off")
+        paseo["plugins"]["better-paseo"]["enabled"] = True
+        self.assertEqual(json.loads(source.read_bytes()), baseline)
+        self.assertEqual(json.loads(self.magpie.read_bytes()), magpie)
+        self.assertEqual(json.loads(self.paseo.read_bytes()), paseo)
+        self.assertNotIn("active-secret", (self.source / managed.TARGETS[managed.PASEO]).read_text())
+        with self.assertRaises(RuntimeError):
+            managed.write_plugins(before, {"trae"}, False)
+        managed.write_plugins(managed.plugin_state(), set(), False)
+        self.assertEqual(managed.plugin_state(), before)
+        self.assertIs(json.loads(self.magpie.read_bytes())["plugins"][-1]["off"], True)
+        self.confirm.assert_not_called()
+
+    def test_plugins_fail_closed_on_invalid_config(self):
+        before = managed.plugin_state()
+        for relative, substitutions in (
+            (managed.MAGPIE_PLUGINS, [
+                ('"off": true', '"off": 1'), ('"off": true', '"off": false, "off": true'),
+                ('/qoder"', '/trae"'), ('/qoder"', '/./qoder"'), ('"autoUpdate": "off"', '"autoUpdate": true')]),
+            (managed.PASEO, [
+                ('"pluginsEnabled": true', '"pluginsEnabled": 1'), ('"directory"', '"npm"'),
+                ('/better-paseo"', '/custom"'), ('"enabled": false', '"enabled": 0'),
+                ('"enabled": false', '"enabled": true, "enabled": false')]),
+        ):
+            for path in (self.home / relative, self.source / managed.TARGETS[relative]):
+                raw = path.read_text()
+                path.unlink()
+                with self.assertRaises(FileNotFoundError):
+                    managed.write_plugins(before, {"qoder"}, True)
+                self.assertFalse(path.exists())
+                for old, new in substitutions:
+                    with self.subTest(path=path, new=new):
+                        path.write_text(raw.replace(old, new))
+                        with self.assertRaises(ValueError):
+                            managed.plugin_state()
+                        with self.assertRaises(ValueError):
+                            managed.write_plugins(before, {"qoder"}, True)
+                path.write_text(raw)
+        for selected, better in (({"unknown"}, True), ([], False), (set(), 1)):
+            with self.assertRaises(ValueError):
+                managed.write_plugins(before, selected, better)
+
+    def test_plugin_global_switch_masks_enabled_entry(self):
+        self.mock_cat()
+        config = json.loads(self.paseo.read_bytes())
+        config["pluginsEnabled"] = False
+        config["plugins"]["better-paseo"]["enabled"] = True
+        self.paseo.write_text(json.dumps(config))
+        before = managed.plugin_state()
+        self.assertIs(before[1], False)
+        with self.assertRaisesRegex(ValueError, "全局"):
+            managed.write_plugins(before, set(), True)
+        self.assertEqual(json.loads(self.paseo.read_bytes()), config)
+
+    def test_plugin_global_switch_and_transaction(self):
+        self.mock_cat()
+        before = managed.plugin_state()
+        for path in (self.paseo, self.source / managed.TARGETS[managed.PASEO]):
+            raw = path.read_text()
+            path.write_text(raw.replace('"pluginsEnabled": true', '"pluginsEnabled": false'))
+            with self.assertRaisesRegex(ValueError, "全局"):
+                managed.write_plugins(before, {"trae"}, True)
+            path.write_text(raw)
+        paths = [path for key in (managed.MAGPIE_PLUGINS, managed.PASEO)
+                 for path in (self.source / managed.TARGETS[key], self.home / key)]
+        originals = {path: path.read_bytes() for path in paths}
+        replace = managed._replace
+
+        def race(path, old, new):
+            if path == self.paseo:
+                self.paseo.write_bytes(b'{"daemon":{"auth":"new-password"}}')
+            replace(path, old, new)
+
+        with patch.object(managed, "_replace", side_effect=race), self.assertRaises(RuntimeError):
+            managed.write_plugins(before, {"trae"}, True)
+        self.assertIn("new-password", self.paseo.read_text())
+        for path in paths[:-1]:
+            self.assertEqual(path.read_bytes(), originals[path])
+
+    def test_snapshot_selected_plugins_and_providers(self):
+        managed.snapshot()
+        self.write_options()
+        for path in (self.paseo, self.magpie):
+            config = json.loads(path.read_bytes())
+            config["custom"] = "not-for-git"
+            path.write_text(json.dumps(config))
+        with patch.object(managed, "_render", side_effect=lambda key, data: data):
+            managed.write_plugins(managed.plugin_state(), frozenset(managed.PLUGIN_IDS), True)
+        managed.snapshot_selected()
+        for key in (managed.MAGPIE_PLUGINS, managed.PASEO):
+            name = managed.TARGETS[key]
+            raw = self.git("show", "HEAD:" + name)
+            self.assertNotIn("not-for-git", raw)
+            self.assertNotIn("runtime-secret", raw)
+            config = json.loads(raw)
+            if key == managed.PASEO:
+                self.assertTrue(config["plugins"]["better-paseo"]["enabled"])
+                self.assertIn("codex", config["agents"]["providers"])
+                config["plugins"]["better-paseo"]["config"] = {"secret": True}
+            else:
+                self.assertTrue(all("off" not in item for item in config["plugins"]))
+                config["plugins"][0]["options"] = {"secret": True}
+            original = self.git("show", "HEAD^:" + name)
+            self.assertFalse(managed._selected(key, original, json.dumps(config)))
+            self.assertFalse(managed._selected(key, original, '{"plugins":"secret",' + raw[1:]))
 
     def test_write_cancel_and_rollback(self):
         self.mock_cat()

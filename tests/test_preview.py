@@ -23,10 +23,11 @@ class PreviewTests(unittest.TestCase):
         return result.stdout
 
     def test_first_setup_panel_and_credential_order(self):
-        text = self.preview('--accounts', answers='3\n\n3\ny\n2\n')
-        expected = ['账号 1/2', '账号 2/2', '[1/3]', '订阅链接或本地 YAML 路径', '[2/3]',
+        text = self.preview('--accounts', answers='3\n\n3\ny\n2\n\n\n')
+        expected = ['账号 1/2', '账号 2/2', '[1/4]', '订阅链接或本地 YAML 路径', '[2/4]',
                     '安装/升级：\n  1  Google Antigravity CLI（AGY）\n  2  Codex\n  3  全部\n  0  跳过',
-                    '[3/3]', '输入法安装中', '万象数据已就绪', '开始开发：输入 opencode',
+                    '[3/4]', '输入法安装中', '万象数据已就绪', '[4/4]', '预装插件',
+                    'Magpie 社区插件', 'Better Paseo', '开始开发：输入 opencode',
                     'START 检查本机服务', 'Mihomo（仅面板）', '请勿转发密码、密钥或带密钥的链接',
                     'DEMO-PASEO-PASSWORD', 'DEMO-MAGPIE-KEY', 'just -g passwd paseo show',
                     'just -g passwd magpie show', 'DEMO-ZASHBOARD-KEY', '管理凭据：just -g passwd',
@@ -39,7 +40,7 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(text.split('开始开发：')[1].count('请勿转发'), 1)
 
     def test_password_mismatch_retries_only_agent_without_reading_passwords(self):
-        text = self.preview('--accounts', '--fail', 'password', answers='\n\n\n')
+        text = self.preview('--accounts', '--fail', 'password', answers='\n\n\n\n\n')
         root, agent = text.split('START [账号 2/2]')
         for block, attempts in ((root, 1), (agent, 2)):
             self.assertLess(block.index('不显示字符或星号'), block.index('New password:'))
@@ -53,20 +54,20 @@ class PreviewTests(unittest.TestCase):
     def test_summary_and_skip(self):
         text = self.preview('--summary', '--mode', 'mihomo')
         self.assertIn('Mihomo [运行中] 127.0.0.1:7890', text)
-        self.assertNotIn('[1/3]', text)
+        self.assertNotIn('[1/4]', text)
         self.assertIn('RESULT', text)
         text = self.preview('--summary', '--fail', 'panel')
         self.assertIn('[启动失败]', text)
         self.assertNotIn('DEMO-ZASHBOARD-KEY', text)
-        text = self.preview(answers='\n\n\n')
-        self.assertIn('[1/3] 网络代理\n当前代理模式：无代理', text)
+        text = self.preview(answers='\n\n\n\n\n')
+        self.assertIn('[1/4] 网络代理\n当前代理模式：无代理', text)
         for item in ('0  保留当前代理', '1  无代理（不再自动设置代理，停用面板，保留手动设置）',
                      '2  Windows NAT', '3  离线安装 Clash',
                      '启用前另行确认', '请选择 [回车保留当前代理]：'):
             self.assertIn(item, text)
         self.assertNotIn('允许局域网连接', text)
         self.assertIn(
-            '[3/3] 中文输入法（需联网下载）\n'
+            '[3/4] 中文输入法（需联网下载）\n'
             '只用于 WSL 图形应用，不影响 Windows 输入法。\n'
             '安装需联网并用 sudo apt，按提示输入 agent 密码。\n'
             '  1  Fcitx5 + Rime 简体拼音\n'
@@ -82,15 +83,15 @@ class PreviewTests(unittest.TestCase):
         self.assertIn('可选配置已完成', text)
 
     def test_explicit_skip_and_default_when_panel_is_present(self):
-        text = self.preview('--mode', 'windows', answers='0\n0\n0\n')
+        text = self.preview('--mode', 'windows', answers='0\n0\n0\n\n\n')
         for label in ('网络代理设置', '编程工具安装', '中文输入法安装'):
             self.assertEqual(text.count('已跳过' + label), 1)
         self.assertNotIn('确认应用', text)
         self.assertNotIn('待重试', text)
-        text = self.preview('--mode', 'panel', answers='\n\n\n')
+        text = self.preview('--mode', 'panel', answers='\n\n\n\n\n')
         self.assertNotIn('确认应用', text)
         self.assertIn('Mihomo（仅面板）', text)
-        text = self.preview('--mode', 'panel', answers='1\n\n\n\n')
+        text = self.preview('--mode', 'panel', answers='1\n\n\n\n\n\n')
         self.assertIn('将切换至：无代理', text)
         self.assertIn('确认应用', text)
         self.assertIn('已跳过网络代理设置', text)
@@ -98,15 +99,16 @@ class PreviewTests(unittest.TestCase):
         self.assertNotIn('代理已切换', text)
 
     def test_skip_input_method_before_coding_notes(self):
-        text = self.preview(answers='3\n\n2\ny\n\n')
+        text = self.preview(answers='3\n\n2\ny\n\n\n\n')
         self.assertIn('已跳过订阅配置。', text)
         self.assertNotIn('已跳过网络代理设置', text)
-        self.assertIn('已跳过中文输入法安装。\n\n编程工具请在终端登录。', text)
+        self.assertLess(text.index('已跳过中文输入法安装。'), text.index('[4/4]'))
+        self.assertIn('\n\n编程工具请在终端登录。', text.split('[4/4]')[1])
         self.assertNotIn('待重试', text)
 
     def test_invalid_port_retries_in_place_and_notes_start_after_blank_line(self):
-        text = self.preview(answers='2\n999999\n\ny\n2\ny\n9\n2\n')
-        network, rest = text.split('[2/3] 编程工具')
+        text = self.preview(answers='2\n999999\n\ny\n2\ny\n9\n2\n\n\n')
+        network, rest = text.split('[2/4] 编程工具')
         self.assertEqual(network.count('  2  Windows NAT'), 1)
         self.assertEqual(network.count('Windows 代理端口'), 2)
         self.assertIn('允许局域网连接', network)
@@ -116,13 +118,14 @@ class PreviewTests(unittest.TestCase):
         self.assertIn('端口必须是 1–65535', network)
         self.assertIn('Windows NAT（端口 7890）', network)
         self.assertEqual(rest.count('  1  Fcitx5 + Rime 简体拼音'), 2)
-        self.assertIn('OK 输入法偏好已处理\n\n新终端将使用所选代理', rest)
+        self.assertLess(rest.index('OK 输入法偏好已处理'), rest.index('[4/4]'))
+        self.assertIn('\n\n新终端将使用所选代理', rest.split('[4/4]')[1])
         self.assertNotIn('待重试', text)
         self.assertNotIn('操作未完成', text)
         self.assertIn('可选配置已完成', text)
 
     def test_real_retry_confirmation_and_failure(self):
-        text = self.preview('--fail', 'subscription', answers='3\ndemo\ny\n9\n2\nn\n1\n')
+        text = self.preview('--fail', 'subscription', answers='3\ndemo\ny\n9\n2\nn\n1\n\n\n')
         self.assertIn('Clash for Linux 操作失败', text)
         self.assertIn('请输入有效选项', text)
         self.assertNotIn('START 安装 codex', text)
@@ -132,11 +135,11 @@ class PreviewTests(unittest.TestCase):
 
     def test_practice_init_and_chezmoi_restore(self):
         text = self.preview('--practice', answers=(
-            'config status\njust -g --list\n:scope\njust -g init\n\n2\ny\n\ninit\nconfig history\n'
+            'config status\njust -g --list\n:scope\njust -g init\n\n2\ny\n\n\n\ninit\nconfig history\n'
             ':edit\nconfig diff\nconfig restore\nn\nconfig-diff\nconfig-restore\nyes\nconfig diff\n'
             'config-history\nq\n'))
         for item in ('请先输入 just -g init', 'service-status +units', 'windows-rebind directory',
-                     '31 项', '→ ~/.config/systemd/user/agentapps.slice', '→ ~/.config/zsh/85.login.sh',
+                     '31 项', '→ ~/.config/magpie/plugins.json', '→ ~/.config/systemd/user/agentapps.slice', '→ ~/.config/zsh/85.login.sh',
                      'dot_config/just/justfile → ~/.config/just/justfile', '不备份密码',
                      '正在运行 just -g init', '初始化已完成', '已取消，未写入配置', '受管配置与本地来源一致'):
             self.assertIn(item, text)
@@ -153,13 +156,48 @@ class PreviewTests(unittest.TestCase):
         self.assertNotIn('操作未完成', text)
         self.assertEqual(text.count('已恢复 3 个受管文件'), 1)
         self.assertIn('用 just -g config diff 检查', text)
-        text = self.preview('--practice', answers='init\n\n\n\nconfig-diff\nconfig-history\nq\n')
+        text = self.preview('--practice', answers='init\n\n\n\n\n\nconfig-diff\nconfig-history\nq\n')
         self.assertIn('受管配置与本地来源一致', text)
-        self.assertNotIn('DEMO-02', text)
+        self.assertIn('DEMO-02', text)
+
+    def test_plugin_first_choices_and_snapshot(self):
+        for choices, magpie, better in (('\n\n', True, False), ('0\n\nn\n', False, False),
+                                        ('0\n\ny\n', False, True), ('0\na\n\n\n', True, False),
+                                        ('1 3\n\ny\n', True, True), ('1\nq\n', False, False),
+                                        ('\nq\n', False, False)):
+            with self.subTest(choices=choices):
+                text = self.preview('--practice', answers=(
+                    'init\n\n\n\n' + choices + 'config history\nconfig diff\nq\n'))
+                for label in ('[4/4]', '预装插件', 'Magpie', 'DEMO-01', '受管配置与本地来源一致'):
+                    self.assertIn(label, text)
+                self.assertEqual('DEMO-02' in text, magpie or better)
+                self.assertNotRegex(text, r'商汤.*(?:风险|外发|沙箱)')
+                self.assertEqual(text.count('【模拟】已重启 magpie-windows-web.service。'), int(magpie))
+                self.assertEqual(text.count('【模拟】已重启 paseo.service。'), int(better))
+                if choices.startswith('1 3'):
+                    self.assertIn('[ ] 1  Qoder', text)
+                    self.assertIn('[ ] 3  WorkBuddy', text)
+                self.assertNotIn('操作未完成', text)
+
+    def test_plugin_menu_preserves_selection_and_restarts_only_changed_service(self):
+        text = self.preview('--practice', answers=(
+            'init\n\n\n\n\n\nsetup\n'
+            '7\n\n\n\n'          # 两次回车保留首次选择，不应询问重启。
+            '7\n0\n\n\ny\n\n'   # 仅关闭 Magpie 插件并确认重启。
+            '7\n\ny\ny\n\n'     # 仅启用 Better Paseo 并确认重启。
+            '7\na\n\nn\nn\nq\n'  # 两者都有变化，但拒绝重启。
+            'config diff\nq\n'))
+        menu = text.split('模拟 agent@demo (:help / q) › ')[2]
+        self.assertIn('插件配置未变', menu)
+        for service in ('magpie-windows-web.service', 'paseo.service'):
+            self.assertEqual(menu.count(f'【模拟】已重启 {service}。'), 1)
+        self.assertIn('受管配置与本地来源一致', text)
+        self.assertNotIn('操作未完成', text)
+        self.assertNotIn('未知实例命令', text)
 
     def test_practice_restore_only_named_files(self):
         text = self.preview('--practice', answers=(
-            'init\n\n\n\n:edit\nconfig restore .zshrc 99.local.sh\nconfig-restore ../.zshrc\n'
+            'init\n\n\n\n\n\n:edit\nconfig restore .zshrc 99.local.sh\nconfig-restore ../.zshrc\n'
             'config restore .p10k.zsh\nconfig restore .zshrc 20.mise.sh\nn\n'
             'config restore 20.mise.sh\nyes\nconfig diff\nconfig-restore zsh\nyes\nconfig diff\nq\n'))
         _, _, _, private, invalid, managed, cancel, single, remaining, group, final, _ = text.split(
@@ -182,7 +220,7 @@ class PreviewTests(unittest.TestCase):
     def test_practice_browse_before_init_and_explicit_show(self):
         text = self.preview('--practice', answers=(
             'just -g\njust -g passwd\njust -g passwd magpie\njust -g list\n'
-            'init\n\n\n\npasswd magpie\npasswd magpie change SECRET\npasswd unknown SECRET\n'
+            'init\n\n\n\n\n\npasswd magpie\npasswd magpie change SECRET\npasswd unknown SECRET\n'
             'just -g passwd magpie show\nmagpie-show\nq\n'))
         _, default, passwd, magpie, listing, *rest = text.split('模拟 agent@demo (:help / q) › ')
         self.assertLessEqual(len(default.splitlines()), 17)
@@ -206,7 +244,7 @@ class PreviewTests(unittest.TestCase):
 
     def test_practice_memory_overrides_are_deferred_and_independent(self):
         text = self.preview('--practice', answers=(
-            'just -g memory\ninit\n\n\n\nmemory status\njust -g memory high 75\nmemory swap 256M\n'
+            'just -g memory\ninit\n\n\n\n\n\nmemory status\njust -g memory high 75\nmemory swap 256M\n'
             'memory high 75%\nmemory swap 01G\nmemory limits\n:reload\nmemory top\nmemory pressure\n'
             ':external\nmemory top\nmemory status\nmemory swap 0\nmemory high 1\nmemory auto\n:reload\nq\n'))
         parts = text.split('模拟 agent@demo (:help / q) › ')
@@ -238,7 +276,7 @@ class PreviewTests(unittest.TestCase):
         for scene in (':cold', ':fail', ':slow', ':external'):
             with self.subTest(scene=scene):
                 text = self.preview('--practice', answers=(
-                    f'init\n\n\n\n{scene}\nmemory top\nmemory status\n'
+                    f'init\n\n\n\n\n\n{scene}\nmemory top\nmemory status\n'
                     ':cold\nservice opencode ready\nmemory top\nmemory status\nq\n'))
                 parts = text.split('模拟 agent@demo (:help / q) › ')
                 self.assertNotIn('debian13-agent-opencode.service', parts[3])
@@ -249,7 +287,7 @@ class PreviewTests(unittest.TestCase):
 
     def test_practice_memory_auto_tiers_and_reset(self):
         text = self.preview('--practice', answers=(
-            'init\n\n\n\n:boot8\nmemory limits\nmemory high 75\n:boot6\nmemory swap 256M\n'
+            'init\n\n\n\n\n\n:boot8\nmemory limits\nmemory high 75\n:boot6\nmemory swap 256M\n'
             ':boot8\njust -g memory reset\n:reload\n:boot6\nq\n'))
         parts = text.split('模拟 agent@demo (:help / q) › ')
         self.assertIn('MemTotal 7680 MiB；当前：软阈值 80%，交换上限 1024 MiB', parts[2])
@@ -263,7 +301,7 @@ class PreviewTests(unittest.TestCase):
 
     def test_practice_windows_proxy_reload_applies_pending_memory(self):
         text = self.preview('--practice', answers=(
-            'init\n\n\n\nmemory high 75\nproxy setup\n2\n\nn\nmemory status\n'
+            'init\n\n\n\n\n\nmemory high 75\nproxy setup\n2\n\nn\nmemory status\n'
             'proxy setup\n2\n\ny\nmemory status\nmemory swap 0\nproxy setup\n2\n\ny\nmemory status\n'
             'memory high 50\nproxy setup\n1\ny\nmemory status\nq\n'))
         steps = text.split('模拟 agent@demo (:help / q) › ')
@@ -277,7 +315,7 @@ class PreviewTests(unittest.TestCase):
         for mode, label in (('windows', 'Windows NAT'), ('mihomo', 'Mihomo')):
             with self.subTest(mode=mode):
                 text = self.preview('--practice', '--mode', mode, answers=(
-                    'init\n\n\n\nsetup\n1\n0\nq\nproxy setup\n\nproxy-setup\n0\nconfig status\nconfig history\nq\n'))
+                    'init\n\n\n\n0\n\n\nsetup\n1\n0\nq\nproxy setup\n\nproxy-setup\n0\nconfig status\nconfig history\nq\n'))
                 self.assertEqual(text.count('当前代理模式：' + label), 4)
                 self.assertEqual(text.count('已跳过网络代理设置，保留当前代理。'), 4)
                 self.assertIn('› 代理模式：' + label, text)
@@ -288,7 +326,7 @@ class PreviewTests(unittest.TestCase):
 
     def test_practice_shared_selection_waiting_and_recovery(self):
         text = self.preview('--practice', '--fail', 'opencode', answers=(
-            'init\n\n\n\nopencode-status\nservice opencode ready\n:recover\nopencode-ready\nservices\npaseo-restart\n'
+            'init\n\n\n\n\n\nopencode-status\nservice opencode ready\n:recover\nopencode-ready\nservices\npaseo-restart\n'
             ':external\npaseo-restart\nservice opencode status\nservice-status debian13-agent-opencode\n'
             ':slow\npaseo-restart\nservice opencode ready\nmcp-list\n:mcp\nq\n'))
         self.assertEqual(text.count('START 请求启动 debian13-agent-opencode.service'), 2)
@@ -304,7 +342,7 @@ class PreviewTests(unittest.TestCase):
 
     def test_practice_preserves_inactive_subscription(self):
         text = self.preview('--practice', '--mode', 'mihomo', answers=(
-            'init\n1\ny\n\n\nclash-on\nclash-off\nproxy-setup\n3\n\nsub-list\nclash-on\nservices\nq\n'))
+            'init\n1\ny\n\n\n\n\nclash-on\nclash-off\nproxy-setup\n3\n\nsub-list\nclash-on\nservices\nq\n'))
         self.assertNotIn('未找到订阅', text)
         self.assertIn('检测到已有配置，未自动启动或覆盖', text)
         self.assertNotIn('已启动，仅供本机访问', text)
@@ -313,14 +351,14 @@ class PreviewTests(unittest.TestCase):
         self.assertIn('Mihomo [运行中] 127.0.0.1:7890', text)
 
     def test_login_only_prompts_for_explicit_credential_commands(self):
-        text = self.preview('--practice', answers='init\n\n\n\n:login\n:login\nq\n')
+        text = self.preview('--practice', answers='init\n\n\n\n\n\n:login\n:login\nq\n')
         self.assertEqual(text.count('DEMO-PASEO-PASSWORD'), 1)
         self.assertEqual(text.count('DEMO-MAGPIE-KEY'), 1)
         self.assertEqual(text.count('查看凭据：just -g passwd paseo show  或  just -g passwd magpie show'), 3)
 
     def test_practice_mcp_and_management(self):
         text = self.preview('--practice', answers=(
-            ':external\ninit\n3\ndemo\ny\n\n\nmagpie-library\nmcp-list\n:mcp\n1\n2\n4\n3\n4\n2\n1\n3\n4\n0\n'
+            ':external\ninit\n3\ndemo\ny\n\n\n\n\nmagpie-library\nmcp-list\n:mcp\n1\n2\n4\n3\n4\n2\n1\n3\n4\n0\n'
             'mcp-list\nsub-list\nsub-add 工作\ndemo\nsub-list\nsub-use default\nzashboard-show\n'
             'paseo-hide\nmagpie-key\n:login\nmagpie-show\nq\n'))
         self.assertNotIn('START 请求启动 debian13-agent-opencode.service', text)
@@ -338,7 +376,7 @@ class PreviewTests(unittest.TestCase):
 
     def test_switch_notice_not_background_logs_or_subscription_content(self):
         text = self.preview('--practice', answers=(
-            'init\n3\n\n\n\nproxy sub add 工作\nDEMO-NOT-FOR-OUTPUT\nproxy sub list\n'
+            'init\n3\n\n\n\n\n\nproxy sub add 工作\nDEMO-NOT-FOR-OUTPUT\nproxy sub list\n'
             'proxy setup\n2\n7890\ny\nproxy setup\n2\n7891\ny\nproxy setup\n2\n7891\ny\nq\n'))
         self.assertNotIn('DEMO-NOT-FOR-OUTPUT', text)
         self.assertNotIn('未知实例命令', text)
@@ -349,7 +387,7 @@ class PreviewTests(unittest.TestCase):
         from preview_recipes import RECIPES
         # 先准备选装项，再走完所有声明；新增必填参数或交互时须显式补齐样例。
         inputs = {
-            'init': '\n3\n\n\n1', 'setup': '\n0', 'service-status': ' paseo.service',
+            'init': '\n3\n\n\n1\n\n', 'setup': '\n0', 'service-status': ' paseo.service',
             'memory-high': ' 75', 'memory-swap': ' 256M',
             'proxy-setup': '\n0', 'coding-install': '\n0', 'input-install': '\n0',
             'fcitx-run': ' demo', 'sub-add': '\ndemo', 'sub-file': " '/never-read/demo file' demo", 'sub-use': ' demo',
@@ -388,17 +426,19 @@ sys.argv = sys.argv[1:]
 sys.addaudithook(audit)
 runpy.run_path(sys.argv[0], run_name='__main__')
 '''
-        answers = '1\n3\n/never-read/nodes.yaml\ny\n\n2\n3\ny\n\n6\n2\n\n4\n\n5\n\n3\nq\n'
+        answers = '1\n3\n/never-read/nodes.yaml\ny\n\n2\n3\ny\n\n6\n2\n\n7\na\n\ny\ny\n\n4\n\n5\n\n3\nq\n'
         result = subprocess.run([*COMMAND[:-1], '-c', guard, str(PREVIEW), '--menu'],
                                 input=answers, text=True, capture_output=True, cwd='/', timeout=8)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('代理模式：Mihomo', result.stdout)
         self.assertIn('受管配置与本地来源一致', result.stdout)
         self.assertIn('agy：已安装', result.stdout)
+        self.assertIn('【模拟】已重启 paseo.service。', result.stdout)
+        self.assertIn('【模拟】已重启 magpie-windows-web.service。', result.stdout)
         self.assertNotIn('操作未完成', result.stdout)
         self.assertNotIn('/never-read/', result.stdout)
         result = subprocess.run([*COMMAND[:-1], '-c', guard, str(PREVIEW), '--practice'],
-                                input=('just -g\njust -g passwd magpie\njust -g init\n\n\n\n:edit\nconfig restore\nyes\nconfig history\n'
+                                input=('just -g\njust -g passwd magpie\njust -g init\n\n\n\n\n\n:edit\nconfig restore\nyes\nconfig history\n'
                                        'passwd magpie show SECRET\npasswd magpie show\nproxy sub file https://example.invalid/SECRET\n'
                                        'config run sh -c "touch /never-read/SECRET"\n'
                                        'memory high 75\nmemory swap 1G\n:reload\nmemory status\n'
@@ -429,7 +469,7 @@ runpy.run_path(sys.argv[0], run_name='__main__')
                                   cwd='/') as child:
                 try:
                     os.write(master, b'init\n3\n')
-                    for following in (b'y\n\n\nproxy setup\n3\n', b'y\nproxy sub add demo\n', b'q\n'):
+                    for following in (b'y\n\n\n\n\nproxy setup\n3\n', b'y\nproxy sub add demo\n', b'q\n'):
                         wait_for('勿用真实凭据（回车跳过）：')
                         self.assertFalse(termios.tcgetattr(slave)[3] & termios.ECHO)
                         os.write(master, b'DEMO-PRIVATE-INPUT\n' + following)
@@ -448,7 +488,7 @@ runpy.run_path(sys.argv[0], run_name='__main__')
     def test_terminal_replay_and_menu_share_then_reset_state(self):
         master, slave = pty.openpty()
         try:
-            os.write(master, b'3\n\n\n\nm\n3\nq\n\n\n\n\nq\n')
+            os.write(master, b'3\n\n\n\n\n\nm\n3\nq\n\n\n\n\n\n\nq\n')
             result = subprocess.run(COMMAND, stdin=slave, capture_output=True, text=True,
                                     timeout=8, cwd='/', check=True)
         finally:
@@ -462,7 +502,7 @@ runpy.run_path(sys.argv[0], run_name='__main__')
     def test_terminal_can_continue_into_practice(self):
         master, slave = pty.openpty()
         try:
-            os.write(master, b'3\ndemo\ny\n\n\nj\ninit\nsub-list\nconfig-history\nq\n')
+            os.write(master, b'3\ndemo\ny\n\n\n\n\nj\ninit\nsub-list\nconfig-history\nq\n')
             result = subprocess.run(COMMAND, stdin=slave, capture_output=True, text=True,
                                     timeout=8, cwd='/', check=True)
         finally:

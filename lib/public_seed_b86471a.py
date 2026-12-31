@@ -8,6 +8,12 @@ import runpy
 LIB = Path(__file__).resolve().parent
 REVIEW = LIB.parent / "docs/maintainers/audit/debian-core-b86471a.json"
 
+# 原配方的 bundles() 只保留提交集合，另按 b86471a:assets/apps/provision.py 绑定角色。
+COMMITS = {
+    "zinit": "8682ebe560c5c88c0f30e266fc4a6770b06bba77",
+    "p10k": "35833ea15f14b71dbcebc7e54c104d8d56ca5268",
+}
+
 # 来自 git show b86471acf4c56ba95e8667a50e2bef62ded7a99b:<路径> | sha256sum。
 # 仅替换这五个共用文件的原始字节摘要；Core 选材、许可和提交锁仍由当前代码计算。
 SHARED = {
@@ -32,7 +38,10 @@ def verify(record, projection):
 
     inputs = runpy.run_path(str(LIB / "native_inputs.py"))
     baseline = runpy.run_path(str(LIB / "baseline.py"))
-    templates = runpy.run_path(str(LIB / "mkosi_core.py"))["SOURCES"]
+    builder = runpy.run_path(str(LIB / "mkosi_core.py"))
+    if builder["BUILDER"]["app"].COMMITS != COMMITS:
+        raise ValueError("历史 Core Git 提交角色与原始映射不符")
+    templates = builder["SOURCES"]
     files = templates + plan["CORE"] + (
         "lib/reproduce.sh", "lib/reproduce.py", "lib/system.lock", "lib/delivery_docs.py",
         "lib/upgrade_payload.py", "lib/system-cache.sh", "lib/native_inputs.py",

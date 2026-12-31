@@ -675,7 +675,7 @@ def delivery_files():
             script = script.replace(old_name, f"-Portable-x64-{SLUG}".encode() + suffix)
         # 两个产品都用独立审阅的摘要，绝不从待封入的附件反向生成信任值。
         old = UPGRADE["sha"](UPGRADE["bound"]((HERE / WINDOWS_SETUP).read_bytes()))
-        script = script.replace(old.encode(), b"51a580d8ad66b2112170391afa13c078c6f5bc207e0bda63a3a4d9c44442f99b")
+        script = script.replace(old.encode(), b"0e527b15f3159b00afc4b059e9f81edae92a19180e075012a047a27c9794398b")
     if not FULL:
         old = UPGRADE["sha"](UPGRADE["bound"](script, DISTRO))
         script = DOCS["lean_wizard"](script, SLUG, PROFILE)

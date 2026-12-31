@@ -2,6 +2,7 @@
 """只在已初始化的 agent 前台终端中配置本实例。"""
 
 import fcntl
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -63,13 +64,120 @@ def input_menu():
     return True
 
 
+def check_plugin_files(added, enable_better):
+    # 旧实例可能只升级过配置工具，不能替它补装插件或执行缺件的入口。
+    share = managed.HOME / ".local/share"
+    def require(path):
+        if not path.is_file() or path.resolve() != path or not path.stat().st_size or not os.access(path, os.R_OK):
+            raise ValueError(f"预装入口缺失、不可读或经过链接：{path.name}，未修改插件配置。")
+
+    def version(root):
+        package = root / "package.json"
+        require(package)
+        info = json.loads(package.read_bytes())
+        if not isinstance(info, dict) or not isinstance(info.get("version"), str):
+            raise ValueError("预装插件版本无效。")
+        return info["version"]
+
+    for slug in added:
+        root = share / "magpie/community-plugins" / slug
+        current = version(root)
+        for name in ("index.mjs", "opencode.mjs", "opencode2.mjs"):
+            require(root / name)
+        if slug == "trae" and current != "0.2.68":
+            for name in ("agentv3.mjs", "v5bridge.mjs", "v5template.json"):
+                require(root / name)
+    if enable_better:
+        root = share / "paseo-plugins/better-paseo"
+        for name in ("paseo-plugin.json", "index.client.ts", "index.server.ts", "server/tasks-chunk.ts",
+                     "server/highlight-worker-source.ts", "server/highlight-dependencies.ts"):
+            require(root / name)
+        if version(root) != "1.11.0":
+            require(root / "server/locale-packs.ts")
+
+
+def restart_plugin(service):
+    proxy._ctl("try-restart", service, capture_output=True, timeout=90)
+
+
+def plugin_menu(first_run=False):
+    before = managed.plugin_state()
+    current, better = before
+    ids = managed.PLUGIN_IDS
+    labels = ("Qoder", "Trae（含 Trae CN）", "WorkBuddy", "商汤小浣熊")
+    selected = set(ids if first_run and not current else current)
+    print("Magpie 社区插件已预装，启用无需下载，不会自动登录。")
+    if first_run:
+        print("确认后仅重启配置有变化且正在运行的对应服务。")
+    while True:
+        for i, (slug, label) in enumerate(zip(ids, labels), 1):
+            print(f"  [{'x' if slug in selected else ' '}] {i}  {label}")
+        answer = input("编号切换（可输入 1 3），A 全选，0 全关，回车确认，Q 取消：").lower().split()
+        if not answer:
+            break
+        if answer == ["q"]:
+            return
+        if answer == ["a"]:
+            selected = set(ids)
+        elif answer == ["0"]:
+            selected.clear()
+        elif len(set(answer)) == len(answer) and set(answer) <= {"1", "2", "3", "4"}:
+            selected.symmetric_difference_update(ids[int(value) - 1] for value in answer)
+        else:
+            print("请输入不重复的编号 1–4；A、0 或 Q 请单独使用。")
+
+    print("Better Paseo 没有独立沙箱，可读取会话和工作区文件，部分功能会联网或外发所选内容。")
+    print("当前状态：" + ("已启用" if better else "已关闭"))
+    while True:
+        answer = input(f"启用 Better Paseo？[{'Y/n' if better else 'y/N'}] 回车保留，Q 取消：").strip().lower()
+        if answer == "q":
+            return
+        if answer in ("", "y", "n"):
+            break
+        print("请输入 Y、N、Q 或回车。")
+    enabled = better if not answer else answer == "y"
+    changed = {}
+    if selected != current:
+        changed["magpie"] = "magpie-windows-web.service"
+    if enabled != better:
+        changed["paseo"] = "paseo.service"
+    if not changed:
+        print("插件配置未变。")
+        return
+    check_plugin_files(selected - current, enabled and not better)
+    restart = first_run
+    if not first_run:
+        print("将保存插件选择。重启可能中断连接，请先保存工作：" + "、".join(changed.values()))
+        while True:
+            answer = input("保存后立即重启正在运行的对应服务？[y/N] 回车仅保存，Q 取消：").strip().lower()
+            if answer == "q":
+                return
+            if answer in ("", "y", "n"):
+                restart = answer == "y"
+                break
+    managed.write_plugins(before, selected, enabled)
+    print("插件配置已保存。")
+    failed = []
+    for name, service in changed.items():
+        if restart:
+            try:
+                restart_plugin(service)
+                print(f"已请求重启 {service}（已停用的服务不会启动）。")
+                continue
+            except (OSError, subprocess.SubprocessError):
+                failed.append(service)
+        print(f"需要时手动重启：just -g service {name} restart")
+    if failed:
+        raise RuntimeError("配置已保留，重启未确认：" + "、".join(failed))
+
+
 def first(marker, *, report_panel=False):
     if marker.exists():
         return 0
     print("\nSTART 准备本地 chezmoi 配置快照（~/.local/share/chezmoi）")
     print("记录受管的出厂配置和首次向导的部分选择，不备份密码、密钥或订阅。")
     managed.snapshot()
-    print("OK 快照已就绪。回车默认保留当前代理，其他选装可回车跳过。")
+    print("OK 快照已就绪。回车默认保留当前代理，跳过工具和输入法安装，启用四款 Magpie 插件。")
     notes = []
     failed = []
     proxy_result = None
@@ -78,8 +186,9 @@ def first(marker, *, report_panel=False):
             ("网络代理", proxy.configure, "proxy setup"),
             ("编程工具（离线）", optional.coding, "config coding"),
             ("中文输入法（需联网下载）", input_menu, "config input"),
+            ("预装插件", lambda: plugin_menu(first_run=True), "setup"),
         ), 1):
-            print(f"\n[{step}/3] {label}")
+            print(f"\n[{step}/4] {label}")
             ok, result = attempt(action, notes)
             if action is proxy.configure:
                 proxy_result = result
@@ -111,21 +220,21 @@ def menu(choice=None, modules=()):
     if choice not in ("3", "4") and not modules:
         managed.snapshot()
     actions = {"1": proxy.configure, "2": optional.coding, "3": lambda: (proxy.status(), optional.status()),
-               "4": managed.show_diff, "5": lambda: managed.restore(*modules), "6": input_menu}
+               "4": managed.show_diff, "5": lambda: managed.restore(*modules), "6": input_menu, "7": plugin_menu}
     code = 0
     while True:
         if not single:
             print("\nDebian 13 Agent 配置中心\n  1  网络代理设置\n  2  编程工具（AGY / Codex）\n"
                   "  3  查看当前配置\n  4  对照本地 chezmoi 来源检查差异\n"
                   "  5  确认后恢复全部受管差异（包括 .p10k.zsh），不是升级\n"
-                  "  6  联网选装中文输入法\n  0  退出\n"
+                  "  6  联网选装中文输入法\n  7  预装插件管理\n  0  退出\n"
                   "只恢复一个文件：退出后运行 just -g config restore 20.mise.sh（示例）。\n"
                   "升级命令和官方模板请用 Windows 向导选项 5。")
             choice = input("请选择 [回车退出]：").strip().lower()
         if choice in ("", "0", "q"):
             return code
         if choice not in actions:
-            print("请输入 0 到 6。")
+            print("请输入 0 到 7。")
             continue
         notes = []
         ok, changed = attempt(actions[choice], notes)

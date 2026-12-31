@@ -167,6 +167,13 @@ class Preview:
             print(self.setup.proxy.switch_notice())
         self.saved_proxy = config
 
+    def restart_plugin(self, service):
+        if service == 'paseo.service':
+            self.services.restart()
+        elif service != 'magpie-windows-web.service':
+            raise RuntimeError('已阻止未适配的插件服务重启。')
+        print(f'【模拟】已重启 {service}。')
+
     def status(self):
         for name in self.optional.NAMES:
             state = '已安装' if name in self.installed else '未安装'
@@ -242,6 +249,8 @@ class Preview:
         proxy.download_environment = dict
         sys.modules.update(optional=self.optional, input_method=ime)
         self.setup = load(SETUP / 'debian13-agent-setup')
+        self.setup.check_plugin_files = noop
+        self.setup.restart_plugin = self.restart_plugin
         self.terminal = load(BASE / 'debian13-agent-terminal')
         self.terminal.CONFIGURED = self.marker
         self.terminal.grp = SimpleNamespace(getgrnam=lambda name: SimpleNamespace(gr_gid=27))

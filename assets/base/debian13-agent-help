@@ -157,7 +157,7 @@ instance=${instance//\'/\'\'}
 cat <<EOF
 日常使用（以 agent 运行，不要用 sudo just）
   opencode 开始开发；just -g 查看分组；just -g list 查看完整清单。
-  just -g init 继续首次设置；just -g setup 选代理、编程工具和输入法。
+  just -g init 继续首次设置；just -g setup 选代理、编程工具、输入法和插件。
   just -g services 查看服务；just -g memory 查看应用组内存和交换额度。
   Paseo 网页会话：http://localhost:6768/  密码：just -g passwd paseo
   Magpie 技能与工具：http://localhost:3431/  或 just -g service magpie open

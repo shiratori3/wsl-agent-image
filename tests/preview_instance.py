@@ -4,6 +4,7 @@ from contextlib import nullcontext, redirect_stderr, redirect_stdout
 import importlib.util
 import json
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -32,11 +33,13 @@ class MemoryConfig:
         managed.snapshot = self.snapshot
         managed.snapshot_selected = self.snapshot_selected
         managed._git = self.git
-        # 只需可区分的虚拟内容；Paseo 和代理沿用正式配置格式与筛选逻辑。
+        # 首次选择沿用正式出厂格式与筛选逻辑，其余文件只需可区分的虚拟内容。
         for name, source in managed.TARGETS.items():
             data = b'DEMO\n'
             if name == managed.PASEO:
                 data = (APPS / 'paseo.json').read_bytes()
+            elif name == managed.MAGPIE_PLUGINS:
+                data = runpy.run_path(str(APPS / 'provision.py'))['magpie_defaults']()
             elif name == managed.PROXY:
                 data = b'{"mode":"none"}\n'
             self.files[managed.SOURCE / source] = managed._desired(name, data, None)
@@ -53,7 +56,7 @@ class MemoryConfig:
             self.history.append('DEMO-01')
             self.latest = [f'OFFICIAL-{i:02}' for i in range(1, 5)]
             m = self.module
-            self.initial = {name: m._source(name)[0] for name in (m.PASEO, m.PROXY)}
+            self.initial = {name: m._source(name)[0] for name in (m.PASEO, m.PROXY, m.MAGPIE_PLUGINS)}
 
     def snapshot_selected(self):
         if self.initial:

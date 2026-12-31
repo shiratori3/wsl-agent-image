@@ -45,6 +45,15 @@ class HistoricalSeedTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "本地配方"):
                 approved(public["PLAN"]["digest"](changed))
 
+    def test_swapped_bundle_roles_are_rejected(self):
+        bundles = runpy.run_path(str(self.root / "lib/native_inputs.py"))["bundles"]
+        original = bundles()
+        with (self.root / "assets/apps/provision.py").open("a") as stream:
+            stream.write('\nCOMMITS["zinit"], COMMITS["p10k"] = COMMITS["p10k"], COMMITS["zinit"]\n')
+        self.assertEqual(bundles(), original)
+        with self.assertRaisesRegex(ValueError, "提交角色"):
+            self.load()["approved"](PIN)
+
     def test_live_inputs_remain_bound(self):
         for name, extra in (
             (REVIEW, b"\n"), ("lib/system.lock", b"\n"), ("assets/lean/help.txt", b"\n"),

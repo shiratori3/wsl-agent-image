@@ -33,6 +33,10 @@ OFFICIAL_FILES = (
     *ZSH_FILES,
 )
 PASEO = ".paseo/config.json"
+MAGPIE_PLUGINS = ".config/magpie/plugins.json"
+PLUGIN_IDS = ("qoder", "trae", "workbuddy", "raccoon")
+_SPECS = {f"/home/agent/.local/share/magpie/community-plugins/{slug}": slug for slug in PLUGIN_IDS}
+_BETTER_PATH = "/home/agent/.local/share/paseo-plugins/better-paseo"
 PROXY = ".config/debian13-agent/proxy.json"
 TARGETS = {
     **{name: "dot_" + name[1:] for name in ZSH_FILES},
@@ -46,7 +50,7 @@ TARGETS = {
     ".config/mise/config.toml": "dot_config/mise/config.toml",
     PASEO: "dot_paseo/private_config.json",
     ".config/magpie/settings.json": "dot_config/magpie/private_settings.json",
-    ".config/magpie/plugins.json": "dot_config/magpie/private_plugins.json",
+    MAGPIE_PLUGINS: "dot_config/magpie/private_plugins.json",
     PROXY: "dot_config/debian13-agent/private_proxy.json",
     ".config/systemd/user/agentapps.slice": "dot_config/systemd/user/agentapps.slice",
     **{f".config/systemd/user/{unit}.service": f"dot_config/systemd/user/{unit}.service"
@@ -328,6 +332,126 @@ def write_config(relative: str, data: bytes):
             _initial.written[relative] = (data, 0o600)
 
 
+def _plugin_config(relative, data):
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("插件配置包含重复键。")
+        return obj
+
+    config = json.loads(data, object_pairs_hook=unique)
+    if not isinstance(config, dict):
+        raise ValueError(f"插件配置必须为对象：{relative}")
+    json.dumps(config, allow_nan=False)
+    plugins = config.get("plugins")
+    if relative == PASEO:
+        better = plugins.get("better-paseo") if isinstance(plugins, dict) else None
+        if (not isinstance(config.get("daemon"), dict) or type(config.get("pluginsEnabled")) is not bool
+                or not isinstance(better, dict) or better.get("source") != "directory"
+                or better.get("path") != _BETTER_PATH or type(better.get("enabled")) is not bool):
+            raise ValueError("缺少预装 Better Paseo 配置或配置不符合预期。")
+        return config, better
+
+    if not isinstance(plugins, list):
+        raise ValueError("缺少 Magpie 插件列表。")
+    entries = {}
+    for item in plugins:
+        if not isinstance(item, dict) or not isinstance(item.get("spec"), str):
+            raise ValueError("Magpie 插件条目无效。")
+        slug = _SPECS.get(item["spec"])
+        if slug is None:
+            continue
+        if slug in entries or type(item.get("off", False)) is not bool or item.get("autoUpdate") != "off":
+            raise ValueError(f"预装 Magpie 插件条目重复或配置不符合预期：{slug}")
+        entries[slug] = item
+    if len(entries) != len(PLUGIN_IDS):
+        raise ValueError("缺少预装 Magpie 插件配置。")
+    return config, entries
+
+
+def _plugin_files():
+    files = {}
+    for relative in (MAGPIE_PLUGINS, PASEO):
+        for path in (SOURCE / TARGETS[relative], HOME / relative):
+            item = _read(path)
+            if item is None:
+                raise FileNotFoundError(f"缺少插件配置：{path}")
+            config, entries = _plugin_config(relative, item[0])
+            if relative == PASEO and path != HOME / relative and "auth" in config["daemon"]:
+                raise ValueError("Paseo 来源不可包含运行时认证配置。")
+            files[path] = (item, config, entries)
+    return files
+
+
+def _active_plugins(files):
+    _, _, entries = files[HOME / MAGPIE_PLUGINS]
+    _, config, better = files[HOME / PASEO]
+    enabled = config["pluginsEnabled"] and better["enabled"]
+    return frozenset(key for key, item in entries.items() if not item.get("off")), enabled
+
+
+def plugin_state():
+    """校验两侧配置，按活动配置的总开关和单项开关显示状态。"""
+    with _session():
+        files = _plugin_files()
+        if not files[HOME / PASEO][1]["pluginsEnabled"]:
+            print("Paseo 全局插件开关已关闭，Better Paseo 不生效。本菜单不会打开全局开关。")
+        return _active_plugins(files)
+
+
+def _set_magpie(entries, toggles):
+    changed = False
+    for slug, enabled in toggles.items():
+        entry = entries[slug]
+        if enabled and "off" in entry:
+            del entry["off"]
+            changed = True
+        elif not enabled and not entry.get("off"):
+            entry["off"] = True
+            changed = True
+    return changed
+
+
+def write_plugins(before, selected, better):
+    if (not isinstance(selected, (set, frozenset)) or selected.difference(PLUGIN_IDS) or type(better) is not bool
+            or not isinstance(before, tuple) or len(before) != 2 or not isinstance(before[0], frozenset)
+            or before[0].difference(PLUGIN_IDS) or type(before[1]) is not bool):
+        raise ValueError("插件选择无效。")
+    with _session():
+        files = _plugin_files()
+        if _active_plugins(files) != before:
+            raise RuntimeError("插件开关已变动，请重新选择。")
+        toggles = {slug: slug in selected for slug in before[0] ^ selected}
+        changes = []
+        written = {}
+        # 来源与活动配置各自打补丁，不能将认证、插件选项或其他差异带到另一侧。
+        for relative in (MAGPIE_PLUGINS, PASEO):
+            source = SOURCE / TARGETS[relative]
+            for path in (source, HOME / relative):
+                item, config, entries = files[path]
+                changed = False
+                if relative == MAGPIE_PLUGINS:
+                    changed = _set_magpie(entries, toggles)
+                elif better != before[1]:
+                    if better and not config["pluginsEnabled"]:
+                        raise ValueError("Paseo 全局插件开关已关闭，不能启用 Better Paseo。")
+                    if entries["enabled"] != better:
+                        entries["enabled"] = better
+                        changed = True
+                if changed:
+                    data = (json.dumps(config, indent=2) + "\n").encode()
+                    if path == source:
+                        _render(relative, data)
+                        written[relative] = (data, 0o600)
+                    changes.append((path, item, (data, 0o600)))
+        if changes:
+            if any(_read(path) != item for path, (item, _, _) in files.items()):
+                raise RuntimeError("插件配置已变动，请重新检查。")
+            _apply(changes)
+            if _initial is not None:
+                _initial.written.update(written)
+
+
 def _git(root, *args):
     # Noble 的 Git 2.43 不接受 --no-lazy-fetch；环境变量同样禁止隐式补取对象，不影响显式导入本地 Bundle。
     return _run(["/usr/bin/git", "-c", "core.hooksPath=/dev/null",
@@ -430,28 +554,35 @@ def snapshot():
 
 
 def _selected(relative, before, after):
-    original = json.loads(before)
-    config = json.loads(after)
     if relative == PROXY:
         # write_config 已校验模式、端口并重新编码，排除其它字段及重复键。
-        return original != config
-    if relative != PASEO:
+        return json.loads(before) != json.loads(after)
+    if relative not in (PASEO, MAGPIE_PLUGINS):
         return False
-    def providers_of(value):
-        agents = value.get("agents")
-        return agents.get("providers") if isinstance(agents, dict) else None
-
-    providers = providers_of(original)
-    proposed = providers_of(config)
-    if not isinstance(providers, dict) or not isinstance(proposed, dict):
+    try:
+        original, entries = _plugin_config(relative, before)
+        config, selected = _plugin_config(relative, after)
+    except ValueError:
         return False
-    known = {"antigravity": ["/home/agent/.local/bin/agy", "acp"],
-             "codex": ["/home/agent/.local/bin/codex"]}
-    changed = False
-    for key, command in known.items():
-        if key in proposed and key not in providers:
-            providers[key] = {"enabled": True, "command": command}
-            changed = True
+    if relative == MAGPIE_PLUGINS:
+        toggles = {slug: not entry.get("off") for slug, entry in selected.items()
+                   if entries[slug].get("off") != entry.get("off")}
+        changed = _set_magpie(entries, toggles)
+    else:
+        changed = entries["enabled"] != selected["enabled"]
+        entries["enabled"] = selected["enabled"]
+        if not isinstance(original.get("agents"), dict) or not isinstance(config.get("agents"), dict):
+            return False
+        providers = original["agents"].get("providers")
+        proposed = config["agents"].get("providers")
+        if not isinstance(providers, dict) or not isinstance(proposed, dict):
+            return False
+        known = {"antigravity": ["/home/agent/.local/bin/agy", "acp"],
+                 "codex": ["/home/agent/.local/bin/codex"]}
+        for key, command in known.items():
+            if key in proposed and key not in providers:
+                providers[key] = {"enabled": True, "command": command}
+                changed = True
     # 严格比较类型，不能把 JSON 的 1 当成 true。
     return changed and json.dumps(original, sort_keys=True) == json.dumps(config, sort_keys=True)
 
