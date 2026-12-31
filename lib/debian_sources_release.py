@@ -294,11 +294,12 @@ def fetch_and_pack(output, cache, records, metadata):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    build = commands.add_parser("fetch-and-pack")
-    build.add_argument("--output", required=True, type=Path)
-    build.add_argument("--cache", type=Path)
-    commands.add_parser("verify-local").add_argument("--directory", required=True, type=Path)
-    commands.add_parser("verify-release")
+    build = commands.add_parser("fetch-and-pack", help="按锁取得原件并生成源码附件，不发布")
+    build.add_argument("--output", required=True, type=Path, help="尚不存在的输出目录")
+    build.add_argument("--cache", type=Path, help="含 cache 和 built-using 的只读库存根目录；省略则联网下载")
+    verify = commands.add_parser("verify-local", help="离线核验本地源码附件")
+    verify.add_argument("--directory", required=True, type=Path, help="包含归档、清单和校验表的目录")
+    commands.add_parser("verify-release", help="联网匿名回读并核验已发布的源码附件")
     args = parser.parse_args()
     try:
         records, metadata = load()

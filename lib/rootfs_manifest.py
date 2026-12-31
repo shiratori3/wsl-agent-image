@@ -131,10 +131,11 @@ def load(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True)
-    commands.add_parser("export").add_argument("archive")
-    compare = commands.add_parser("compare")
-    compare.add_argument("local")
-    compare.add_argument("colab")
+    export_cmd = commands.add_parser("export", help="将规范成员清单输出到标准输出")
+    export_cmd.add_argument("archive", help="待检查的 RootFS 归档路径")
+    compare = commands.add_parser("compare", help="比较两份清单，列出前 20 处差异并报告总数")
+    compare.add_argument("local", help="本机导出的 JSON 清单路径")
+    compare.add_argument("colab", help="另一环境导出的 JSON 清单路径")
     args = parser.parse_args()
     if hasattr(args, "archive"):
         json.dump(export(args.archive), sys.stdout, sort_keys=True, separators=(",", ":"))
