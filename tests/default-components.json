@@ -9,7 +9,7 @@
     "opencode": ["magpie"],
     "better-paseo": ["paseo"]
   },
-  "enabled_paseo_plugins": ["better-paseo"],
+  "enabled_paseo_plugins": [],
   "enabled_user_units": ["paseo.service", "magpie-windows-web.service"],
   "offline_only": {
     "codex": "codex",

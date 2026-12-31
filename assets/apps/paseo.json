@@ -14,7 +14,7 @@
     "better-paseo": {
       "source": "directory",
       "path": "/home/agent/.local/share/paseo-plugins/better-paseo",
-      "enabled": true
+      "enabled": false
     }
   },
   "agents": {

@@ -276,6 +276,13 @@ def check_magpie_package(pkg, spec):
           f"Magpie 插件版本、许可、入口、文件或运行依赖与锁定合同不符：{spec['name']}")
 
 
+def magpie_defaults():
+    """活动配置和受管来源共用同一份出厂清单。停用与禁止自动更新是两个独立开关。"""
+    plugins = [{"spec": str(HOME / MAGPIE_PLUGINS["directory"] / slug), "autoUpdate": "off", "off": True}
+               for slug in MAGPIE_PLUGINS["packages"]]
+    return (json.dumps({"plugins": plugins}, indent=2) + "\n").encode()
+
+
 def prepare_magpie_plugins(source, stage):
     # 只读上游归档中的明确文件；不解包其余插件、工具、测试和开发数据。
     target = stage / "magpie-plugins"
@@ -306,16 +313,14 @@ def prepare_magpie_plugins(source, stage):
             with archive.extractfile(item) as stream:
                 contents[item.name] = stream.read()
     check(contents.keys() == members, "Magpie 社区插件缺少必要文件或许可")
-    entries = []
     for slug, spec in packages.items():
         check_magpie_package(json.loads(contents[sources[f"{slug}/package.json"]]), spec)
-        entries.append({"spec": str(HOME / MAGPIE_PLUGINS["directory"] / slug), "autoUpdate": "off"})
     target.mkdir()
     for name, source_name in sources.items():
         path = target / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(contents[source_name])
-    (stage / "magpie-plugins.json").write_text(json.dumps({"plugins": entries}, indent=2) + "\n")
+    (stage / "magpie-plugins.json").write_bytes(magpie_defaults())
 
 
 def prepare(raw, stage, roles=None):

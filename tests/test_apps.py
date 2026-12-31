@@ -245,7 +245,7 @@ class Apps(unittest.TestCase):
         self.assertEqual(cfg["agents"]["providers"]["dsh"]["command"], ["dsh", "--profile", "acp"])
         self.assertIs(cfg["pluginsEnabled"], True)
         self.assertEqual(cfg["plugins"], {"better-paseo": {
-            "source": "directory", "path": str(app.BETTER_PASEO_DIR), "enabled": True,
+            "source": "directory", "path": str(app.BETTER_PASEO_DIR), "enabled": False,
         }})
         installed_plugin = home / app.BETTER_PASEO_DIR.relative_to(app.HOME)
         self.assertEqual(app.better_paseo_digest(installed_plugin), app.better_paseo_digest(plugin))
@@ -278,7 +278,7 @@ class Apps(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(plugin_list.stat().st_mode), 0o600)
         self.assertEqual(set(p.name for p in installed.iterdir()), {"qoder", "trae", "workbuddy", "raccoon"})
         self.assertEqual(json.loads(plugin_list.read_text()), {"plugins": [
-            {"spec": str(installed / slug), "autoUpdate": "off"} for slug in app.MAGPIE_PLUGINS["packages"]
+            {"spec": str(installed / slug), "autoUpdate": "off", "off": True} for slug in app.MAGPIE_PLUGINS["packages"]
         ]})
         for slug in app.MAGPIE_PLUGINS["packages"]:
             self.assertEqual((installed / slug / "LICENSE").read_bytes(), b"MIT fixture\n")

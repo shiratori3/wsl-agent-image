@@ -104,10 +104,8 @@ def templates():
                  "debian13-agent-proxy.service", "debian13-agent-opencode.service", "agentapps.slice"):
         files[".config/systemd/user/" + unit] = (SETUP if (SETUP / unit).exists() else ASSETS / "apps") / unit
     data = {name: path.read_bytes() for name, path in files.items()}
-    plugins = json.loads((ASSETS / "apps/magpie-plugins.lock.json").read_bytes())
-    entries = [{"spec": f"/home/agent/{plugins['directory']}/{slug}", "autoUpdate": "off"}
-               for slug in plugins["packages"]]
-    data[".config/magpie/plugins.json"] = (json.dumps({"plugins": entries}, indent=2) + "\n").encode()
+    provision = runpy.run_path(str(ASSETS / "apps/provision.py"))
+    data[".config/magpie/plugins.json"] = provision["magpie_defaults"]()
     data[".config/debian13-agent/proxy.json"] = b'{"mode":"none"}\n'
     if data.keys() != TARGETS.keys():
         raise ValueError("镜像模板与 chezmoi 白名单不一致")

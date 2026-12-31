@@ -131,7 +131,7 @@ class ImageTests(unittest.TestCase):
         entries = []
         for slug, spec in image.MAGPIE_LOCK["packages"].items():
             plugin = f"{image.MAGPIE_DIR}/{slug}"
-            entries.append({"spec": f"/{plugin}", "autoUpdate": "off"})
+            entries.append({"spec": f"/{plugin}", "autoUpdate": "off", "off": True})
             for name in image.PROVISION["magpie_files"](slug, spec):
                 self.put(f"{plugin}/{name}", "fixture")
             self.put(f"{plugin}/package.json", json.dumps({
@@ -143,7 +143,7 @@ class ImageTests(unittest.TestCase):
         self.magpie_tree = image.magpie_digest({
             p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in root.rglob("*") if p.is_file()})
-        self.put(image.MAGPIE_CONFIG, json.dumps({"plugins": entries}))
+        self.put(image.MAGPIE_CONFIG, json.dumps({"plugins": entries}, indent=2) + "\n")
 
     def put(self, target, value):
         path = self.root / target
@@ -760,10 +760,10 @@ sys.exit(image.main())
         self.put("home/agent/.npmrc", "registry=https://registry.npmmirror.com/\n_authToken=fixture\n")
         self.assertIn("软件源配置偏离模板", self.pack().stderr)
 
-    def test_requires_only_enabled_local_better_paseo(self):
+    def test_requires_only_disabled_local_better_paseo(self):
         config = self.root / "home/agent/.paseo/config.json"
         original = config.read_text()
-        for key, value in (("pluginsEnabled", False), ("enabled", False), ("enabled", 1),
+        for key, value in (("pluginsEnabled", False), ("enabled", True), ("enabled", 0),
                            ("source", "git"), ("path", "/other"), ("extra", {"enabled": False})):
             with self.subTest(key=key, value=value):
                 paseo = json.loads(original)
@@ -774,7 +774,7 @@ sys.exit(image.main())
                 else:
                     paseo["plugins"]["better-paseo"][key] = value
                 config.write_text(json.dumps(paseo))
-                self.assertIn("只启用镜像内固定的 Better Paseo 插件", self.pack().stderr)
+                self.assertIn("只预装并关闭固定的 Better Paseo 插件", self.pack().stderr)
 
     def test_better_paseo_metadata(self):
         for name, key, value, error in (
@@ -942,6 +942,11 @@ sys.exit(image.main())
         auth.unlink()
         catalog = self.root / image.MAGPIE_CONFIG
         original = catalog.read_text()
+        for value in (False, 1):
+            config = json.loads(original)
+            config["plugins"][0]["off"] = value
+            catalog.write_text(json.dumps(config, indent=2) + "\n")
+            self.assertIn("四个固定的本地插件", self.pack().stderr)
         catalog.write_text(json.dumps({"plugins": json.loads(original)["plugins"][:-1]}))
         self.assertIn("四个固定的本地插件", self.pack().stderr)
         catalog.write_text(original)

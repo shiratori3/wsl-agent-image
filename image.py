@@ -279,8 +279,8 @@ def check_services(texts, members, magpie_packages):
           and not daemon.get("auth", {}).get("password"), "Paseo 监听、relay 或密码配置不符合约定")
     plugin = paseo.get("plugins", {})
     check(paseo.get("pluginsEnabled") is True and plugin == {BETTER_PASEO_ID: {
-        "source": "directory", "path": "/" + BETTER_PASEO_DIR, "enabled": True,
-    }} and plugin[BETTER_PASEO_ID]["enabled"] is True, "Paseo 必须只启用镜像内固定的 Better Paseo 插件")
+        "source": "directory", "path": "/" + BETTER_PASEO_DIR, "enabled": False,
+    }} and plugin[BETTER_PASEO_ID]["enabled"] is False, "Paseo 必须只预装并关闭固定的 Better Paseo 插件")
     manifest = json.loads(texts[BETTER_PASEO_MANIFEST])
     package = json.loads(texts[BETTER_PASEO_PACKAGE])
     check(manifest["id"] == BETTER_PASEO_ID and manifest["requirements"]["paseo"] == ">=0.20.0",
@@ -292,10 +292,8 @@ def check_services(texts, members, magpie_packages):
     check(magpie.get("redactModelName") == "astrlink-guard"
           and magpie.get("redactModel") is True and magpie.get("redactModelOff") is False,
           "Magpie 本地脱敏模型未按镜像约定启用")
-    expected = [{"spec": f"/{MAGPIE_DIR}/{slug}", "autoUpdate": "off"}
-                for slug in MAGPIE_LOCK["packages"]]
-    check(json.loads(texts[MAGPIE_CONFIG]) == {"plugins": expected},
-          "Magpie 未按约定只注册四个固定的本地插件")
+    check(texts[MAGPIE_CONFIG].encode() == PROVISION["magpie_defaults"](),
+          "Magpie 必须只预装并关闭四个固定的本地插件")
     for name, spec in magpie_packages.items():
         PROVISION["check_magpie_package"](json.loads(texts[name]), spec)
     revision = {name[len(MODEL_ROOT):].split("/", 1)[0] for name in members

@@ -67,7 +67,12 @@ class DefaultComponents(unittest.TestCase):
         self.assertIs(paseo["pluginsEnabled"], True)
         self.assertEqual(paseo["plugins"][plugin]["path"], "/" + image["BETTER_PASEO_DIR"])
         enabled = [key for key, value in paseo["plugins"].items() if value["enabled"] is True]
-        self.assertIn(plugin, enabled)
+        self.assertIs(paseo["plugins"][plugin]["enabled"], False)
+        entries = json.loads(payload(".config/magpie/plugins.json"))["plugins"]
+        self.assertEqual(len(entries), 4)
+        for entry in entries:
+            self.assertIs(entry["off"], True)
+            self.assertEqual(entry["autoUpdate"], "off")
         self.assertCountEqual(self.defaults["enabled_paseo_plugins"], enabled)
 
         links = self.defaults["integrations"]
