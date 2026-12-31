@@ -1,9 +1,10 @@
-# 从项目根目录启动内存预览，不依赖外层配方或当前工作目录。
+# 列出可用命令。
 [private]
 default:
-    @just --list
+    @just --list --unsorted
 
-# wsl：Windows 部署菜单；debian：Linux 首次配置与实例操作演练。
+# 模拟 Windows 部署菜单（wsl）或 Linux 首次配置与实例操作（debian），后续参数原样传递。
+[group('交互预览')]
 [positional-arguments]
 preview target *args:
     @case "$1" in \
