@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stdout
 import hashlib
+import http.client
 import io
 from pathlib import Path
 import runpy
@@ -173,6 +174,41 @@ assert len(children) == 1 and children[0].returncode == -signal.SIGKILL
             with self.assertRaises(P["InvalidInput"]) as raised:
                 P["download"](cache, files, "apps/one")
             self.assertNotIn("secret", str(raised.exception))
+
+    def test_cli_stderr_never_contains_rejected_redirect(self):
+        code = """
+import runpy, sys
+from unittest.mock import patch
+sys.argv = sys.argv[1:]
+with patch("http.client.HTTPSConnection") as connect:
+    r = connect.return_value.getresponse.return_value.__enter__.return_value
+    r.status = 302
+    r.headers.get_all.return_value = ["https://user:secret@invalid.invalid/private?sig=secret"]
+    runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+        result = subprocess.run([sys.executable, "-IBS", "-c", code, CLI, "--profile", "agent",
+                                 "--cache", self.cache], capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("阶段=跳转校验 主机=github.com HTTP=302", result.stderr)
+        self.assertNotRegex(result.stderr + result.stdout, "private|secret|sig=|invalid.invalid|Traceback")
+
+    def test_download_surfaces_only_safe_diagnostics(self):
+        files = INPUTS["inventory"]("agent")
+        name = "apps/bun-v1.4.2-linux-x64-baseline.zip"
+        with Cache(self.cache, False) as cache, patch("http.client.HTTPSConnection") as connect:
+            conn = connect.return_value
+            redirect = conn.getresponse.return_value.__enter__.return_value
+            redirect.status = 302
+            redirect.headers.get_all.return_value = [
+                "https://release-assets.githubusercontent.com/private?sig=secret"]
+            conn.request.side_effect = [None, http.client.BadStatusLine("Authorization: secret")]
+            with self.assertRaises(P["InvalidInput"]) as raised:
+                P["download"](cache, files, name)
+            text = str(raised.exception)
+            self.assertIn(name, text)
+            self.assertIn("主机=release-assets.githubusercontent.com", text)
+            self.assertIn("异常=HTTPException", text)
+            self.assertNotRegex(text, "private|sig=|Authorization|secret")
 
     def test_unsafe_cache_prevents_download(self):
         for name in ("apps", "components"):

@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 LIB = ROOT / "lib"
 INPUTS = runpy.run_path(str(LIB / "public_inputs.py"))
 GIT = runpy.run_path(str(LIB / "public_bundles.py"))
-Cache = runpy.run_path(str(LIB / "public_cache.py"))["Cache"]
+CACHE = runpy.run_path(str(LIB / "public_cache.py"))
+Cache = CACHE["Cache"]
 
 
 class InvalidInput(Exception):
@@ -39,6 +40,8 @@ def missing(cache, files, check_only):
 def download(cache, files, name):
     try:
         cache.fetch(name, *files[name])
+    except CACHE["DownloadError"] as exc:
+        raise InvalidInput(f"下载或校验失败：{name} {exc}") from None
     except Exception:
         raise InvalidInput(f"下载或校验失败：{name}") from None
 

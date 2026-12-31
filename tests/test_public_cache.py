@@ -1,10 +1,12 @@
 """公开缓存的文件描述符、发布和匿名 HTTPS 边界；不访问真实网络或现有缓存。"""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stderr
 from email.message import Message
+import errno
 import hashlib
 import http.client
-from io import BytesIO
+from io import BytesIO, StringIO
 import os
 from pathlib import Path
 import runpy
@@ -275,6 +277,78 @@ class PublicCacheTests(unittest.TestCase):
             self.assertNotIn("invalid", host)
             self.assertEqual(method, "GET")
             self.assertEqual(set(headers), {"User-Agent"})
+
+    def test_expired_github_asset_refreshes_only_from_origin(self):
+        cdn = "https://release-assets.githubusercontent.com/private?sig="
+        with Cache(self.root, False) as cache, redirect_stderr(StringIO()) as log:
+            for status in (401, 403, 618):
+                self.responses.extend([Response(status=302, Location=cdn + "old-secret"),
+                                       Response(status=status),
+                                       Response(status=302, Location=cdn + "new-secret"), Response()])
+                cache.fetch(str(status), GITHUB, D256)
+                self.assertEqual(self.requests[-2][:3], self.requests[-4][:3])
+                self.assertEqual(self.requests[-2][3]["Cache-Control"], "no-cache")
+                self.assertEqual(self.requests[-1][2], "/private?sig=new-secret")
+                self.assertIn(f"HTTP={status}", log.getvalue())
+            self.assertNotRegex(log.getvalue(), "private|secret|sig=")
+            self.responses.append(Response(status=403))
+            with self.assertRaisesRegex(MODULE["DownloadError"], "主机=github.com HTTP=403"):
+                cache.fetch("forbidden", GITHUB, D256)
+            self.assertEqual(self.sleep.call_count, 3)
+
+    def test_signed_retry_scope_and_budget(self):
+        cdn = "https://release-assets.githubusercontent.com/private"
+        with Cache(self.root, False) as cache, redirect_stderr(StringIO()) as log:
+            for location in (cdn, "https://codeload.github.com/private?sig=secret"):
+                self.responses.extend([Response(status=302, Location=location), Response(status=403)])
+                with self.assertRaisesRegex(MODULE["DownloadError"], "HTTP=403"):
+                    cache.fetch("bad", GITHUB, D256)
+            self.sleep.assert_not_called()
+            for _ in range(3):
+                self.responses.extend([Response(status=302, Location=cdn + "?sig=secret"), Response(status=403)])
+            with self.assertRaisesRegex(MODULE["DownloadError"], "重试耗尽.*尝试=3/3") as raised:
+                cache.fetch("bad", GITHUB, D256)
+            self.assertEqual(len(self.requests), 10)
+            self.assertEqual(self.sleep.call_args_list, [call(1), call(2)])
+            self.assertNotRegex(log.getvalue() + str(raised.exception), "private|secret|sig=")
+            self.assertFalse(cache.check("bad", D256))
+
+    def test_closed_stderr_does_not_interrupt_retry(self):
+        self.responses.extend([Response(status=503), Response()])
+        with Cache(self.root, False) as cache, patch("sys.stderr.write", side_effect=BrokenPipeError):
+            cache.fetch("ok", GITHUB, D256)
+            self.assertTrue(cache.check("ok", D256))
+
+    def test_failures_identify_stage_without_location_or_body(self):
+        duplicate = Response(**{"Content-Length": "6"})
+        duplicate.headers["Content-Length"] = "6"
+        with Cache(self.root, False) as cache:
+            for response, stage in (
+                (Response(status=302, Location="http://github.com/private?token=secret"), "跳转校验"),
+                (Response(status=307, Location="https://secret.invalid/private"), "跳转校验"),
+                (duplicate, "响应长度"), (Response(b"private"), "摘要校验"),
+            ):
+                self.responses.append(response)
+                with self.assertRaisesRegex(MODULE["DownloadError"], stage) as raised:
+                    cache.fetch("bad", GITHUB, D256)
+                self.assertNotRegex(str(raised.exception), "private|secret|token=")
+            self.assertFalse(cache.check("bad", D256))
+            self.assertEqual(len(self.requests), 4)
+
+    def test_local_staging_failure_precedes_network(self):
+        real_open = os.open
+
+        def unsupported(path, flags, *args, **kwargs):
+            if flags & os.O_TMPFILE == os.O_TMPFILE:
+                raise OSError(errno.EOPNOTSUPP, "private")
+            return real_open(path, flags, *args, **kwargs)
+
+        with Cache(self.root, False) as cache, patch("os.open", side_effect=unsupported):
+            with self.assertRaisesRegex(MODULE["DownloadError"], "打开匿名暂存.*HTTP=-") as raised:
+                cache.fetch("item", GITHUB, D256)
+            self.assertIn(f"errno={errno.EOPNOTSUPP}", str(raised.exception))
+            self.assertNotIn("private", str(raised.exception))
+            self.connect.assert_not_called()
 
     def test_reject_untrusted_sources_and_redirects(self):
         with Cache(self.root, False) as cache:

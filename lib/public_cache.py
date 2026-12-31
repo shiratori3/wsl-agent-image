@@ -13,6 +13,7 @@ import shutil
 import socket
 import ssl
 import stat
+import sys
 import time
 
 
@@ -48,8 +49,33 @@ def _target(url, origin=None):
     return host, target
 
 
+class DownloadError(ValueError):
+    """仅含本地阶段名、受信主机及受限数字；供预取入口安全展示。"""
+
+
 class _Retry(Exception):
     pass
+
+
+class _Attempt:
+    def __init__(self, host, number):
+        self.host = host
+        self.number = number
+        self.stage = "准备缓存"
+        self.status = "-"
+        self.size = 0
+
+    def describe(self, exc):
+        # 不拼接异常文本、响应头、Location、请求路径或未通过白名单的主机。
+        kinds = (socket.gaierror, ssl.SSLCertVerificationError, ssl.SSLEOFError, ssl.SSLError,
+                 TimeoutError, ConnectionError, http.client.IncompleteRead, http.client.HTTPException,
+                 OSError, ValueError, OverflowError, TypeError)
+        kind = next((cls.__name__ for cls in kinds if isinstance(exc, cls)), "Exception")
+        if isinstance(exc, _Retry):
+            kind = "-"
+        code = exc.errno if isinstance(exc, OSError) and type(exc.errno) is int else "-"
+        return (f"阶段={self.stage} 主机={self.host} HTTP={self.status} 异常={kind} "
+                f"errno={code} 已收字节={self.size} 尝试={self.number}/3")
 
 
 @lru_cache(maxsize=1)
@@ -60,15 +86,25 @@ def _tls():
     return tls
 
 
-def _download(origin, target):
+def _download(origin, target, attempt):
     host = origin
+    attempt.stage = "加载CA"
     try:
         tls = _tls()
         for hop in range(5):
+            attempt.host, attempt.status, attempt.stage = host, "-", "HTTPS连接"
             with closing(http.client.HTTPSConnection(host, timeout=90, context=tls)) as conn:
-                conn.request("GET", target, headers={"User-Agent": "wsl-agent-image"})
+                headers = {"User-Agent": "wsl-agent-image"}
+                if attempt.number > 1 and not hop:
+                    headers["Cache-Control"] = "no-cache"
+                conn.request("GET", target, headers=headers)
+                attempt.stage = "响应头"
                 with conn.getresponse() as response:
+                    if type(response.status) is not int or not (100 <= response.status <= 599 or response.status == 618):
+                        raise ValueError
+                    attempt.status, attempt.stage = response.status, "HTTP状态"
                     if response.status in (301, 302, 303, 307, 308):
+                        attempt.stage = "跳转校验"
                         locations = response.headers.get_all("Location", [])
                         if len(locations) != 1 or hop == 4:
                             raise ValueError
@@ -77,33 +113,42 @@ def _download(origin, target):
                             url = "https://" + host + url
                         host, target = _target(url, origin)
                         continue
-                    if response.status in (408, 429, 500, 502, 503, 504):
+                    # GitHub 的签名附件地址可能过期；只从原始锁地址重新取跳转，不复用签名。
+                    signed_asset = (host in {"release-assets.githubusercontent.com", "objects.githubusercontent.com"}
+                                    and "?" in target)
+                    if (response.status in (408, 429, 500, 502, 503, 504)
+                            or signed_asset and response.status in (401, 403, 618)):
                         raise _Retry
                     if response.status != 200:
                         raise ValueError
-                    length = response.getheader("Content-Length")
-                    encoding = response.getheader("Transfer-Encoding")
+                    attempt.stage = "响应长度"
+                    lengths = response.headers.get_all("Content-Length", [])
+                    encodings = response.headers.get_all("Transfer-Encoding", [])
+                    if len(lengths) > 1 or len(encodings) > 1:
+                        raise ValueError
+                    length = lengths[0] if lengths else None
+                    encoding = encodings[0] if encodings else None
                     if encoding is not None and (encoding.lower() != "chunked" or length is not None):
                         raise ValueError
                     if length is not None and (not re.fullmatch("[0-9]{1,10}", length)
                                                or not 0 < int(length) <= _MAX_SIZE):
                         raise ValueError
-                    size = 0
+                    attempt.stage = "读取正文"
                     while block := response.read(_BLOCK):
-                        size += len(block)
+                        attempt.size += len(block)
                         yield block
-                    if length is not None and size != int(length):
+                        attempt.stage = "读取正文"
+                    if length is not None and attempt.size != int(length):
+                        attempt.stage = "长度不符"
                         raise _Retry
                     return
     except socket.gaierror as exc:
+        attempt.stage = "域名解析"
         if exc.errno == socket.EAI_AGAIN:
-            raise _Retry from None
-        raise ValueError("公开下载域名解析失败") from None
-    except (ConnectionError, TimeoutError, http.client.IncompleteRead, ssl.SSLEOFError):
-        raise _Retry from None
-    except (OSError, ValueError, OverflowError, http.client.HTTPException):
-        # 响应头、签名 URL 和底层网络异常均不得进入诊断。
-        raise ValueError("公开下载失败或响应无效") from None
+            raise _Retry from exc
+        raise
+    except (ConnectionError, TimeoutError, http.client.IncompleteRead, ssl.SSLEOFError) as exc:
+        raise _Retry from exc
 
 
 def _safe(info):
@@ -275,34 +320,42 @@ class Cache:
             raise FileNotFoundError(name)
         return data
 
-    def _publish(self, name, blocks, digest):
+    def _publish(self, name, blocks, digest, attempt):
         if self.check_only:
             raise ValueError("只读检查禁止写入缓存")
         parts, hasher, maximum = _spec(name, digest)
         with _walk(parts[:-1], self._root(), create=True) as parent:
             # 无名文件在异常、断线或进程退出时自动回收；最终链接不覆盖任何已有条目。
+            attempt.stage = "打开匿名暂存"
             fd = os.open(".", os.O_TMPFILE | os.O_WRONLY, 0o600, dir_fd=parent)
             with os.fdopen(fd, "wb") as dest:
                 size = 0
                 for block in blocks:
                     size += len(block)
                     if size > maximum:
+                        attempt.stage = "大小上限"
                         raise ValueError("缓存原件过大")
                     if hasher is not None:
                         hasher.update(block)
+                    attempt.stage = "写入暂存"
                     dest.write(block)
                 if not size:
+                    attempt.stage = "空原件"
                     raise ValueError("缓存原件为空")
+                attempt.stage = "摘要校验"
                 _verify(hasher, digest)
+                attempt.stage = "同步暂存"
                 dest.flush()
                 os.fchmod(fd, 0o600)
                 os.fsync(fd)
                 self._confirm(parent, parts)
+                attempt.stage = "无覆盖发布"
                 os.link(f"/proc/self/fd/{fd}", parts[-1], dst_dir_fd=parent, follow_symlinks=True)
+                attempt.stage = "发布后同步目录"
                 os.fsync(parent)
 
     def store(self, name: str, source: bytes, digest: str | None):
-        self._publish(name, (source,), digest)
+        self._publish(name, (source,), digest, _Attempt("-", 1))
 
     def fetch(self, name: str, url: str, digest: str):
         if digest is None:
@@ -314,12 +367,20 @@ class Cache:
         origin, target = _target(url)
         if (origin == _NPM) != (len(digest) == 128) or (name.startswith("apps/npm/") and origin != _NPM):
             raise ValueError("npm 来源或摘要无效")
-        for attempt in range(3):
+        for number in range(1, 4):
+            attempt = _Attempt(origin, number)
             try:
-                with closing(_download(origin, target)) as blocks:
-                    self._publish(name, blocks, digest)
+                with closing(_download(origin, target, attempt)) as blocks:
+                    self._publish(name, blocks, digest, attempt)
                 return
-            except _Retry:
-                if attempt == 2:
-                    raise ValueError("公开下载重试耗尽") from None
-                time.sleep(2 ** attempt)
+            except _Retry as exc:
+                detail = attempt.describe(exc.__cause__ or exc)
+                if number == 3:
+                    raise DownloadError(f"公开下载重试耗尽 {detail}") from None
+                try:
+                    print(f"公开下载重试 {detail}", file=sys.stderr, flush=True)
+                except (OSError, ValueError):
+                    pass  # 日志管道关闭不能打断重试。
+                time.sleep(number)
+            except (OSError, ValueError, OverflowError, TypeError, http.client.HTTPException) as exc:
+                raise DownloadError(attempt.describe(exc)) from None
