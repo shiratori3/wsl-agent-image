@@ -36,7 +36,7 @@ URLS = {
 }
 BETTER_SOURCE = f"better-paseo-{app.BETTER_PASEO_REV}"
 BETTER_URL = f"https://codeload.github.com/RoundRedDot/better-paseo/tar.gz/{app.BETTER_PASEO_REV}"
-BETTER_SHA256 = "1946c4cc42eb36878b8f168c0d277631263dc7979e86bcc0e984742ac2a85124"
+BETTER_SHA256 = "321b1ea92e72094faf5b40a2df699d7a1c4917f941ddd522d3ec13adf9e1df91"
 BETTER_BUILD = [["npm", "ci", "--omit=dev", "--ignore-scripts"], ["node", "scripts/build-client.mjs", "--install"]]
 REPOS = {"zinit": "zdharma-continuum/zinit", "p10k": "romkatv/powerlevel10k"}
 MODEL = "https://huggingface.co/QuantumNous/astrlink-guard/resolve/7216b6a3b897ef903d4b1ba367ae6fb95b0fa5e4"

@@ -123,7 +123,7 @@ class ImageTests(unittest.TestCase):
             "id": "better-paseo", "requirements": {"paseo": ">=0.20.0"},
         }))
         self.put(image.BETTER_PASEO_PACKAGE, json.dumps({
-            "name": "better-paseo", "version": "1.11.0", "license": "MIT",
+            "name": "better-paseo", "version": "1.12.0", "license": "MIT",
         }))
         self.put(image.BETTER_PASEO_DIR + "/shared/update-check.ts", "fixture")
         # 仅在构造干净样本时记录一次，不随之后的篡改重新计算。
@@ -132,11 +132,17 @@ class ImageTests(unittest.TestCase):
         for slug, spec in image.MAGPIE_LOCK["packages"].items():
             plugin = f"{image.MAGPIE_DIR}/{slug}"
             entries.append({"spec": f"/{plugin}", "autoUpdate": "off"})
-            for name in (*image.MAGPIE_PLUGIN_FILES, *spec.get("notices", ())):
+            for name in image.PROVISION["magpie_files"](slug, spec):
                 self.put(f"{plugin}/{name}", "fixture")
             self.put(f"{plugin}/package.json", json.dumps({
                 "name": spec["name"], "version": spec["version"], "license": "MIT",
+                "type": "module", "main": "./opencode.mjs", "exports": {".": "./opencode2.mjs"},
+                "files": [*spec["files"], *(n.split("/")[0] for n in spec["notices"])],
             }))
+        root = self.root / image.MAGPIE_DIR
+        self.magpie_tree = image.magpie_digest({
+            p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in root.rglob("*") if p.is_file()})
         self.put(image.MAGPIE_CONFIG, json.dumps({"plugins": entries}))
 
     def put(self, target, value):
@@ -159,6 +165,7 @@ image.DISTRO = sys.argv.pop(1)
 image.PROFILE = sys.argv.pop(1)
 spec.loader.exec_module(image)
 image.BETTER_PASEO_TREE = sys.argv.pop(1)
+image.MAGPIE_LOCK["treeSha256"] = sys.argv.pop(1)
 image.TEAM_FILES = {k: (b, mode, 0) for k, (b, mode, _) in image.TEAM_FILES.items()}
 image.SKILL_HASHES = dict.fromkeys(image.SKILL_HASHES, image.skill_digest({"SKILL.md": (b"fixture", 0o644)}))
 image.CHEZ_FILES = {k: (hashlib.sha256(b'fixture\\n').hexdigest(), mode)
@@ -171,7 +178,8 @@ sys.exit(image.main())
 """
         profile = [] if self.profile == "full" else ["--profile", self.profile]
         return subprocess.run([sys.executable, "-B", "-c", fixture, str(IMAGE), self.distro, self.profile,
-                               self.paseo_tree, args[0], "--distro", self.distro, *profile, *map(str, args[1:])],
+                               self.paseo_tree, getattr(self, "magpie_tree", ""), args[0], "--distro", self.distro,
+                               *profile, *map(str, args[1:])],
                               env={**os.environ, "TAR_OPTIONS": f"--owner={owner} --group=0"},
                               text=True, capture_output=True, timeout=10)
 
@@ -784,7 +792,7 @@ sys.exit(image.main())
 
     def test_better_paseo_runtime_files(self):
         for leaf in ("index.client.ts", "index.server.ts", "server/tasks-chunk.ts",
-                     "server/highlight-worker-source.ts", "server/highlight-dependencies.ts",
+                     "server/highlight-worker-source.ts", "server/highlight-dependencies.ts", "server/locale-packs.ts",
                      "shared/highlight-rpc.ts", "shared/tasks-rpc.ts", "THIRD-PARTY-NOTICES.txt", "LICENSE"):
             with self.subTest(leaf=leaf):
                 name = f"{image.BETTER_PASEO_DIR}/{leaf}"
@@ -939,6 +947,22 @@ sys.exit(image.main())
         catalog.write_text(original)
         (self.root / image.MAGPIE_DIR / "raccoon/LICENSE").unlink()
         self.assertIn("raccoon/LICENSE", self.pack().stderr)
+
+    def test_magpie_rejects_unlisted_linked_missing_or_modified_files(self):
+        trae = self.root / image.MAGPIE_DIR / "trae"
+        extra = trae / "LICENSES/unlisted.txt"
+        extra.write_text("extra")
+        self.assertIn("unlisted.txt", self.pack().stderr)
+        extra.unlink()
+        notice = trae / "LICENSES/Apache-2.0.txt"
+        notice.unlink()
+        notice.symlink_to("../README.md")
+        self.assertIn("Apache-2.0.txt", self.pack().stderr)
+        notice.unlink()
+        self.assertIn("Apache-2.0.txt", self.pack().stderr)
+        notice.write_text("fixture")
+        (trae / "v5template.json").write_text("{}")
+        self.assertIn("Magpie 插件运行时摘要不符", self.pack().stderr)
 
     def test_refuses_symlink_marker(self):
         marker = self.root / image.MARKER

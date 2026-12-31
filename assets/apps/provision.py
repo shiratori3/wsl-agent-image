@@ -35,14 +35,13 @@ PASEO = "0.22.4"
 MAGPIE_VERSION = "0.1.7897"
 OPENCODE_CLIENT = "2.0.10"
 DSH = "0.2.2-rc.5"
-BETTER_PASEO_REV = "b60318aa5ea42ea1aba217c3b61bd06d20f2df7b"
-BETTER_PASEO_VERSION = "1.11.0"
+BETTER_PASEO_REV = "85f2cca528d281c00c7e39e11c1b0c07668a0817"
+BETTER_PASEO_VERSION = "1.12.0"
 BETTER_PASEO_ID = "better-paseo"
 BETTER_PASEO_DIR = HOME / ".local/share/paseo-plugins" / BETTER_PASEO_ID
-BETTER_PASEO_TREE = "e51200dcc6f40ea0621760f9392a38ac79498b2f35a0b1a175af91d90dc8f617"
+BETTER_PASEO_TREE = "eee48c88483582029590844f6575e215d22bf6648a9096c5c2a58b676706ce39"
 MAGPIE_PLUGINS = json.loads((ASSETS / "magpie-plugins.lock.json").read_text())
 MAGPIE_PLUGINS_REV = MAGPIE_PLUGINS["revision"]
-MAGPIE_PLUGIN_FILES = ("package.json", "index.mjs", "opencode.mjs", "opencode2.mjs", "README.md")
 MODEL_REV = "7216b6a3b897"
 FILES = {
     "mise-v2026.7.3-linux-x64": "mise",
@@ -249,24 +248,57 @@ def better_paseo_digest(directory):
 def check_better_paseo(directory):
     better_paseo_metadata(directory)
     for name in ("index.client.ts", "index.server.ts", "server/tasks-chunk.ts", "server/highlight-worker-source.ts",
-                 "server/highlight-dependencies.ts", "THIRD-PARTY-NOTICES.txt", "LICENSE"):
+                 "server/highlight-dependencies.ts", "server/locale-packs.ts", "THIRD-PARTY-NOTICES.txt", "LICENSE"):
         require_file(directory / name)
     check(better_paseo_digest(directory) == BETTER_PASEO_TREE, "Better Paseo 运行时摘要不符")
+
+
+def magpie_files(slug, spec):
+    check(re.fullmatch(r"[a-z0-9-]+", slug), f"Magpie 插件目录异常：{slug}")
+    files = ("package.json", *spec["files"], *spec["notices"], "LICENSE")
+    for name in files:
+        check(isinstance(name, str) and re.fullmatch(r"(?:LICENSES/)?[A-Za-z0-9][A-Za-z0-9_.-]*", name)
+              and name != "LICENSES", f"Magpie 插件路径异常：{name}")
+    check(len(set(files)) == len(files) and {"index.mjs", "opencode.mjs", "opencode2.mjs"} <= set(spec["files"]),
+          f"Magpie 插件清单重复或缺少入口：{slug}")
+    return files
+
+
+def check_magpie_package(pkg, spec):
+    # 上游 files 可声明整个 LICENSES 目录，实际只取锁中逐项批准的许可。
+    expected = {name.split("/")[0] for name in (*spec["files"], *spec["notices"])}
+    check(isinstance(pkg, dict) and pkg.get("name") == spec["name"] and pkg.get("version") == spec["version"]
+          and pkg.get("license") == "MIT" and pkg.get("type") == "module"
+          and pkg.get("main") == "./opencode.mjs" and pkg.get("exports") == {".": "./opencode2.mjs"}
+          and isinstance(pkg.get("files"), list) and len(pkg["files"]) == len(expected)
+          and all(name in pkg["files"] for name in expected)
+          and not any(pkg.get(key) for key in ("dependencies", "optionalDependencies", "peerDependencies")),
+          f"Magpie 插件版本、许可、入口、文件或运行依赖与锁定合同不符：{spec['name']}")
 
 
 def prepare_magpie_plugins(source, stage):
     # 只读上游归档中的明确文件；不解包其余插件、工具、测试和开发数据。
     target = stage / "magpie-plugins"
-    target.mkdir()
     upstream = f"plugins-{MAGPIE_PLUGINS_REV}"
     packages = MAGPIE_PLUGINS["packages"]
-    members = {f"{upstream}/LICENSE"}
+    sources = {}
     for slug, spec in packages.items():
-        files = (*MAGPIE_PLUGIN_FILES, *spec.get("notices", ()))
-        members.update(f"{upstream}/packages/{slug}/{name}" for name in files)
+        for name in magpie_files(slug, spec):
+            sources[f"{slug}/{name}"] = (f"{upstream}/LICENSE" if name == "LICENSE"
+                                        else f"{upstream}/packages/{slug}/{name}")
+    members = set(sources.values())
+    parents = {str(parent) for name in members for parent in PurePosixPath(name).parents}
     with tarfile.open(source, mode="r|gz") as archive:
         contents = {}
+        directories = set()
         for item in archive:
+            path = PurePosixPath(item.name)
+            check(not path.is_absolute() and ".." not in path.parts and str(path) == item.name
+                  and "\\" not in item.name, f"Magpie 插件归档路径异常：{item.name}")
+            if item.name in parents:
+                check(item.isdir() and item.name not in directories, f"Magpie 插件目录异常：{item.name}")
+                directories.add(item.name)
+                continue
             if item.name not in members:
                 continue
             check(item.name not in contents and item.isfile() and 0 < item.size <= 4 * 1024 * 1024,
@@ -276,18 +308,13 @@ def prepare_magpie_plugins(source, stage):
     check(contents.keys() == members, "Magpie 社区插件缺少必要文件或许可")
     entries = []
     for slug, spec in packages.items():
-        base = f"{upstream}/packages/{slug}"
-        pkg = json.loads(contents[f"{base}/package.json"])
-        check(pkg.get("name") == spec["name"] and pkg.get("version") == spec["version"]
-              and pkg.get("license") == "MIT" and pkg.get("main") == "./opencode.mjs"
-              and not any(pkg.get(key) for key in ("dependencies", "optionalDependencies", "peerDependencies")),
-              f"Magpie 插件版本、许可、入口或运行依赖与锁定合同不符：{slug}")
-        directory = target / slug
-        directory.mkdir()
-        for name in (*MAGPIE_PLUGIN_FILES, *spec.get("notices", ())):
-            (directory / name).write_bytes(contents[f"{base}/{name}"])
-        (directory / "LICENSE").write_bytes(contents[f"{upstream}/LICENSE"])
+        check_magpie_package(json.loads(contents[sources[f"{slug}/package.json"]]), spec)
         entries.append({"spec": str(HOME / MAGPIE_PLUGINS["directory"] / slug), "autoUpdate": "off"})
+    target.mkdir()
+    for name, source_name in sources.items():
+        path = target / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(contents[source_name])
     (stage / "magpie-plugins.json").write_text(json.dumps({"plugins": entries}, indent=2) + "\n")
 
 

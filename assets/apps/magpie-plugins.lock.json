@@ -1,24 +1,32 @@
 {
-  "revision": "1644dca817f19d67ce46b1325bdd1bdb0e81f93d",
-  "sha256": "cee0d8f3041651857048e9aabcec35b13c2214787afc69abccd6469a47f81c65",
+  "revision": "e23fc2f88d098f2b9fa60d158f7b01efee1bd2cc",
+  "sha256": "9d1fd43902a810664162cd13fbc29d1ad9159514956fbb1cc4ed681d5f2c4a9f",
+  "treeSha256": "ed6d5f1075adbc22e8870f1dce9422bad3a24db19ffbaa45d6c1703c5c6232c2",
   "directory": ".local/share/magpie/community-plugins",
   "packages": {
     "qoder": {
       "name": "@magpie-community/opencode-qoder-auth",
-      "version": "0.2.94",
+      "version": "0.2.117",
+      "files": ["index.mjs", "opencode.mjs", "opencode2.mjs", "README.md"],
       "notices": ["LICENSE-CLIProxyAPI"]
     },
     "trae": {
       "name": "@magpie-community/opencode-trae-auth",
-      "version": "0.2.68"
+      "version": "0.2.115",
+      "files": ["index.mjs", "opencode.mjs", "opencode2.mjs", "README.md", "agentv3.mjs", "v5bridge.mjs", "v5template.json"],
+      "notices": ["THIRD_PARTY_NOTICES.md", "LICENSES/Apache-2.0.txt"]
     },
     "workbuddy": {
       "name": "@magpie-community/opencode-workbuddy-auth",
-      "version": "0.2.65"
+      "version": "0.2.103",
+      "files": ["index.mjs", "opencode.mjs", "opencode2.mjs", "README.md"],
+      "notices": []
     },
     "raccoon": {
       "name": "@magpie-community/opencode-raccoon-auth",
-      "version": "0.1.25"
+      "version": "0.1.49",
+      "files": ["index.mjs", "opencode.mjs", "opencode2.mjs", "README.md"],
+      "notices": []
     }
   }
 }

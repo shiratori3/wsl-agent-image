@@ -36,7 +36,7 @@ def pinned(source):
 
 def plugin():
     # 仓库两份生产锁合并后为 836 份；合成另外 46 份，另加跨锁重复和非生产项。
-    packages = {"": {}}
+    packages = {"": {"name": "better-paseo", "version": "1.12.0"}}
     for i in range(46):
         name = f"fixture-{i}"
         packages["node_modules/" + name] = {
@@ -111,6 +111,13 @@ class PublicInputsTests(unittest.TestCase):
                 npm_inventory(source)
         with patch("tarfile.open", side_effect=AssertionError), self.assertRaisesRegex(ValueError, "SHA-256"):
             npm_inventory(b"not the pinned archive")
+
+    def test_wrong_plugin_version(self):
+        lock = plugin()
+        lock["packages"][""]["version"] = "1.11.0"
+        source = source_for(lock)
+        with pinned(source), self.assertRaisesRegex(ValueError, "版本错误"):
+            npm_inventory(source)
 
     def test_npm_selection(self):
         source = source_for(plugin())

@@ -58,7 +58,8 @@ def better_paseo_fixture(directory):
     package = {"name": app.BETTER_PASEO_ID, "version": app.BETTER_PASEO_VERSION, "license": "MIT"}
     file(directory / "package.json", json.dumps(package).encode())
     for name in ("index.client.ts", "index.server.ts", "LICENSE", "THIRD-PARTY-NOTICES.txt",
-                 "server/tasks-chunk.ts", "server/highlight-worker-source.ts", "server/highlight-dependencies.ts"):
+                 "server/tasks-chunk.ts", "server/highlight-worker-source.ts", "server/highlight-dependencies.ts",
+                 "server/locale-packs.ts"):
         file(directory / name)
     return manifest
 
@@ -68,12 +69,15 @@ def magpie_fixture(target, omit=None):
     file(upstream / "LICENSE", b"MIT fixture\n")
     for slug, spec in app.MAGPIE_PLUGINS["packages"].items():
         directory = upstream / "packages" / slug
-        pkg = {"name": spec["name"], "version": spec["version"], "license": "MIT", "main": "./opencode.mjs"}
+        pkg = {"name": spec["name"], "version": spec["version"], "license": "MIT", "main": "./opencode.mjs",
+               "type": "module", "exports": {".": "./opencode2.mjs"},
+               "files": [*spec["files"], *(n.split("/")[0] for n in spec["notices"])]}
         file(directory / "package.json", json.dumps(pkg).encode())
-        for name in (*app.MAGPIE_PLUGIN_FILES[1:], *spec.get("notices", ())):
+        for name in (*spec["files"], *spec["notices"]):
             if omit != (slug, name):
                 file(directory / name)
         file(directory / "test.mjs")
+    file(upstream / "packages/trae/LICENSES/unlisted.txt")
     file(upstream / "packages/other/index.mjs")
 
 
@@ -280,6 +284,11 @@ class Apps(unittest.TestCase):
             self.assertEqual((installed / slug / "LICENSE").read_bytes(), b"MIT fixture\n")
             self.assertFalse((installed / slug / "test.mjs").exists())
         self.assertTrue((installed / "qoder/LICENSE-CLIProxyAPI").is_file())
+        trae = installed / "trae"
+        self.assertEqual({p.relative_to(trae).as_posix() for p in trae.rglob("*") if p.is_file()},
+                         {"package.json", "index.mjs", "opencode.mjs", "opencode2.mjs", "README.md", "LICENSE",
+                          "agentv3.mjs", "v5bridge.mjs", "v5template.json", "THIRD_PARTY_NOTICES.md",
+                          "LICENSES/Apache-2.0.txt"})
         for path in (".paseo/initial-password", ".paseo/server-id", ".paseo/daemon-keypair.json",
                      ".config/magpie-windows-web/web-key", ".config/magpie/plugin-auth.json", ".config/opencode"):
             self.assertFalse((home / path).exists(), path)
@@ -315,6 +324,42 @@ class Apps(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "缺少必要文件或许可"):
             app.prepare_magpie_plugins(bundle, self.tmp)
         self.assertFalse((self.tmp / "magpie-plugins.json").exists())
+
+    def test_magpie_lock_rejects_duplicate_or_unsafe_names(self):
+        spec = app.MAGPIE_PLUGINS["packages"]["trae"]
+        for name in ("index.mjs", "LICENSE", "LICENSES/Apache-2.0.txt", "../x", "/x", "LICENSES/../x",
+                     "LICENSES//x", "LICENSES\\x", "LICENSES"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "路径异常|清单重复"):
+                app.magpie_files("trae", dict(spec, notices=[*spec["notices"], name]))
+
+    def test_magpie_archive_rejects_missing_links_duplicates_and_wrong_entry(self):
+        for case in ("missing", "link", "parent", "duplicate", "escape", "exports", "files"):
+            with self.subTest(case=case):
+                stage = self.tmp / case
+                source = stage / "community"
+                magpie_fixture(source)
+                plugin = source / f"plugins-{app.MAGPIE_PLUGINS_REV}/packages/trae"
+                notice = plugin / "LICENSES/Apache-2.0.txt"
+                if case in ("missing", "link"):
+                    notice.unlink()
+                    if case == "link":
+                        notice.symlink_to("../README.md")
+                elif case == "parent":
+                    notice.parent.rename(plugin / "other")
+                    notice.parent.symlink_to("other")
+                elif case in ("exports", "files"):
+                    manifest = plugin / "package.json"
+                    pkg = json.loads(manifest.read_bytes())
+                    pkg[case] = {".": "./index.mjs"} if case == "exports" else [*pkg["files"], "test.mjs"]
+                    manifest.write_text(json.dumps(pkg))
+                bundle = stage / "plugins.tar.gz"
+                with tarfile.open(bundle, "w:gz") as out:
+                    out.add(plugin.parents[1], arcname=plugin.parents[1].name)
+                    if case in ("duplicate", "escape"):
+                        out.add(notice, arcname=notice.relative_to(source) if case == "duplicate" else "../x")
+                with self.assertRaisesRegex(ValueError, "Magpie"):
+                    app.prepare_magpie_plugins(bundle, stage)
+                self.assertFalse((stage / "magpie-plugins").exists())
 
     def test_dsh_wrapper_selects_separate_node_for_command_and_children(self):
         node = file(self.tmp / ".local/lib/dsh/node/bin/node", b"""#!/bin/sh

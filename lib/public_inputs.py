@@ -101,6 +101,9 @@ def _better_lock(source):
     lock = json.loads(data)
     APP.check(isinstance(lock, dict) and lock.get("lockfileVersion") == 3
               and isinstance(lock.get("packages"), dict) and "" in lock["packages"], "Better Paseo 锁格式错误")
+    root = lock["packages"][""]
+    APP.check(isinstance(root, dict) and root.get("name") == APP.BETTER_PASEO_ID
+              and root.get("version") == APP.BETTER_PASEO_VERSION, "Better Paseo 锁定的包名或版本错误")
     return lock["packages"]
 
 

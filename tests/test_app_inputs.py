@@ -95,7 +95,7 @@ class InputsTest(unittest.TestCase):
         npm = []
         source = self.root / builder.BETTER_SOURCE
         source.mkdir()
-        package = {"name": "better-paseo", "version": "1.11.0", "license": "MIT", "dependencies": {}}
+        package = {"name": "better-paseo", "version": "1.12.0", "license": "MIT", "dependencies": {}}
         (source / "package.json").write_text(json.dumps(package))
         (source / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": {"": package}}))
         (source / "paseo-plugin.json").write_text(json.dumps({
@@ -133,7 +133,7 @@ class InputsTest(unittest.TestCase):
                     self.assertNotIn("npm_config_cache", env)
                     for leaf in ("index.client.ts", "index.server.ts", "LICENSE", "THIRD-PARTY-NOTICES.txt",
                                  "server/tasks-chunk.ts", "server/highlight-worker-source.ts",
-                                 "server/highlight-dependencies.ts"):
+                                 "server/highlight-dependencies.ts", "server/locale-packs.ts"):
                         (cwd / leaf).parent.mkdir(exist_ok=True)
                         (cwd / leaf).write_bytes(b"fixture")
                     self.enterContext(patch.object(app, "BETTER_PASEO_TREE", app.better_paseo_digest(cwd)))

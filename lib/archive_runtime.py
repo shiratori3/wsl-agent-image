@@ -24,7 +24,7 @@ MANIFEST = "runtime.json"
 # 两套原始缓存按仓库锁分别离线生成并对照的成员清单，含内容、模式和链接，不取自成品。
 TREES = {
     "npm-apps": "59ba2eaec99c58d345b26b7c8e2d2a897b8ec15e0fe8aa947e942538d2c584e1",
-    "better-paseo": "212d2ed6d5c75ea64dd93bafc9ef83099b94822ad284c7913f516e56aa70f14b",
+    "better-paseo": "99313ba8405b3aa36fa2407702b37d498532ccb701796ceba22a3b3c2da26bc0",
 }
 RECIPE = ("lib/archive_runtime.py", "lib/archive_sandbox.py", "lib/archive_npm.py",
           "lib/archive_apps.py", "lib/archive_tree.py", "lib/app_inputs.py", "assets/apps/provision.py")

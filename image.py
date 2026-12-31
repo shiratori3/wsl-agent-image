@@ -112,7 +112,7 @@ BETTER_PASEO_PACKAGE = BETTER_PASEO_DIR + "/package.json"
 # 单独报告关键入口缺失；完整文件集合及内容由运行时树摘要核对。
 BETTER_PASEO_FILES = (
     "index.client.ts", "index.server.ts", "server/tasks-chunk.ts", "server/highlight-worker-source.ts",
-    "server/highlight-dependencies.ts", "THIRD-PARTY-NOTICES.txt", "LICENSE",
+    "server/highlight-dependencies.ts", "server/locale-packs.ts", "THIRD-PARTY-NOTICES.txt", "LICENSE",
     "shared/highlight-rpc.ts", "shared/tasks-rpc.ts",
 )
 BETTER_PASEO_TOP_LEVEL = {
@@ -123,7 +123,9 @@ BETTER_PASEO_TOP_LEVEL = {
 MAGPIE_LOCK = PROVISION["MAGPIE_PLUGINS"]
 MAGPIE_DIR = AGENT + MAGPIE_LOCK["directory"]
 MAGPIE_CONFIG = AGENT + ".config/magpie/plugins.json"
-MAGPIE_PLUGIN_FILES = ("package.json", "index.mjs", "opencode.mjs", "opencode2.mjs", "README.md", "LICENSE")
+MAGPIE_FILES = {f"{MAGPIE_DIR}/{slug}/{name}" for slug, spec in MAGPIE_LOCK["packages"].items()
+                for name in PROVISION["magpie_files"](slug, spec)}
+MAGPIE_DIRS = {str(parent) for name in MAGPIE_FILES for parent in PurePosixPath(name).parents}
 REQUIRED_FILES = (
     TEAM["LICENSE"],
     AGENT + f".local/share/doc/{SLUG}-apps/" + PROVISION["LIGHTPANDA_SOURCE"],
@@ -264,6 +266,12 @@ def skill_digest(files):
     return hashlib.sha256(packed.stdout).hexdigest()
 
 
+def magpie_digest(hashes):
+    # 使用插件根目录下的相对路径，按名称排序后绑定所有运行文件和许可的原始内容。
+    sums = "".join(f"{hashes[name]}  {name}\n" for name in sorted(hashes))
+    return hashlib.sha256(sums.encode()).hexdigest()
+
+
 def check_services(texts, members, magpie_packages):
     paseo = json.loads(texts[AGENT + ".paseo/config.json"])
     daemon = paseo["daemon"]
@@ -288,19 +296,14 @@ def check_services(texts, members, magpie_packages):
                 for slug in MAGPIE_LOCK["packages"]]
     check(json.loads(texts[MAGPIE_CONFIG]) == {"plugins": expected},
           "Magpie 未按约定只注册四个固定的本地插件")
-    plugin_files = []
     for name, spec in magpie_packages.items():
-        pkg = json.loads(texts[name])
-        check((pkg.get("name"), pkg.get("version"), pkg.get("license")) ==
-              (spec["name"], spec["version"], "MIT"), f"Magpie 插件名称、版本或许可不匹配：{name}")
-        directory = name.rsplit("/", 1)[0]
-        plugin_files.extend(f"{directory}/{leaf}" for leaf in (*MAGPIE_PLUGIN_FILES, *spec.get("notices", ())))
+        PROVISION["check_magpie_package"](json.loads(texts[name]), spec)
     revision = {name[len(MODEL_ROOT):].split("/", 1)[0] for name in members
                 if name.startswith(MODEL_ROOT)}
     check(len(revision) == 1 and re.fullmatch(r"[0-9a-f]{12}", next(iter(revision))),
           "缺少唯一的 AstrLink Guard 固定修订")
     model_dir = MODEL_ROOT + next(iter(revision)) + "/"
-    return (*plugin_files, *(model_dir + f for f in MODEL_FILES))
+    return (*MAGPIE_FILES, *(model_dir + f for f in MODEL_FILES))
 
 
 def binding_script():
@@ -366,6 +369,7 @@ def verify_image(path, *, locked=False, public_seed=False):
         texts = {}
         team_hashes = {}
         paseo_hashes = {}
+        magpie_hashes = {}
         skills = {name: {} for name in SKILL_HASHES}
         skill_members = []
         for item in archive:
@@ -385,6 +389,13 @@ def verify_image(path, *, locked=False, public_seed=False):
             members[name] = item
             if not FULL:
                 check_lean_member(name, item)
+            if name == MAGPIE_DIR or name.startswith(MAGPIE_DIR + "/"):
+                check(FULL and ((name in MAGPIE_DIRS and item.isdir())
+                                or (name in MAGPIE_FILES and item.isfile() and 0 < item.size <= 4 * 1024 * 1024)),
+                      f"Magpie 插件路径、类型或大小异常：{name}")
+                if item.isfile() and name not in configs:
+                    with archive.extractfile(item) as src:
+                        magpie_hashes[name.removeprefix(MAGPIE_DIR + "/")] = hashlib.file_digest(src, "sha256").hexdigest()
             if name.startswith(PASEO_PLUGINS):
                 plugin_id, _, leaf = name[len(PASEO_PLUGINS):].partition("/")
                 parts = leaf.split("/")
@@ -466,6 +477,8 @@ def verify_image(path, *, locked=False, public_seed=False):
                     data = src.read()
                 if name in configs:
                     texts[name] = data.decode("utf-8")
+                if name in MAGPIE_FILES:
+                    magpie_hashes[name.removeprefix(MAGPIE_DIR + "/")] = hashlib.sha256(data).hexdigest()
                 if name in (BETTER_PASEO_MANIFEST, BETTER_PASEO_PACKAGE):
                     paseo_hashes[name.removeprefix(BETTER_PASEO_DIR + "/")] = hashlib.sha256(data).hexdigest()
                 if name in TEAM_FILES:
@@ -564,6 +577,7 @@ def verify_image(path, *, locked=False, public_seed=False):
             check(item.isfile() and item.size > 0 and (name not in executables or item.mode & 0o111),
                   f"必要文件类型、内容或权限不符：{name}")
         if FULL:
+            check(magpie_digest(magpie_hashes) == MAGPIE_LOCK["treeSha256"], "Magpie 插件运行时摘要不符")
             check(PROVISION["better_paseo_hashes"](paseo_hashes) == BETTER_PASEO_TREE,
                   "Better Paseo 运行时摘要不符")
         for name, target in WINDOWS_LINKS.items():
