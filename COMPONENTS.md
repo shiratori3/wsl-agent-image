@@ -50,7 +50,9 @@ python3 -B prepare_components.py "${work:?工作目录创建失败}" --verify-ag
 
 ## 随包提供的官方原版归档
 
-[Google Antigravity CLI 1.5.31](https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.31) 使用**未改动的官方归档** `agy_cli_linux_x64.tar.gz`，唯一成员为 `antigravity`。`--verify-agy` 复核归档与成员 ELF 摘要后原样复制，不另行输出可执行文件。锁内 `archive_only` 仅表示不生成独立的 `out/agy`，不代表许可已核实。[发行标签 README](https://github.com/google-antigravity/antigravity-cli/blob/1.5.31/README.md) 指向 [Antigravity 附加条款](https://antigravity.google/terms)，其引用的 [Google 通用条款](https://policies.google.com/terms) 对复制、修改和分发设有限制。内部使用和向外部提供归档是否获准取决于适用协议，须分别确认。
+[Google Antigravity CLI 1.6.4](https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.4) 使用**未改动的官方归档** `agy_cli_linux_x64.tar.gz`（133,361,554 字节），唯一成员为 `antigravity`（Linux x86-64 ELF，377,484,264 字节）。`--verify-agy` 按 `components.lock.json` 复核归档与成员摘要后原样复制，不另行输出可执行文件。用户确认选装后，Paseo 通过 `agy acp` 使用官方运行时。
+
+[发行标签 README](https://github.com/google-antigravity/antigravity-cli/blob/1.6.4/README.md) 指向 [Antigravity 附加条款](https://antigravity.google/terms)。条款允许第三方界面通过 ACP 等受支持接口运行未修改的官方程序，不允许在外部直接使用其凭据或绕过运行时。`archive_only` 不代表获得再分发许可；[Google 通用条款](https://policies.google.com/terms) 对复制、修改和分发设有限制。内部使用和向外部提供归档是否获准取决于适用协议，须分别确认。
 
 只有整个内置附件目录不存在的旧镜像才会提示另选 AGY 来源（自备官方归档或显式联网下载）。目录存在但单件缺损时停止，不能靠另放 Windows 附件绕过校验。
 

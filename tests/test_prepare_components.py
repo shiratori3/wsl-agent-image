@@ -53,7 +53,13 @@ class PrepareTests(unittest.TestCase):
             self.assertFalse(self.out.exists())
 
     def test_agy_publishes_official_archive_only(self):
-        self.assertTrue(json.loads(app.LOCK.read_text())['packages']['agy']['archive_only'])
+        agy = json.loads(app.LOCK.read_text())['packages']['agy']
+        self.assertIs(agy['archive_only'], True)
+        self.assertEqual(agy['member'], 'antigravity')
+        releases = 'https://github.com/google-antigravity/antigravity-cli/releases'
+        self.assertEqual(agy['release'], f"{releases}/tag/{agy['version']}")
+        self.assertEqual(agy['url'], f"{releases}/download/{agy['version']}/agy_cli_linux_x64.tar.gz")
+        self.assertEqual(agy['terms'], ['https://antigravity.google/terms', 'https://policies.google.com/terms'])
         with self.assertRaises(ValueError):
             app.prepare(self.work, {'agy': self.package}, True, True)
         self.package['archive_only'] = True
