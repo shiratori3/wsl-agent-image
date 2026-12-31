@@ -8,7 +8,7 @@
 
 在源码根目录操作。`just preview wsl` 使用 `PATH` 中的 PowerShell 7（`pwsh`）；下面的快捷命令需要 `just` 1.40+ 和 POSIX Shell。Linux 也可演练，不需要安装包或 WSL 实例。
 
-没有 `just` 时，直接用 `pwsh -NoLogo -NoProfile -File ./scripts/preview.ps1`，在命令末尾追加场景参数。脚本声明最低版本为 5.1，在 Windows 上也可用 `powershell.exe -NoLogo -NoProfile -File .\scripts/preview.ps1`。系统自带的 Windows PowerShell 5.1 不提供 `pwsh` 命令。此模拟入口与交付包的 [BAT 和提权流程](WINDOWS-WIZARD.md)不同。
+没有 `just` 时，直接用 `pwsh -NoLogo -NoProfile -File ./scripts/preview.ps1`，在命令末尾追加场景参数。脚本声明最低版本为 5.1，在 Windows 上也可用 `powershell.exe -NoLogo -NoProfile -File .\scripts\preview.ps1`。系统自带的 Windows PowerShell 5.1 不提供 `pwsh` 命令。此模拟入口与交付包的 [BAT 和提权流程](WINDOWS-WIZARD.md)不同。
 
 ```bash
 just preview wsl
