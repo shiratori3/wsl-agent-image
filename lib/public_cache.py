@@ -1,0 +1,325 @@
+"""公开应用原件缓存。仅在显式下载时访问锁定站点；Git 提交另由调用方验证。"""
+
+from contextlib import closing, contextmanager
+import fcntl
+from functools import lru_cache
+import hashlib
+import http.client
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import socket
+import ssl
+import stat
+import time
+
+
+_MAX_SIZE = 2 << 30
+_BUNDLE_LIMIT = 128 << 20
+_BLOCK = 1 << 20
+_NPM = "registry.npmjs.org"
+_REDIRECTS = {
+    "github.com": {"github.com", "codeload.github.com", "release-assets.githubusercontent.com",
+                   "objects.githubusercontent.com"},
+    "codeload.github.com": {"codeload.github.com"},
+    "raw.githubusercontent.com": {"raw.githubusercontent.com"},
+    "nodejs.org": {"nodejs.org"},
+    "huggingface.co": {"huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs.hf.co",
+                       "cdn-lfs-us-1.hf.co", "cas-bridge.xethub.hf.co"},
+    _NPM: set(),
+}
+
+
+def _target(url, origin=None):
+    # 不规范化用户信息、端口、控制字符或协议相对地址；签名查询串只用于跳转。
+    match = re.fullmatch(r"https://([a-z0-9.-]+)(/[!-~]+)", url)
+    if not match or len(url) > 16384 or "#" in url or "\\" in url:
+        raise ValueError("公开下载地址无效")
+    host, target = match.groups()
+    if target.startswith("//") or {"..", "."}.intersection(target.partition("?")[0].split("/")):
+        raise ValueError("公开下载路径无效")
+    if origin is None:
+        if host not in _REDIRECTS or not re.fullmatch(r"/[a-zA-Z0-9@._+/-]+", target):
+            raise ValueError("公开下载来源无效")
+    elif host not in _REDIRECTS[origin]:
+        raise ValueError("公开下载跳转无效")
+    return host, target
+
+
+class _Retry(Exception):
+    pass
+
+
+@lru_cache(maxsize=1)
+def _tls():
+    # 只在首次下载时加载系统 CA；后续并发请求共享不再修改的上下文。
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    tls.load_verify_locations(cafile="/etc/ssl/certs/ca-certificates.crt")
+    return tls
+
+
+def _download(origin, target):
+    host = origin
+    try:
+        tls = _tls()
+        for hop in range(5):
+            with closing(http.client.HTTPSConnection(host, timeout=90, context=tls)) as conn:
+                conn.request("GET", target, headers={"User-Agent": "wsl-agent-image"})
+                with conn.getresponse() as response:
+                    if response.status in (301, 302, 303, 307, 308):
+                        locations = response.headers.get_all("Location", [])
+                        if len(locations) != 1 or hop == 4:
+                            raise ValueError
+                        url = locations[0]
+                        if url.startswith("/"):
+                            url = "https://" + host + url
+                        host, target = _target(url, origin)
+                        continue
+                    if response.status in (408, 429, 500, 502, 503, 504):
+                        raise _Retry
+                    if response.status != 200:
+                        raise ValueError
+                    length = response.getheader("Content-Length")
+                    encoding = response.getheader("Transfer-Encoding")
+                    if encoding is not None and (encoding.lower() != "chunked" or length is not None):
+                        raise ValueError
+                    if length is not None and (not re.fullmatch("[0-9]{1,10}", length)
+                                               or not 0 < int(length) <= _MAX_SIZE):
+                        raise ValueError
+                    size = 0
+                    while block := response.read(_BLOCK):
+                        size += len(block)
+                        yield block
+                    if length is not None and size != int(length):
+                        raise _Retry
+                    return
+    except socket.gaierror as exc:
+        if exc.errno == socket.EAI_AGAIN:
+            raise _Retry from None
+        raise ValueError("公开下载域名解析失败") from None
+    except (ConnectionError, TimeoutError, http.client.IncompleteRead, ssl.SSLEOFError):
+        raise _Retry from None
+    except (OSError, ValueError, OverflowError, http.client.HTTPException):
+        # 响应头、签名 URL 和底层网络异常均不得进入诊断。
+        raise ValueError("公开下载失败或响应无效") from None
+
+
+def _safe(info):
+    if info.st_uid != os.getuid() or info.st_mode & 0o7022:
+        raise ValueError("缓存属主或权限异常")
+
+
+def _folder(fd):
+    info = os.fstat(fd)
+    _safe(info)
+    if info.st_mode & 0o500 != 0o500:
+        raise ValueError("缓存目录不可读或不可遍历")
+    return info
+
+
+@contextmanager
+def _walk(parts, root=None, create=False):
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW
+    fd = os.open("/", flags) if root is None else os.dup(root)
+    try:
+        for part in parts:
+            if create:
+                try:
+                    os.mkdir(part, 0o700, dir_fd=fd)
+                except FileExistsError:
+                    pass
+            try:
+                child = os.open(part, flags, dir_fd=fd)
+            except FileNotFoundError:
+                if root is None or create:
+                    raise
+                yield None
+                return
+            os.close(fd)
+            fd = child
+            if root is not None:
+                _folder(fd)
+        _folder(fd)
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def _spec(name, digest):
+    parts = name.split("/")
+    if not all(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9._+-]*", part) for part in parts):
+        raise ValueError("缓存路径无效")
+    if digest is None:
+        if not re.fullmatch(r"apps/[a-f0-9]{40}\.bundle", name):
+            raise ValueError("仅 Git bundle 可省略摘要")
+        return parts, None, _BUNDLE_LIMIT
+    if not re.fullmatch(r"[a-f0-9]{64}(?:[a-f0-9]{64})?", digest):
+        raise ValueError("缓存摘要无效")
+    return parts, hashlib.sha256() if len(digest) == 64 else hashlib.sha512(), _MAX_SIZE
+
+
+def _verify(hasher, digest):
+    if hasher is not None and hasher.hexdigest() != digest:
+        raise ValueError("缓存原件摘要不符")
+
+
+class Cache:
+    def __init__(self, path: Path, check_only: bool):
+        self.path = path.absolute()
+        if self.path.anchor != "/" or ".." in self.path.parts:
+            raise ValueError("缓存根路径无效")
+        self.check_only = check_only
+        self._fd = None
+
+    def __enter__(self):
+        if self._fd is not None:
+            raise RuntimeError("缓存已打开")
+        with _walk(self.path.parts[1:]) as fd:
+            lock = fcntl.LOCK_SH if self.check_only else fcntl.LOCK_EX
+            fcntl.flock(fd, lock | fcntl.LOCK_NB)
+            self._fd = os.dup(fd)
+        return self
+
+    def __exit__(self, *exc):
+        os.close(self._fd)
+        self._fd = None
+
+    def _root(self):
+        if self._fd is None:
+            raise RuntimeError("缓存未打开")
+        with _walk(self.path.parts[1:]) as current:
+            if not os.path.samestat(_folder(self._fd), os.fstat(current)):
+                raise ValueError("缓存根目录发生变化")
+        return self._fd
+
+    def _confirm(self, parent, parts):
+        with _walk(parts[:-1], self._root()) as current:
+            if current is None or not os.path.samestat(_folder(parent), os.fstat(current)):
+                raise ValueError("缓存子目录发生变化")
+
+    def entries(self) -> set[str]:
+        return set(os.listdir(self._root()))
+
+    @contextmanager
+    def workspace(self):
+        """在锁定的根内提供一次性空目录，调用方须在退出前收回所有子进程。"""
+        if self.check_only:
+            raise ValueError("只读检查禁止创建工作目录")
+        root = self._root()
+        name = ".work-" + secrets.token_hex(16)
+        os.mkdir(name, 0o700, dir_fd=root)
+        ref = os.open(name, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
+        try:
+            info = os.fstat(ref)
+            if stat.S_IMODE(info.st_mode) != 0o700 or info.st_uid != os.getuid():
+                os.rmdir(name, dir_fd=root)
+                raise ValueError("缓存工作目录权限异常")
+            try:
+                # 子进程默认关闭继承的 fd，因此通过持锁进程的 proc 路径访问。
+                yield Path(f"/proc/{os.getpid()}/fd/{root}") / name
+            finally:
+                # 保留目录引用防止 inode 复用；不通过已被替换的上级路径清理。
+                if not os.path.samestat(info, os.stat(name, dir_fd=root, follow_symlinks=False)):
+                    raise ValueError("缓存工作目录发生变化")
+                shutil.rmtree(name, dir_fd=root)
+        finally:
+            os.close(ref)
+
+    def _inspect(self, name, digest, limit):
+        parts, hasher, maximum = _spec(name, digest)
+        with _walk(parts[:-1], self._root()) as parent:
+            if parent is None:
+                return None
+            try:
+                ref = os.open(parts[-1], os.O_PATH | os.O_NOFOLLOW, dir_fd=parent)
+            except FileNotFoundError:
+                return None
+            try:
+                info = os.fstat(ref)
+                _safe(info)
+                if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_mode & 0o111
+                        or not info.st_mode & 0o400 or not 0 < info.st_size <= maximum
+                        or (limit is not None and info.st_size > limit)):
+                    raise ValueError("缓存须为独立、不可执行且大小合规的普通文件")
+                data = bytearray()
+                with open(f"/proc/self/fd/{ref}", "rb") as src:
+                    left = info.st_size
+                    while left:
+                        block = src.read(min(left, _BLOCK))
+                        if not block:
+                            raise ValueError("缓存读取不完整")
+                        if hasher is not None:
+                            hasher.update(block)
+                        if limit is not None:
+                            data.extend(block)
+                        left -= len(block)
+                _verify(hasher, digest)
+                self._confirm(parent, parts)
+                now = os.stat(parts[-1], dir_fd=parent, follow_symlinks=False)
+                if not os.path.samestat(info, now) or info.st_ctime_ns != now.st_ctime_ns:
+                    raise ValueError("缓存原件发生变化")
+                return bytes(data)
+            finally:
+                os.close(ref)
+
+    def check(self, name: str, digest: str | None) -> bool:
+        return self._inspect(name, digest, None) is not None
+
+    def read(self, name: str, digest: str | None, limit: int) -> bytes:
+        if not isinstance(limit, int) or limit <= 0:
+            raise ValueError("缓存读取上限无效")
+        data = self._inspect(name, digest, limit)
+        if data is None:
+            raise FileNotFoundError(name)
+        return data
+
+    def _publish(self, name, blocks, digest):
+        if self.check_only:
+            raise ValueError("只读检查禁止写入缓存")
+        parts, hasher, maximum = _spec(name, digest)
+        with _walk(parts[:-1], self._root(), create=True) as parent:
+            # 无名文件在异常、断线或进程退出时自动回收；最终链接不覆盖任何已有条目。
+            fd = os.open(".", os.O_TMPFILE | os.O_WRONLY, 0o600, dir_fd=parent)
+            with os.fdopen(fd, "wb") as dest:
+                size = 0
+                for block in blocks:
+                    size += len(block)
+                    if size > maximum:
+                        raise ValueError("缓存原件过大")
+                    if hasher is not None:
+                        hasher.update(block)
+                    dest.write(block)
+                if not size:
+                    raise ValueError("缓存原件为空")
+                _verify(hasher, digest)
+                dest.flush()
+                os.fchmod(fd, 0o600)
+                os.fsync(fd)
+                self._confirm(parent, parts)
+                os.link(f"/proc/self/fd/{fd}", parts[-1], dst_dir_fd=parent, follow_symlinks=True)
+                os.fsync(parent)
+
+    def store(self, name: str, source: bytes, digest: str | None):
+        self._publish(name, (source,), digest)
+
+    def fetch(self, name: str, url: str, digest: str):
+        if digest is None:
+            raise ValueError("下载必须提供摘要")
+        if self.check(name, digest):
+            return
+        if self.check_only:
+            raise FileNotFoundError(name)
+        origin, target = _target(url)
+        if (origin == _NPM) != (len(digest) == 128) or (name.startswith("apps/npm/") and origin != _NPM):
+            raise ValueError("npm 来源或摘要无效")
+        for attempt in range(3):
+            try:
+                with closing(_download(origin, target)) as blocks:
+                    self._publish(name, blocks, digest)
+                return
+            except _Retry:
+                if attempt == 2:
+                    raise ValueError("公开下载重试耗尽") from None
+                time.sleep(2 ** attempt)

@@ -1,0 +1,184 @@
+"""独立预取入口：全程使用合成输入，不访问上游或个人配置。"""
+
+from contextlib import redirect_stdout
+import hashlib
+import io
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ROOT / "scripts/prefetch_public.py"
+P = runpy.run_path(str(CLI))
+INPUTS = P["INPUTS"]
+Cache = P["Cache"]
+
+
+class PrefetchTests(unittest.TestCase):
+    def setUp(self):
+        tmp = ROOT / ".tmp"
+        tmp.mkdir(exist_ok=True)
+        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(dir=tmp, prefix="prefetch-test.")))
+        self.cache = self.work / "cache"
+        self.cache.mkdir(mode=0o700)
+        self.enterContext(patch("http.client.HTTPSConnection", side_effect=AssertionError("禁止联网")))
+
+    def invoke(self, profile, check_only):
+        with redirect_stdout(io.StringIO()) as stdout:
+            P["prefetch"](profile, self.cache, check_only)
+        return stdout.getvalue()
+
+    def test_cli_no_credentials_and_no_writes_when_missing(self):
+        for args, status in [(["--profile", "full", "--check-only"], 1),
+                             (["--profile", "other"], 2),
+                             (["--profile", "core", "--token", "secret"], 2)]:
+            result = subprocess.run([sys.executable, "-IBS", CLI, "--cache", self.cache, *args],
+                                    capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, status, result.stderr)
+            self.assertNotIn(b"secret", result.stderr)
+            self.assertEqual(list(self.cache.iterdir()), [])
+
+    def test_profiles_reuse_and_read_only(self):
+        for profile, count in (("core", 21), ("agent", 28), ("full", 62)):
+            with self.subTest(profile=profile):
+                files = INPUTS["inventory"](profile)
+                self.assertEqual(len(files), count)
+                self.assertEqual(len(INPUTS["bundles"]()), 2)
+                data = {k: k.encode() for k in files}
+                fake = {k: (url, hashlib.sha256(data[k]).hexdigest()) for k, (url, _) in files.items()}
+                bundles = INPUTS["bundles"]()
+                for name in [*fake, *bundles]:
+                    path = self.cache / name
+                    path.parent.mkdir(mode=0o700, exist_ok=True, parents=True)
+                    path.write_bytes(name.encode())
+                    path.chmod(0o600)
+                with (patch.dict(INPUTS, inventory=lambda p: fake, npm_inventory=lambda data: {}),
+                      patch.dict(P["GIT"], verify=lambda raw, commit: None),
+                      patch.object(Cache, "store", side_effect=AssertionError),
+                      patch.object(Cache, "fetch", side_effect=AssertionError),
+                      patch("subprocess.run", side_effect=AssertionError),
+                      patch("tempfile.TemporaryDirectory", side_effect=AssertionError),
+                      patch("os.mkdir", side_effect=AssertionError)):
+                    self.assertIn(f"普通原件={count}", self.invoke(profile, True))
+                    if profile != "full":
+                        self.assertIn("npm=0", self.invoke(profile, False))
+
+    def test_wrong_cache_rejected_before_fetch(self):
+        for relative in ("ubuntu2404-agent-reproduce/apps", "debian13-agent-reproduce-windows",
+                         "debian13-agent-reproduce-root-windows/subdir", "unrelated"):
+            path = self.work / relative
+            path.mkdir(parents=True, mode=0o700)
+            if relative == "unrelated":
+                (path / "notes").touch()
+            with patch.object(Cache, "fetch", side_effect=AssertionError) as fetch:
+                for check in (False, True):
+                    with self.assertRaisesRegex(P["InvalidInput"], "Debian 13"):
+                        P["prefetch"]("core", path, check)
+                fetch.assert_not_called()
+
+    def test_termination_reaps_git_and_workspace(self):
+        # 在独立解释器内中断 Git 等待路径，不对测试进程或真实 Git 发送信号。
+        code = """
+import os, runpy, signal, subprocess, sys
+from unittest.mock import patch
+p = runpy.run_path(sys.argv[1])
+p['INPUTS']['inventory'] = lambda profile: {}
+sys.argv = sys.argv[1:]
+children = []
+original = subprocess.Popen
+def blocked(cmd, **kwargs):
+    child = original([sys.executable, '-IBS', '-c', 'import signal; signal.pause()'], **kwargs)
+    children.append(child)
+    child.communicate = lambda *a, **kw: os.kill(os.getpid(), signal.SIGTERM)
+    return child
+with patch('subprocess.Popen', blocked):
+    try:
+        p['main']()
+    except KeyboardInterrupt:
+        pass
+assert len(children) == 1 and children[0].returncode == -signal.SIGKILL
+"""
+        result = subprocess.run([sys.executable, "-IBS", "-c", code, CLI,
+                                 "--profile", "core", "--cache", self.cache],
+                                capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(list(self.cache.iterdir()), [])
+
+    def test_full_populates_missing_only_and_detects_corruption(self):
+        better = INPUTS["BETTER_PATH"]
+        files = {better: ("https://example.invalid/source", hashlib.sha256(b"lock").hexdigest())}
+        blobs = {}
+        for i in range(882):
+            data = str(i).encode()
+            digest = hashlib.sha512(data).hexdigest()
+            key = f"apps/npm/_cacache/content-v2/sha512/{digest[:2]}/{digest[2:4]}/{digest[4:]}"
+            blobs[key] = (f"https://registry.npmjs.org/fake/-/fake-{i}.tgz", digest)
+        calls = []
+
+        def fetch(cache, name, url, digest):
+            calls.append(name)
+            raw = b"lock" if name == better else url.split("-")[-1].split(".")[0].encode()
+            cache.store(name, raw, digest)
+
+        def npm(source):
+            self.assertEqual(source, b"lock")
+            return blobs
+
+        with (patch.dict(INPUTS, inventory=lambda p: files, bundles=lambda: {}, npm_inventory=npm),
+              patch.object(Cache, "fetch", fetch),
+              patch.dict(P["prefetch"].__globals__, check_skills=lambda *args: None)):
+            self.assertIn("npm=882", self.invoke("full", False))
+            self.assertEqual(calls[0], better)
+            self.assertCountEqual(calls[1:], blobs)
+            calls.clear()
+            self.invoke("full", True)
+            self.invoke("full", False)
+            self.assertEqual(calls, [])
+            first, second = list(blobs)[:2]
+            (self.cache / first).unlink()
+            (self.cache / second).write_bytes(b"bad")
+            with self.assertRaises(P["InvalidInput"]):
+                self.invoke("full", False)
+            self.assertFalse(calls)
+            self.assertEqual((self.cache / second).read_bytes(), b"bad")
+
+    def test_offline_skill_command_and_output_set(self):
+        path = "skills/snapshot.tar.gz"
+        files = {path: ("unused", hashlib.sha256(b"raw").hexdigest())}
+
+        def prepare(cmd, **kwargs):
+            self.assertEqual(cmd[:3], [sys.executable, "-IBS", str(ROOT / "prepare_skills.py")])
+            self.assertIn("--offline", cmd)
+            self.assertEqual((self.work / path).read_bytes(), b"raw")
+            self.assertEqual(kwargs["env"]["PATH"], "/usr/bin:/bin")
+            target = self.work / "magpie-skills"
+            target.mkdir()
+            for name in INPUTS["SKILLS"]:
+                (target / (name + ".tar.gz")).touch()
+
+        self.assertEqual(len(INPUTS["SKILLS"]), 28)
+        with Cache(self.cache, False) as cache, patch("subprocess.run", side_effect=prepare) as call:
+            cache.store(path, b"raw", files[path][1])
+            P["check_skills"](cache, files, self.work)
+            call.assert_called_once()
+
+    def test_download_error_hides_remote_text(self):
+        files = {"apps/one": ("https://example.invalid/?secret", "0" * 64)}
+        with Cache(self.cache, False) as cache, patch.object(Cache, "fetch", side_effect=OSError("secret")):
+            with self.assertRaises(P["InvalidInput"]) as raised:
+                P["download"](cache, files, "apps/one")
+            self.assertNotIn("secret", str(raised.exception))
+
+    def test_unsafe_cache_prevents_download(self):
+        for name in ("apps", "components"):
+            (self.cache / name).symlink_to(self.work)
+            with patch.object(Cache, "fetch", side_effect=AssertionError) as fetch:
+                with self.assertRaises(P["InvalidInput"]):
+                    self.invoke("agent", False)
+                fetch.assert_not_called()
+            (self.cache / name).unlink()
