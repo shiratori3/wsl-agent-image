@@ -15,14 +15,34 @@ COMMITS = {
 }
 
 # 来自 git show b86471acf4c56ba95e8667a50e2bef62ded7a99b:<路径> | sha256sum。
-# 仅替换这五个共用文件的原始字节摘要；Core 选材、许可和提交锁仍由当前代码计算。
+# 仅在历史复算时还原共享文件摘要。组件锁另须通过下方的完整 Core 投影检查。
 SHARED = {
+    "components.lock.json": "9f97e579ab0569904487ed500da9d461930495fef4e92118e8f23cf1fa9c073f",
     "assets/apps/provision.py": "561477a90000fcc0f93b7e3e4e200b3d38279165018908eaf6ac059003a0ddd3",
     "assets/apps/magpie-plugins.lock.json": "25b491ec0c58c1ff59d02488a8370b7b47f28c3f904bc13601cd8bfb7f8eb080",
     "lib/app_inputs.py": "944dd33a167047873b762490292c701464ac80f0878a8b6fdc2060082616d40e",
     "image.py": "3302ce9e18efa984b7091286fe3b66e0200915b273951c539663faed879c55cd",
     "lib/team.py": "9a93f2ddc106b1187fe6cdf3e85bc688642c5d153224156db2729d4382db14e3",
 }
+
+
+def _unique(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("组件锁存在重复键")
+    return result
+
+
+def _check_components(digest):
+    # 从 b86471a 的 packages 仅剔除当时明确属于选装的四项，再用 native_plan.digest 固定。
+    lock = json.loads((LIB.parent / "components.lock.json").read_bytes(), object_pairs_hook=_unique)
+    if (not isinstance(lock, dict) or set(lock) != {"packages", "clash_assets"}
+            or not isinstance(lock["packages"], dict) or not isinstance(lock["clash_assets"], dict)):
+        raise ValueError("历史 Core 组件锁结构不符")
+    optional = {"agy", "codex", "mihomo", "zashboard"}
+    core = {key: value for key, value in lock["packages"].items() if key not in optional}
+    if digest(core) != "6457ddc9cc4d173d060ce9e8047b18362e28da4a4f709378fa1cf23f01578f19":
+        raise ValueError("历史 Core 组件锁不符")
 
 
 def verify(record, projection):
@@ -46,10 +66,12 @@ def verify(record, projection):
         "lib/reproduce.sh", "lib/reproduce.py", "lib/system.lock", "lib/delivery_docs.py",
         "lib/upgrade_payload.py", "lib/system-cache.sh", "lib/native_inputs.py",
     )
+    sources = hashes(files)
+    _check_components(digest)
     core = digest({
         "backend": "docker-locked", "stage": "core", "distro": "debian-13", "architecture": "amd64",
         "baseline": sha(baseline["manifest"]("debian-13", "0" * 64)),
-        "sources": hashes(files) | SHARED, "system": inputs["inventory"]("baseline"),
+        "sources": sources | SHARED, "system": inputs["inventory"]("baseline"),
         "apps": inputs["inventory"]("core"), "bundles": inputs["bundles"](),
     })
     formal = dict(format="wsl-agent-docker-core-v1", backend="docker-locked", stage="core",

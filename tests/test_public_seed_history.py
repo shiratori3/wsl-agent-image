@@ -1,5 +1,6 @@
 """在临时源码副本中验证旧种子兼容范围，不依赖 Git、缓存或远端。"""
 
+import json
 from pathlib import Path
 import runpy
 import shutil
@@ -26,6 +27,50 @@ class HistoricalSeedTests(unittest.TestCase):
 
     def load(self):
         return runpy.run_path(str(self.root / "lib/public_seed.py"))
+
+    def test_optional_component_changes_keep_historical_identity(self):
+        path = self.root / "components.lock.json"
+        public = self.load()
+        original = public["approved"](PIN)
+        lock = json.loads(path.read_bytes())
+        for key in ("agy", "codex", "mihomo", "zashboard"):
+            lock["packages"][key]["version"] = "9.9.9"
+        lock["clash_assets"]["Country.mmdb"]["sha256"] = "1" * 64
+        path.write_text(json.dumps(lock))
+        self.assertEqual(public["approved"](PIN), original)
+
+    def test_component_link_rejected_before_parsing(self):
+        public = self.load()
+        path = self.root / "components.lock.json"
+        target = path.rename(self.root / "invalid.json")
+        target.write_text("not json")
+        path.symlink_to(target)
+        with self.assertRaisesRegex(ValueError, "原生输入审计拒绝"):
+            public["approved"](PIN)
+
+    def test_complete_core_component_is_still_live(self):
+        path = self.root / "components.lock.json"
+        raw = path.read_bytes()
+        public = self.load()
+        for field in ("version", "member", "license", "release", "url", "sha256", "download_sha256",
+                      "licenses", "extra", "missing", "unknown"):
+            with self.subTest(field=field):
+                lock = json.loads(raw)
+                packages = lock["packages"]
+                if field == "missing":
+                    del packages["chezmoi"]
+                elif field == "unknown":
+                    packages["new"] = {}
+                elif field == "licenses":
+                    packages["chezmoi"]["licenses"]["chezmoi.LICENSE"]["url"] += ".invalid"
+                else:
+                    packages["chezmoi"][field] = "altered"
+                path.write_text(json.dumps(lock))
+                with self.assertRaisesRegex(ValueError, "历史 Core 组件锁"):
+                    public["approved"](PIN)
+        path.write_bytes(raw.replace(b'"chezmoi":', b'"chezmoi": {}, "chezmoi":', 1))
+        with self.assertRaisesRegex(ValueError, "重复键"):
+            public["approved"](PIN)
 
     def test_only_original_registration_uses_historical_sources(self):
         for name in ("lib/app_inputs.py", "lib/team.py", "image.py", "assets/apps/provision.py",

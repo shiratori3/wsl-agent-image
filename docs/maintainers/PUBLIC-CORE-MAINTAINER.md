@@ -86,7 +86,9 @@ python3 -IB lib/rootfs_manifest.py compare "$WORK/LOCAL.json" "$WORK/COLAB.json"
 
 登记记录按实际后端绑定来源、目标、构建提交、后端配方和锁、Core 归档、投影配方与种子字节数和 SHA-256、OCI 清单摘要及维护者审核记录摘要。`docker-locked` 与 `mkosi-v26` 的身份和配方独立，不能互相借用结果或签核。维护者必须核对实际构建出处；摘要与结构校验不能证明该出处。审核记录应覆盖来源、结果、投影配方、许可与源码、发布依据及匿名回读；不能把最终登记摘要写回自身证据形成循环。审核记录不是第二个人的签名。
 
-已登记的 `b86471a` 种子由 [`public_seed_b86471a.py`](../../lib/public_seed_b86471a.py) 独立复算历史共享文件摘要、Core 结果与投影，并核对审核记录；历史配方不用于新投影或新登记。当前 Full 插件已更新，新运行层必须按当前锁生成并独立保存新摘要，不能复用旧运行层摘要。
+已登记的 `b86471a` 种子由 [`public_seed_b86471a.py`](../../lib/public_seed_b86471a.py) 独立复算历史共享文件摘要、Core 结果与投影，并核对审核记录；历史配方不用于新投影或新登记。历史复算先检查当前 `components.lock.json`：仅排除 `clash_assets` 和 `packages` 中的 `agy`、`codex`、`mihomo`、`zashboard`，其余完整条目按 `native_plan.digest` 与原提交比对，包含 chezmoi 的许可、入口和全部摘要。重复键、未知组件或 Core 变化均拒绝。通过后才使用原提交的整份文件摘要还原旧配方；新构建仍绑定当前完整锁。选装制品仍按当前锁预取和验收，不能用历史摘要代替。
+
+Full 运行层另按当前配方与独立可信摘要验收。仅改上述选装锁不改变运行层；修改插件或运行层配方后须重新生成并独立保存新摘要。
 
 外层登记格式仍为 `wsl-agent-public-seed-release-v2`。`result.format` 为 `wsl-agent-docker-core-v1` 时，后端是 `docker-locked`，用 `public_projection.docker_result(core_sha)` 复算；`wsl-agent-mkosi-result-v1` 对应 `mkosi-v26`。OCI 注解分别绑定 `backend`、后端配方、投影配方和结果摘要；`review_sha256` 位于外层登记而非结果内，避免循环绑定。无论哪个后端，维护者都须另行核实实际构建出处。
 
