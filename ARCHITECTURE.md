@@ -10,7 +10,7 @@
 
 下图和后续既有运维示例对应 Debian 13 Full，除非另有说明。Ubuntu 24.04 的 `ubuntu2404-agent` 有独立的基础归档、系统锁、静态工具锁和缓存。内部 `audit-noble` 和正式 `locked` 阶段在私有 staging 中验证系统包、工具和应用装配，再由 `team.py` 安装相应档位配置并以普通用户检查 `just -g` 导航。前者不写产品标记、不封包；后者成功收尾才写标记，供锁定复现时封包和验收。Ubuntu 不开放滚动构建，不能切换到 Debian 的基础镜像或锁；[17 件内部试装包](BUILD.md#ubuntu-完整试装包与复用)使用独立的 Ubuntu 便携 Zed 绑定。
 
-两产品三档均按锁装配 Lightpanda 1.0.11（AGPL-3.0），不放入公开瘦种子；其无头 CDP/Playwright 兼容性尚未实测。母版不预装 GUI 或 Chromium，Windows 宿主浏览器可通过 localhost 和 F12 调试，见[操作及验证边界](docs/INSTANCE.md#浏览器调试)。旧归档和已导入实例不会自动改变。
+两产品三档均按锁装配 Lightpanda 1.0.11（AGPL-3.0），不放入公开瘦种子。[断网 Core 客体](docs/maintainers/TESTING.md#断网-core-浏览器功能验收)已验证版本、回环页与 Playwright CDP，真实 WSL 环境尚未实测。母版不预装 GUI 或 Chromium，Windows 宿主浏览器可通过 localhost 和 F12 调试，见[操作及验证边界](docs/INSTANCE.md#浏览器调试)。旧归档和已导入实例不会自动改变。
 
 ## 从源码到实例
 
@@ -67,7 +67,7 @@ flowchart TD
 
 **内部基线不是 Core 产品。** 已有按发行版生成、核验和消费锁定系统基线的接口，绑定基础归档、系统锁和配方，使用独立可信摘要；详见[锁定系统基线](BUILD.md#锁定系统基线)。它与 Debian 的滚动系统缓存、Ubuntu `reuse` 的最终母版均独立。应用输入由 `lib/profiles.py` 按档位选择，缺少未选组件不应迫使获取它们；各档仍需装配、保留首次登录引导并分别验收。
 
-受限归档路径接受同产品、可信且未初始化的 Core 成品；Debian 另有[公开瘦种子入口](docs/maintainers/PUBLIC-CORE.md)，只认随可信源码登记的投影，当前登记为空。两者均不接受账号创建前的系统基线。通过独立摘要和当前源码校验后，按锁从只读缓存重建所选档位的应用与模板，保留系统、账号和 WSL 状态，不安装新系统。Full 另使用独立摘要绑定的共享运行层；Core、Agent 不接受该层。运行层只用本地锁定输入，在受限隔离中禁用 npm 生命周期，Better Paseo 使用已审固定配方，不使用旧 Full。它只作静态验收，不等同 Docker 动态导航或 WSL 服务实测。
+受限归档路径接受同产品、可信且未初始化的 Core 成品；Debian 另有[已登记公开瘦种子的缓存准备与离线装配](docs/maintainers/PUBLIC-CORE.md#补齐缓存并离线装配)，登记记录摘要与完整 Core 归档摘要不可混用。两者均不接受账号创建前的系统基线。通过独立摘要和当前源码校验后，按锁从只读缓存重建所选档位的应用与模板，保留系统、账号和 WSL 状态，不安装新系统。Full 另使用独立摘要绑定的共享运行层；Core、Agent 不接受该层。运行层只用本地锁定输入，在受限隔离中禁用 npm 生命周期，Better Paseo 使用已审固定配方，不使用旧 Full。静态验收不等同 Docker 动态导航或 WSL 服务实测；历史装配结果及限制见[实测范围](docs/maintainers/PUBLIC-CORE.md#实测记录与已知限制)。
 
 ### 默认组件清单
 

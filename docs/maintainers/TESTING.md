@@ -12,11 +12,25 @@
 
 `docker-locked` 投影另核对实际 Core 构建出处、锁、后端配方和独立 Core 摘要，再分别记录投影、OCI 和审核绑定；不得借用 `mkosi-v26` 的结果或签核。静态通过不证明出处或发布授权，也不自动授权 Colab。
 
-[源码附件](audit/debian-core-system.md#源码附件发布路径)与[公开种子上传](PUBLIC-CORE.md#公开包上传)均有离线检查，首次线上发布结果见[审核记录](audit/debian-core.md)。源码附件公开授权须在手动派发前取得；作业核对草稿后自动公开并匿名回读，公开后回读失败不能当作未公开。上传预检、正式授权、实际上传、登记及回读分别记录，任何一步都不代替其他步骤。
+[源码附件](audit/debian-core-system.md#源码附件发布路径)与[公开种子上传](PUBLIC-CORE-MAINTAINER.md#公开包上传)均有离线检查，首次线上发布结果见[审核记录](audit/debian-core.md)。源码附件公开授权须在手动派发前取得；作业核对草稿后自动公开并匿名回读，公开后回读失败不能当作未公开。上传预检、正式授权、实际上传、登记及回读分别记录，任何一步都不代替其他步骤。
+
+历史 Core Colab 装配成功，但与本地清单严格比较未完全一致；历史审核记录中的差异放行表述不应视为本次比较通过。Agent 未实测；Full 在 WSL2、Landlock ABI 7 下复用原缓存装配通过，用时 351 秒，未导入 WSL。具体差异和限制以[实测范围](PUBLIC-CORE.md#实测记录与已知限制)为准，不能推定空缓存公网预取、运行或服务验收通过。
 
 这些是静态检查，不执行 chroot 中 `just` 动态导航或 WSL，不能报告为 Docker 动态验收、WSL 服务或完整流程实机通过；普通账号输出须使用可信私有父目录。
 
 ## 开发验证
+
+对[独立预取入口](PUBLIC-CORE.md#补齐缓存并离线装配)的测试应使用本地替身，不请求真实上游。核对三档普通原件数分别为 21、28、62，各含额外两个固定提交的 Git bundle；仅 Full 选择 882 个 npm 内容对象。真实缓存只读验收可在仓库根执行：
+
+```bash
+set -euo pipefail
+for p in core agent full; do
+  python3 -IBS scripts/prefetch_public.py --profile "$p" \
+    --cache "$PWD/.tmp/debian13-agent-reproduce" --check-only
+done
+```
+
+记录缓存文件内容、属主、模式和修改时间的前后指纹，不能把缓存命中当作从空缓存下载成功。另按已发布摘要核对登记记录，并用外部可信 `RUNTIME_SHA256` 运行 `verify-runtime`；普通预取的技能裁剪、运行层生成和离线装配需分别验收。
 
 在源码根目录运行，Shell 语法检查按实际改动选择。完整测试会写入临时目录，部分用例会创建临时 Git 仓库和合成提交。不能创建仓库时不要运行全量发现；只检查目标可用[首页的两条静态检查命令](../../README.md#本地检查与预览)。验证实例命令解析时请将 `just`（Debian 13 为 1.40）放入 `PATH`，否则跳过该项测试：
 
@@ -71,7 +85,7 @@ powershell.exe -NoProfile -NonInteractive -File .\tests\test_prepare_wsl.ps1
 powershell.exe -NoProfile -NonInteractive -File .\tests\test_preview_wsl.ps1
 ```
 
-改 Windows 向导时，按[Windows 测试约定](../../BUILD.md#windows-测试隔离)准备隔离目录，保留 `Prepare-WSL.ps1`、`files/packages.json` 和 `tests/test_prepare_wsl.ps1` 的相对位置。分别用 Windows PowerShell 5.1 和 PowerShell 7 运行模拟测试。已有 WSL 或 `.wslconfig` 的机器用 `-Preview` 复查首次安装交互，不移走真实配置。
+改 Windows 向导时，按[Windows 测试约定](../../BUILD.md#windows-测试隔离)准备隔离目录，保留 `Prepare-WSL.ps1`、`files/packages.json` 和 `tests/test_prepare_wsl.ps1` 的相对位置。运行预览回归时，还需按原目录结构复制 `scripts/preview.ps1` 和 `tests/test_preview_wsl.ps1`。分别用 Windows PowerShell 5.1 和 PowerShell 7 运行模拟测试。已有 WSL 或 `.wslconfig` 的机器用 `-Preview` 复查首次安装交互，不移走真实配置。
 
 `tests/test_prepare_wsl_bat.py` 只检查启动命令、参数传递和退出码处理。双击 BAT 会启动真实 Windows 向导，检查系统组件时可能触发 UAC。实机测试使用含空格的隔离目录，确认进入同一菜单、退出不重复暂停。另用 `call` 配合隔离的同名测试脚本检查参数、返回码 `3010` 和调用方能否继续执行。测试前后核对 `Get-ExecutionPolicy -List`，不要为测试修改策略。
 

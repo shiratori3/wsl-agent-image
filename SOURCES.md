@@ -13,13 +13,13 @@
 本项目不对外分发预构建整包。现有制品的试装范围如下，不限制 Apache-2.0 授予的源码和文件使用、修改及再分发权利。
 
 - **Debian 13**：仅限原有内部试装，不转发整包或使用过的便携目录。
-- **Ubuntu 24.04**：仅限原获准者本人内部试装，不得分发。该限制也适用于已核验的 Ubuntu Zed 便携包。
+- **Ubuntu 24.04**：仅限原有内部试装许可指定的本人使用，不得分发。该限制也适用于已核验的 Ubuntu Zed 便携包。
 
-[Debian 13 公开分发审核](docs/maintainers/audit/debian-core.md)记录系统包、应用原件与待核事项。已公开的 Debian 瘦种子不含应用运行树或 Lightpanda，并非私有 Full 或完整 Core；普通用户可按[匿名拉取说明](docs/maintainers/PUBLIC-CORE.md)取得种子，按锁离线装配其余材料，生成原有三档。公开范围不扩展至装配后的整包。
+[Debian 13 公开分发审核](docs/maintainers/audit/debian-core.md)记录系统包、应用原件与待核事项；配套[源码 Release](https://github.com/shiratori3/wsl-agent-image/releases/tag/debian13-sources-4ec0643d6432)已公开并有历史匿名回读记录。已公开登记的 Debian 瘦种子不含应用运行树或 Lightpanda，并非私有 Full 或完整 Core；普通用户可按[补齐缓存并离线装配](docs/maintainers/PUBLIC-CORE.md#补齐缓存并离线装配)准备所选材料并生成原有三档。公开范围不扩展至装配后的整包。
 
 本项目由个人免费维护，非 Debian、Docker 或 Git 官方项目，也未获其背书。许可与来源按变更增量核对并保留证据；单人维护和复核不等于独立第三方审计，未核实事项仍需单独处理。
 
-两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），不纳入公开瘦种子。它是有兼容性限制的无头 CDP/Playwright 浏览器，尚未实测，不是图形浏览器。
+两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），不纳入公开瘦种子。它是用于自动化的无头浏览器，不是图形浏览器。[断网 Core 客体](docs/maintainers/TESTING.md#断网-core-浏览器功能验收)已验证版本、回环页与 Playwright CDP，真实 WSL 环境尚未实测。
 
 锁定记录见 [`provision.py`](assets/apps/provision.py) 和 [`app_inputs.py`](lib/app_inputs.py)：
 

@@ -19,7 +19,7 @@ bash build.sh [--distro debian-13|ubuntu-24.04] --verify-baseline DIR --baseline
 
 以下示例从 Linux amd64 上的源码根目录运行。先看[构建机要求](#准备构建机)。两个产品都可按锁复现，使用独立缓存。Ubuntu 不开放滚动构建。Debian 系统锁已离线裁减 138 包，现有 256 行、124 件 deb，保留 `libatomic1` 并标为 manual；Ubuntu 原本无 Chromium，系统锁不变。旧构建记录不代表当前源码已完成真实构建和验收。
 
-两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），但不将其放入公开瘦种子。它提供有兼容性限制的无头 CDP/Playwright 路径，不是图形浏览器，尚未实测。图形调试使用 [Windows 宿主浏览器](docs/INSTANCE.md#浏览器调试)。
+两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），但不将其放入公开瘦种子。[断网 Core 客体](docs/maintainers/TESTING.md#断网-core-浏览器功能验收)已验证版本、回环页与 Playwright CDP，真实 WSL 环境尚未实测。它不是图形浏览器，图形调试请使用 [Windows 宿主浏览器](docs/INSTANCE.md#浏览器调试)。
 
 - `--reproduce OUT`：10 件基础包，含未初始化 RootFS、向导、两份清单、升级程序和四份说明，不收集 Windows 安装附件。清单登记附件不等于附件已随包提供。
 - `--reproduce-full OUT`：在同一产品的基础包上加 7 件。两个 WSL MSI、Dashboard ZIP、Windows Terminal、Zed 安装包及 Linux 服务端这 **6 件**可按锁自动下载。**第七件**是已审的目标专属 Zed 便携 ZIP，不自动下载或制作。先放入对应 Windows 缓存；缺件时保留已验下载并停止。`--windows-offline` 只能跟在完整模式的输出目录后，要求 7 件齐全，仅让附件准备容器断网，不约束拉取 Docker 镜像、获取 Linux 输入或 npm 构建。
@@ -31,11 +31,11 @@ bash build.sh [--distro debian-13|ubuntu-24.04] --verify-baseline DIR --baseline
 
 root 入口的缓存后缀为 `-reproduce-root-windows/`。表中是校验所需的文件名，**本项目不提供预制 Zed 便携 ZIP**。完整构建前须确认重封装权限，按目标[自行制作](#自行制作同版-zed-便携包)并[核验或重绑摘要](#审核与绑定)。同一版本的两种 ZIP 不能改名互用。
 
-Ubuntu Full 使用独立的 18 项官方模板基线，不含 Debian 旧历史；已核验的 Ubuntu 便携包仅限原获准者本人内部试装，不得分发。自有源码的 [Apache-2.0 许可](LICENSE)不替代第三方软件或整包的分发许可。参阅[验证状态](README.md#发行版与当前状态)和[来源与许可范围](SOURCES.md)。
+Ubuntu Full 使用独立的 18 项官方模板基线，不含 Debian 旧历史；已核验的 Ubuntu 便携包仅限原有内部试装许可指定的本人使用，不得分发。自有源码的 [Apache-2.0 许可](LICENSE)不替代第三方软件或整包的分发许可。参阅[验证状态](README.md#发行版与当前状态)和[来源与许可范围](SOURCES.md)。
 
 ### 锁定系统基线
 
-`--build-baseline` 按所选发行版构建未初始化的内部系统基线，输出目录须不存在；它不是可导入的 Core 成品。生成后记录输出的 `BASELINE_SHA256`，通过独立可信渠道保管与传递，而不是从同目录文件推导信任值。以下命令仅示例参数，需在获准的可信 Linux amd64 Docker 构建环境中执行；输出放在[本轮工作目录](#临时输出与正式交付)。
+`--build-baseline` 按所选发行版构建未初始化的内部系统基线，输出目录须不存在；它不是可导入的 Core 成品。生成后记录输出的 `BASELINE_SHA256`，通过独立可信渠道保管与传递，而不是从同目录文件推导信任值。以下命令适用于可信的 Linux amd64 Docker 构建环境；输出放在[本轮工作目录](#临时输出与正式交付)。
 
 ```bash
 BASELINE="${WORK:?}/debian13-system"
@@ -54,9 +54,9 @@ python3 -IB image.py verify --distro debian-13 --profile core "$OUT/files/debian
 
 如需在 GitHub Actions 手动试构建、审批后将原始文件保存到私有 GHCR，或在 Colab 按独立摘要只取 Core，见[私有种子操作手册](docs/maintainers/SEEDS.md)。配置工作流不等于已授权上传、发布或使用云端运行时。
 
-已登记的 Debian 13 公开瘦种子不是完整 Core，不含应用运行树或 Lightpanda，也不等于私有 Full。普通用户离线按锁装配其余所选材料，再生成原有三档；不会恢复 Chromium、OpenH264 或其专属依赖。[公开种子路径](docs/maintainers/PUBLIC-CORE.md)区分已登记记录摘要与未发布可信种子归档摘要；二者都不能套用下文完整 Core 的 `--seed-sha256`。
+已登记的 Debian 13 公开瘦种子不是完整 Core，不含应用运行树或 Lightpanda，也不等于私有 Full。普通用户先按[补齐缓存并离线装配](docs/maintainers/PUBLIC-CORE.md#补齐缓存并离线装配)准备所选材料，再生成原有三档；不会恢复 Chromium、OpenH264 或其专属依赖。已登记记录摘要与未发布可信种子归档摘要不同，二者都不能套用下文完整 Core 的 `--seed-sha256`。[实测范围](docs/maintainers/PUBLIC-CORE.md#实测记录与已知限制)不等于三档均已实机验收。
 
-`docker-locked` 路线以 `bash build.sh --distro debian-13 --profile core --reproduce OUT` 所生成的未初始化 Core 为输入，以独立可信的 Core 归档摘要投影；实际构建出处仍须维护者核对。其后端配方、锁、Core 归档、投影、OCI 和审核绑定独立于既有 mkosi v26 路线。未登记消费使用 `--public-seed-sha256`；它与已登记的 `--public-release-sha256`、完整 Core 的 `--seed-sha256` 严格互斥，不能代替发布或云端授权。命令和本地、Colab 示例见[公开种子手册](docs/maintainers/PUBLIC-CORE.md#未登记种子的本地或-colab-消费)；文档不代表真实构建或实机验收。
+`docker-locked` 路线以 `bash build.sh --distro debian-13 --profile core --reproduce OUT` 所生成的未初始化 Core 为输入，以独立可信的 Core 归档摘要投影；实际构建出处仍须维护者核对。其后端配方、锁、Core 归档、投影、OCI 和审核绑定独立于既有 mkosi v26 路线。未登记消费使用 `--public-seed-sha256`；它与已登记的 `--public-release-sha256`、完整 Core 的 `--seed-sha256` 严格互斥，不能代替发布或云端授权。命令和本地、Colab 示例见[未登记种子测试](docs/maintainers/PUBLIC-CORE-MAINTAINER.md#未登记种子的本地或-colab-消费)；文档不代表真实构建或实机验收。
 
 ### 受限无特权归档路径
 
@@ -75,6 +75,8 @@ python3 -IB image.py verify --distro debian-13 --profile core \
 此路径只读缓存中的 `apps/`、`components/` 和 Full 所需的 `skills/`，不回落到网络；按锁在本地重建所选应用、许可证和受管模板，包括 Agent 的选装材料，保留种子中的系统、账号和 WSL 状态，不安装新系统。输出同名归档的 10 件基础包。Full 不使用旧 Full 归档作输入，也不信任未锁定的上游运行产物；默认 Docker 构建路径不变。
 
 #### Full 共享运行层
+
+使用 Debian 13 公开瘦种子时，先按[分档预取与离线装配](docs/maintainers/PUBLIC-CORE.md#补齐缓存并离线装配)用 `scripts/prefetch_public.py` 准备原件。`--check-only` 只读核对该档缓存，不生成运行层。下文示例使用的则是未初始化的完整 Core 归档，两种种子不能混用信任参数。
 
 Full 另需从本地锁定输入生成并校验共享运行层；`core`、`agent` 不接受运行层参数。生成需普通账号、Linux x86_64、Landlock ABI 至少 6 和 `libseccomp.so.2`。使用 Debian 系的动态加载器及库路径；隔离建立失败即停止，不能裸跑。运行层固定为 Linux x86-64 glibc，绑定 Node 22.23.1（模块 ABI 127）和 24.22.2（模块 ABI 137），两者均支持 N-API 10。运行层仅存放 Paseo、DSH 的 npm 运行树及 Better Paseo 两份归档和 `runtime.json`。双 Node、Magpie、模型、技能等仍从本地锁定缓存重建，不从旧 Full 提取。
 

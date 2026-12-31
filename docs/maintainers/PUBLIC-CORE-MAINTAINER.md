@@ -1,0 +1,141 @@
+# Debian 公开瘦种子维护手册
+
+面向维护者：先看[普通用户的匿名拉取与装配](PUBLIC-CORE.md#匿名拉取)，再按需查阅[下载校验与中断处理](#下载校验与中断处理)、[未登记种子消费](#未登记种子的本地或-colab-消费)、[同底座结果比较](#同底座结果比较)、[信任与投影](#信任与投影)和[公开包上传](#公开包上传)。
+
+## 消费与实测背景
+
+Debian 13 amd64 瘦种子已发布到 `ghcr.io/shiratori3/wsl-agent-image-core-public`，是系统底座，不能直接导入 WSL。公开消费前通过独立可信渠道确认登记记录摘要，并对照[登记表](../../lib/public_seed.py)和[审核记录](audit/debian-core-b86471a.json)；[对应源码 Release](https://github.com/shiratori3/wsl-agent-image/releases/tag/debian13-sources-4ec0643d6432) 提供约 592 MiB 的 Debian 源码原件，装配时无需下载。登记摘要不是令牌或种子归档摘要：
+
+```bash
+RELEASE_SHA=8a0934719b9bd641923fa6e2d3c7db2dd52cfc0eb07109d3d3bd8edf9a154fbf
+```
+
+Linux x86-64 或 WSL2 的本地磁盘需要可信源码（含 `scripts/prefetch_public.py`）、Python 3.11+、系统 CA、Git、GNU `mv` 和 `gzip` 及可用的 `/proc`。从设置摘要、拉取到装配均在仓库根以同一普通用户执行；工作目录须本人所有、无链接、无并发写入，目标不存在，验证后的种子权限为 `0600`。不需要 Docker、GitHub 账号或 PAT。预取需要联网，但不下载系统包或生成运行层，也不需要宿主 Node 或 npm；`--check-only`、装配和验收不联网。
+
+缓存使用空目录或 Debian 13 专用缓存，建议权限 `0700`，路径不经过符号链接且禁止其他人写入，不与 Ubuntu 缓存或 Windows 附件混用。补齐 Git 需要 `/usr/bin/git` 和 `/usr/bin/prlimit`。写入原件要求本地文件系统支持 `O_TMPFILE` 和通过 `/proc/self/fd` 无覆盖链接发布；Git 和技能裁剪子进程还须能通过 `/proc/<父进程 PID>/fd/` 访问持锁的暂存区。不支持时停止，不改用共享盘或放宽系统访问限制。
+
+Core 需要 21 件普通原件及两个固定提交的 Git bundle；Agent 增加 7 件，含四份许可或通知。两档不需要生成 Full 运行层。Lightpanda 从缓存装入，不在公开种子中。输出目录必须为新目录，任一步失败都不要沿用旧输出。Full 仅限本地自用，请勿对外分发成品；其运行层生成需要 Linux x86-64、glibc、Debian 系库路径、`libseccomp.so.2` 及实际可用的 Landlock ABI ≥ 6（上游 Linux 6.12 起）。WSL2 也要检查实际内核能力，不得关闭隔离绕过检查。运行层仅含两份运行归档和清单，不能代替其余原件缓存；生成后应检查日志并独立保存 `RUNTIME_SHA256`，不能从待验目录临时计算可信值。详见[共享运行层](../../BUILD.md#full-共享运行层)。
+
+使用 Colab 时选择自己的独占 CPU 运行时和本地磁盘，不挂载 Drive，不传入 Secrets；默认 root 时先切换到普通账号。不同 `!` 命令不会保留 Bash 变量，可将摘要、拉取和装配命令放在同一个 `%%bash` 单元。先确认有权向该平台提供源码、缓存和种子。结束前保存所需成品、日志和清单，独立核对下载文件的摘要，不只看终端输出；无论成功与否，最后停止运行时并确认会话结束。
+
+- **Core · Colab**：使用提交 `4d88c38` 和旧入口 `lib/public_projection.py prefetch`，从匿名拉取到导出清单约 5 分钟。两端各有 28,562 个成员，28,558 项一致。严格比较未通过：Zinit 的两套不同名 Git pack 各含 `.pack`、`.idx`、`.rev`，共 6 条路径，另有应用 `SHA256SUMS` 一处差异。未取回云端校验表原件，不能断言其差异由重打包导致。
+- **Full · WSL2**：提交 `4d88c38` 在 Landlock ABI 7 下复用已有原件缓存，从生成运行层到装配、静态验收和导出清单共约 5 分 51 秒，全程未使用 Docker。未从空缓存联网预取，也未导入 WSL 验证运行情况。受管文件变化后须用新源码重新装配和验收。
+- **尚未验证**：Agent 和新预取器 `scripts/prefetch_public.py` 的公网流程。旧入口只支持 Core。相关 KVM 和断网客体 CI 均为零制品试构建；历史输出摘要不能代替真实底座、正式构建结果或签核。
+
+当时的 Colab 标准 CPU 运行时使用 Linux 6.6，上游内核仅支持 Landlock ABI 3，不能假定可以生成 Full 运行层。静态核验和装配可以使用独立可信的运行层，但不等于在该环境从零生成。不要把私有运行层上传到公共运行时。
+
+### Full 预取内容
+
+Full 比 Agent 多 12 件应用、模型和许可、19 件组件原件及 3 份技能快照，共 62 件普通原件，另有两个 Git bundle 和 882 个按 SHA-512 去重的 npm 原件。
+
+预取器从已校验的 Better Paseo 源码读取第三份锁，与 Paseo、DSH 的锁一起筛选 Linux x64 glibc 生产依赖。Python 直接下载 tarball 到 `apps/npm/_cacache/content-v2/sha512`，不运行 `npm ci`、生命周期脚本或插件。三份技能快照在私有暂存区离线裁剪并检查 28 个派生包，随后清理；正式装配会再次裁剪。`--check-only` 不生成技能包，遇到缺失、损坏或不安全的缓存项会报错，不会覆盖文件。
+
+### 下载校验与中断处理
+
+客户端向固定 GHCR token 端点申请只读权限，不读取 PAT、Docker 登录态或 `.netrc`；只允许预定的 blob 跳转且不携带认证头。客户端重建并逐字节比较 OCI 清单，按登记的大小和 SHA-256 接收唯一的 `debian13-public-seed.tar.gz`，静态复核标记、账号、模板、系统包、属主及通知。核验成功才写入最终目录，不解包或执行归档。
+
+单次下载遇断流等瞬态错误最多重试三次，每次重新取得匿名授权和跳转地址。非零偏移只接受精确匹配的 `206` 范围响应，最终仍核对完整长度和 SHA-256。不能跨进程续传；中断后先确认没有活动进程，只清理自己此次创建的暂存文件。
+
+### 未登记种子的本地或 Colab 消费
+
+以下仅用于测试**未发布、可信**的瘦种子。普通用户复现公开版本请用[匿名拉取](PUBLIC-CORE.md#匿名拉取)。测试前从独立可信渠道取得种子归档 SHA-256（`SEED_SHA`），核实来源与实际构建出处，不要从待验同目录文件建立信任。使用自己的独占 Colab 运行时前，请确认你有权将源码、缓存和种子交给该平台。装配不能以 root 运行；输出父目录须本人所有、无链接且禁止组或其他人写入，目标不存在。
+
+在源码根运行；`WORK` 为绝对路径，`$WORK/projected/debian13-public-seed.tar.gz` 是可信种子普通文件。下例复用已有的 Debian 缓存；若使用前面的独立工作区，改用 `cache="$WORK/cache"`。缺件时用 `python3 -IBS scripts/prefetch_public.py --profile core --cache "$cache"` 联网补齐；装配本身不联网：
+
+```bash
+set -euo pipefail
+cache="$PWD/.tmp/debian13-agent-reproduce"
+python3 -IBS image.py archive --distro debian-13 --profile core \
+  --seed "$WORK/projected/debian13-public-seed.tar.gz" \
+  --public-seed-sha256 "$SEED_SHA" --cache "$cache" --output "$WORK/core-local"
+python3 -IB image.py verify --distro debian-13 --profile core \
+  "$WORK/core-local/files/debian13-agent.tar.gz"
+```
+
+三种信任参数严格互斥：`--seed-sha256` 绑定原名完整 Core 归档；`--public-release-sha256` 绑定已登记公开记录；`--public-seed-sha256` 只绑定瘦种子归档字节。限未发布验收是使用约定：本地摘要入口不查询登记表，无法判断相同字节是否已发布。公开消费须走登记入口。静态校验不证明构建出处、实际运行或分发权，也不授权 GHCR 发布或云端运行。
+
+归档装配内部生成的 `licenses.tar.gz` 已固定 gzip `mtime=0`，无需额外命令；这不保证最终成品逐字节相同。
+
+## 同底座结果比较
+
+本地和 Colab 应使用**同一真实底座**、相同源码锁、档位和可信输入，分别对各自生成的归档运行匹配的 `image.py verify`。记录两端 Git、Python 版本及装配用户的 UID/GID。Git 锁定的是提交，不是 bundle 原始字节；重打包可能影响 `SHA256SUMS`，这类差异不能忽略。
+
+两端各自在新工作目录下导出（`SIDE` 对应 `LOCAL` 或 `COLAB`，`ARCHIVE` 为已验收归档）。确认清单可以共享后，只传递清单，不传镜像。将两份清单放在可信端的同一私有目录再比较：
+
+```bash
+set -euo pipefail
+set -C
+python3 -IB lib/rootfs_manifest.py export "$ARCHIVE" > "$WORK/$SIDE.json"
+# 两份清单均已就位后，仅在可信端执行：
+python3 -IB lib/rootfs_manifest.py compare "$WORK/LOCAL.json" "$WORK/COLAB.json"
+```
+
+比较路径、类型、内容摘要、大小、权限、数值属主及链接目标。仅对 Zinit 和 Powerlevel10k 的 `.git/index`，检查 Git v2 文件头、条目边界和尾部校验和后，在内存中忽略每条记录前 24 字节的 `ctime`、`mtime`、设备号和 inode。其余条目和扩展字节均计入摘要，不改写索引，也不代替 Git 完整性检查。
+
+`PASS` 表示清单一致；差异返回非零并报告总数及前 20 项。工具不比较 tar 顺序、成员时间戳、扩展属性、ACL 或 gzip 封装。压缩归档不要求同一 SHA-256；比较通过也不证明 WSL 启动、应用兼容性、来源或分发许可。
+
+## 信任与投影
+
+以下供维护者使用。首个公开种子的构建提交为 `b86471a`，后端为 `docker-locked`。从头构建 Debian 或 Ubuntu 请走 [Docker 构建入口](../../README.md#从源码构建)。
+
+本项目由个人免费维护，不是 Debian、Docker 或 Git 官方产品，也未获其背书。公开前须核对[系统与许可基线](audit/debian-core.md)，分别获得正式构建和公开上传授权。Full 仍为私有，现有[预构建制品试装限制](../../SOURCES.md#预构建制品的试装范围)不变。不要把既有私有包改为公开：GitHub 公开容器包后不能改回私有。
+
+仅认独立预留的 `ghcr.io/shiratori3/wsl-agent-image-core-public`、`debian-13/amd64/public-seed`。瘦种子由可信、未初始化的 Debian Core 投影而来，保留系统、账号骨架和项目配置，移除应用运行树及 Lightpanda 等应用原件；不是可直接导入的 RootFS，也不是第四档。公开路线不使用[私有种子工作流](SEEDS.md)的凭据或审批机制。
+
+维护者核对 Git 来源、构建提交、锁、结果、投影差异、许可及源码提供方式，记录证据并固定摘要。使用者先通过可信渠道取得完整源码和锁，再从独立于 GHCR 的可信渠道取得登记记录 SHA-256。`APPROVED_RELEASES` 只接受该外部摘要唯一匹配的本地登记；不接受任意 URL、标签或外部记录文件。下载器不判断法律结论、不代替 Git 验签。撤销须更新登记及外部固定值，离线旧副本不会自动得知。
+
+登记记录按实际后端绑定来源、目标、构建提交、后端配方和锁、Core 归档、投影配方与种子字节数和 SHA-256、OCI 清单摘要及维护者审核记录摘要。`docker-locked` 与 `mkosi-v26` 的身份和配方独立，不能互相借用结果或签核。维护者必须核对实际构建出处；摘要与结构校验不能证明该出处。审核记录应覆盖来源、结果、投影配方、许可与源码、发布依据及匿名回读；不能把最终登记摘要写回自身证据形成循环。审核记录不是第二个人的签名。
+
+外层登记格式仍为 `wsl-agent-public-seed-release-v2`。`result.format` 为 `wsl-agent-docker-core-v1` 时，后端是 `docker-locked`，用 `public_projection.docker_result(core_sha)` 复算；`wsl-agent-mkosi-result-v1` 对应 `mkosi-v26`。OCI 注解分别绑定 `backend`、后端配方、投影配方和结果摘要；`review_sha256` 位于外层登记而非结果内，避免循环绑定。无论哪个后端，维护者都须另行核实实际构建出处。
+
+### Docker 锁定 Core 投影
+
+真实构建和运行地点各须另获授权；在可信 Linux amd64 Docker 构建环境中，使用私有工作目录 `$WORK`，输出目录事先不得存在：
+
+```bash
+set -euo pipefail
+bash build.sh --distro debian-13 --profile core --reproduce "$WORK/docker-core"
+python3 -IB image.py verify --distro debian-13 --profile core \
+  "$WORK/docker-core/files/debian13-agent.tar.gz"
+python3 -IBS lib/public_projection.py project \
+  --core "$WORK/docker-core/files/debian13-agent.tar.gz" \
+  --core-sha256 "$CORE_SHA" --output "$WORK/projected"
+```
+
+`WORK` 和 Core 路径须为绝对路径；`CORE_SHA` 是独立可信渠道确认的 Core **归档** SHA-256。维护者还须核对实际构建来源、源码提交、Docker 锁定配方与输入、未初始化状态及输出，不能从同目录自报摘要推定来源。项目不接受把已登录实例或系统基线当 Core。输出的种子摘要须在审阅后独立保管；非发布用途亦需明确可信来源。
+
+### 既有 mkosi v26 投影
+
+旧入口不变。另获授权后，在可信源码根以普通用户对正式 Core 结果投影。`SOURCE_DIR` 含 `mkosi-result.json`、`core.tar.gz`，`RESULT_SHA` 是独立核准的结果记录摘要；输出父目录应私有，目标须不存在：
+
+```bash
+set -euo pipefail
+python3 -IBS lib/public_projection.py project --source "$SOURCE_DIR" \
+  --result-sha256 "$RESULT_SHA" --output "$WORK/projected"
+```
+
+[投影器](../../lib/public_projection.py)校验完整 Core 的系统锁、账号、配置和属主，移除应用运行树、相关链接、许可和源码包，使用 `debian13-public-seed-v2` 标记并补入 Docker 七份许可与通知原文。两产品不装 Chromium，也不在装配时恢复。核对候选范围及实际源码提供方式后才考虑发布；不要公开整个工作目录。
+
+## 公开包上传
+
+公开上传入口 `scripts/push_public_seed.py` 仅针对独立公开包，不使用或改变私有包的可见性、凭据及权限。维护者先核实授权、构建出处、后端结果、投影、许可与[源码附件](audit/debian-core-system.md#源码附件发布路径)，按独立可信摘要执行离线预检。预检会在 `.tmp/` 私有暂存区复制种子，不上传。`SEED_SHA` 是种子归档摘要，`CORE_SHA` 是可信 Docker Core 归档摘要，`COMMIT` 是构建源码完整提交：
+
+```bash
+python3 -IBS scripts/push_public_seed.py \
+  --seed "$SEED" --seed-sha256 "$SEED_SHA" --revision "$COMMIT" \
+  --core-sha256 "$CORE_SHA" --chunk-mib 4 --timeout 60 --retries 3 --dry-run
+```
+
+mkosi 路线以 `--result "$RESULT" --result-sha256 "$RESULT_SHA"` 替换 `--core-sha256 "$CORE_SHA"`，两种来源互斥；`RESULT_SHA` 绑定可信结果记录，不是 Core 或种子归档摘要。预检不读令牌、不联网，不是上传成功或发布许可。正式上传须另获明确授权，仅在本地交互终端隐藏输入令牌或通过管道使用 `--token-stdin`；不得把令牌写入命令参数、日志或文档。按摘要核对结果，并按登记流程另行匿名回读；失败不得表述为未发生上传或已通过验收。不要因权限或能力不明改写私有包。
+
+分片范围为 1–4 MiB，默认 4 MiB。实测 GHCR 拒绝 8 MiB 的 PATCH（HTTP 416），同样的 `Content-Range` 格式下连续两个 4 MiB 分片均获确认。416 日志中的范围、最小长度和错误分类仅供诊断，不作为续传依据。
+
+`--timeout` 为每次套接字操作的超时秒数，`--retries` 限制每个对象的恢复次数。只在当前进程内按服务端确认的偏移续传，不持久化会话地址。偏移不明或倒退、摘要不符、重定向或不能确认清单写入时停止，先核对远端状态。工具不设置包可见性。
+
+### 维护者首次匿名回读
+
+新版本登记前不能用[匿名拉取](PUBLIC-CORE.md#匿名拉取)中的 `scripts/pull_public_core.py`，也不要创建临时登记。取得授权且确认独立包公开后，在不带写入凭据的环境中使用[匿名只读客户端](../../lib/public_seed_registry.py)的 `PublicRegistry`：
+
+1. 从已审核的构建提交、结果、大小与种子摘要复算 `public_seed.manifest(...)`。其 SHA-256 必须与上传前独立留存的清单摘要及上传回执一致。按该摘要调用 `manifest`，逐字节比对响应。
+2. 在空的 `0700` 私有目录，用 `download` 分别按已核准的摘要与大小取回配置和种子。核对配置恰为 `{}`，按种子独立摘要执行 `public_projection.verify`；不执行下载内容。
+3. 保存脱敏回读结果及对应源码公开下载证据，复核后计算 `review_sha256`，最后登记并独立发布登记摘要。这项检查不授予消费资格；任何一步失败都不登记。

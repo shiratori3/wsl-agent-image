@@ -1,12 +1,14 @@
 # WSL Agent Image
 
-从 Debian 13 或 Ubuntu 24.04 的官方 amd64 归档构建 WSL 2 开发环境。
-在 Linux 上准备一次，分别在 Windows 上导入；每个实例首次启动时再设置密码、代理和开发工具。
+把常用的命令行工具、开发环境和 AI 编程助手打包成可重复导入的 WSL 2 镜像。选 Debian 13 或 Ubuntu 24.04，在 Linux 上构建一次，就能在 Windows 上创建多个独立实例。每个实例首次启动时再设置密码、代理和工具账号。
 
-这是个人维护的免费非官方项目，与 Debian、Docker 或 Git 等上游项目无隶属关系，也未获得其背书。“官方”仅指对应上游来源或本项目维护的模板，不表示上游认可本项目。维护者按变更增量审核，记录证据与未核实项；单人审核不等同于独立第三方审计或完整安全保证。
+**选一条适合你的路线：**
 
-**这里是构建源码，不是开箱即用的安装包。** `files/` 只有清单，没有 RootFS、MSI 或 Zed 便携包。
-不要把源码目录的 BAT 当成完整交付入口，也不要从已经登录的实例制作母版。
+1. **没有本地 Linux**：在自己的独占 Colab CPU 运行时，用普通账号[装配 Debian 13 Core 或 Agent](docs/maintainers/PUBLIC-CORE.md)，不需要 Docker 或 GitHub 个人访问令牌（PAT）。
+2. **有 Linux 或 WSL2，不想装 Docker**：用[公开瘦种子](docs/maintainers/PUBLIC-CORE.md)装配 Debian 13 的 Core、Agent 或 Full。只有生成 Full 运行层需要 Landlock ABI ≥ 6（上游 Linux 6.12 起）。
+3. **有 Linux 和 Docker**：从 Debian 或 Ubuntu 的官方 amd64 归档[完整构建镜像](#从源码构建)，不依赖公开瘦种子。
+
+公开提供项目源码、Debian 13 瘦种子和[对应源码 Release](https://github.com/shiratori3/wsl-agent-image/releases/tag/debian13-sources-4ec0643d6432)。瘦种子是系统底座，不能直接导入 WSL。**Full 和预构建整包不对外分发。** 已有交付包？直接看 [Windows 导入与首次配置](#拿到交付包)。
 
 [本地检查与预览](#本地检查与预览) · [拿到交付包](#拿到交付包) · [从源码构建](#从源码构建) · [安全与隐私](#安全与隐私) · [文档导航](#文档导航)
 
@@ -20,13 +22,15 @@
 | 导入文件 | `files/debian13-agent.tar.gz` | `files/ubuntu2404-agent.tar.gz` |
 | 构建方式 | 按版本锁复现；另有滚动 APT 维护流程 | 仅按独立版本锁复现 |
 | 浏览器 | Lightpanda 无头自动化；Windows 浏览器和 F12 图形调试 | Lightpanda 无头自动化；Windows 浏览器和 F12 图形调试 |
-| 已验证 | 目标预检、合成归档封包与校验 | 目标预检、合成归档封包与校验；另有[基础包构建和离线验收记录](BUILD.md#ubuntu-历史验证记录) |
+| 已验证 | 目标预检、合成归档封包与校验；锁定 Docker Core 构建、公开瘦种子发布与匿名回读；Colab 免 PAT 装配 Core、本机 WSL2 无 Docker 装配 Full；断网客体 Lightpanda 回环页与 CDP 验收 | 目标预检、合成归档封包与校验；另有[基础包构建和离线验收记录](BUILD.md#ubuntu-历史验证记录) |
 | 预构建整包 | 不对外分发 | 不对外分发 |
+
+Colab 的 Core 实测使用旧预取入口，跨端严格比较仍有 7 处路径差异。WSL2 的 Full 实测复用了本机缓存。Agent 和新预取器的公网流程尚未实测，详见[实测记录与已知限制](docs/maintainers/PUBLIC-CORE.md#实测记录与已知限制)。
 
 两个产品各有系统锁、缓存、升级基线和 Zed 便携包绑定，不能混用。
 Ubuntu 的 `just` 1.60.0 和 `dust` 1.2.8 使用独立的[静态工具锁](COMPONENTS.md#ubuntu-独立工具)，不由 APT 更新。
 
-两产品三档均按锁装配 Lightpanda 1.0.11（AGPL-3.0）；它用于无头 CDP/Playwright 自动化，有兼容性限制，尚未实测，不是图形浏览器。母版不预装 GUI，人工图形网页调试使用 Windows Chrome 和 F12。旧实例不会自动移除已有浏览器。
+两产品三档均按锁装配 Lightpanda。[断网 Core 客体](docs/maintainers/TESTING.md#断网-core-浏览器功能验收)已验证版本、回环页与 Playwright CDP，真实 WSL 环境尚未实测。母版不预装 GUI，图形调试请用 Windows Chrome 和 F12。旧实例不会自动移除已有浏览器。
 
 两种发行版均未完成当前 17 件完整包从零构建到部署的端到端验证。
 Windows 安装、WSL 导入、首次初始化、服务自启、Zed 连接、浏览器和输入法仍需[实机验收](docs/maintainers/TESTING.md#验收最终交付包)。
@@ -36,13 +40,11 @@ Windows 安装、WSL 导入、首次初始化、服务自启、Zed 连接、浏�
 
 构建支持 `core`、`agent`、`full` 三种应用档位，省略 `--profile` 时保持 `full`。以下表格描述 **Full**；Core 和 Agent 的范围、系统 Docker 默认行为及基线信任边界见[系统基线与应用配置](ARCHITECTURE.md#系统基线与应用配置的边界)。10 件基础包与 17 件完整包仅区分 Windows 附件，不选择档位。
 
-私有 Full 与已公开的 Debian 13 瘦种子不是同一制品：后者可匿名拉取，不是完整 Core，不含应用运行树或 Lightpanda；普通用户按锁离线装配所选材料，生成原有三档。详见源码内的[公开拉取说明](docs/maintainers/PUBLIC-CORE.md)；整包试装范围不变。
-
 | 层次 | 内置或默认启用 | 需要另行操作 |
 | --- | --- | --- |
 | 系统 | systemd、Docker CE、Zsh、tmux、just、chezmoi | 首次设置 `root` 与日常账号 `agent` 的密码 |
 | 工具链 | mise、Node 22.23.1、pnpm、Bun、uv、RTK 1.3.0 | DSH 自带 Node 24.22.2，不替换终端默认版本 |
-| 无头浏览器 | Lightpanda 1.0.11（AGPL-3.0），用于无头 CDP/Playwright 自动化，不进入公开瘦种子 | 按需启动；有兼容性限制，尚未实测 |
+| 无头浏览器 | Lightpanda 1.0.11（AGPL-3.0），用于无头 CDP/Playwright 自动化，不进入公开瘦种子 | 按需启动；有兼容性限制，真实 WSL 尚未实测 |
 | 编程与会话 | OpenCode 2.4.5、DSH 0.2.2-rc.5、Paseo 0.22.4、Better Paseo 1.11.0 | 登录自己的服务账号，按需配置 MCP 授权 |
 | Magpie | CLI 0.1.7897、AstrLink Guard 本地脱敏、[28 项技能](assets/apps/README.md#magpie-skills) | 使用前检查各技能的运行依赖 |
 | Magpie 社区插件 | Qoder、Trae（含 Trae CN）、WorkBuddy、商汤小浣熊 | 按需登录，镜像不含供应商登录态 |
@@ -69,6 +71,8 @@ flowchart LR
 选项 `5` 只升级指定范围的命令和配置，不升级操作系统或应用本体。
 
 ## 拿到交付包
+
+源码目录的 `files/` 只有清单，不含 RootFS、MSI 或 Zed 便携包。请使用交付包中的 BAT，不要直接运行源码目录里的 BAT，也不要从已经登录的实例制作母版。
 
 以下步骤适用于带 Dashboard 的完整包。只有源码或基础包时，先看[构建与附件要求](#从源码构建)。
 
@@ -171,12 +175,17 @@ Windows 用户的 `.wslconfig` 可能影响其所有 WSL 2 发行版。
 | --- | --- |
 | 使用实例、配置网络、管理服务 | [实例手册](docs/INSTANCE.md) |
 | 理解构建、导入和运行时边界 | [整体架构](ARCHITECTURE.md) |
+| 用 Debian 13 瘦种子装配镜像 | [免 Docker / Colab 公开瘦种子复现](docs/maintainers/PUBLIC-CORE.md) |
 | 构建、复用归档、准备附件 | [构建指南](BUILD.md) · [组件清单](COMPONENTS.md) |
 | 演练菜单、维护 Windows 向导 | [预览](docs/maintainers/PREVIEW.md) · [向导与换包](docs/maintainers/WINDOWS-WIZARD.md) |
 | 更新旧实例、验证交付 | [离线升级](docs/maintainers/UPGRADE.md) · [测试与验收](docs/maintainers/TESTING.md) |
 | 修改源码或文档 | [贡献指南](CONTRIBUTING.md) |
 
-## 许可边界
+## 许可与声明
+
+这是个人免费维护的非官方项目，与 Debian、Docker、Git 等上游项目无隶属关系，也未获得其背书。“官方”仅指对应上游来源或本项目维护的模板，不表示上游认可本项目。维护者按变更增量审核并记录证据与未核实项；单人审核不等同于独立第三方审计或完整安全保证。
+
+### 许可边界
 
 **本项目有权授权的自有源码，以及[一份 WSLg 恢复脚本和五份 Fcitx5 偏好模板](SOURCES.md#六份附带文件的许可)，均采用 [Apache License 2.0（Apache-2.0）](LICENSE)。**
 第三方文件、依赖、模型和数据仍适用各自的许可与条款；权属或授权未核实的内容不因收录而获得 Apache-2.0 授权。
