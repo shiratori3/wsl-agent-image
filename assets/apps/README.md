@@ -12,11 +12,11 @@
 
 ### Better Paseo
 
-两个目标只额外预装并启用 [Better Paseo 1.11.0](https://paseo.sh/plugins/roundreddot/better-paseo)，提供 Tasks 看板、紧凑时间线与代码高亮。客户端和守护进程均要求 Paseo `>=0.20.0`。固定 [Git 提交](https://github.com/RoundRedDot/better-paseo/tree/b60318aa5ea42ea1aba217c3b61bd06d20f2df7b)，codeload 归档 SHA-256 为 `1946c4cc42eb36878b8f168c0d277631263dc7979e86bcc0e984742ac2a85124`。不从个人安装目录取文件。
+两个产品的 Full 预装 [Better Paseo 1.12.0](https://paseo.sh/plugins/roundreddot/better-paseo)，出厂关闭，提供 Tasks 看板、紧凑时间线与代码高亮。客户端和守护进程均要求 Paseo `>=0.20.0`。固定 [Git 提交](https://github.com/RoundRedDot/better-paseo/tree/85f2cca528d281c00c7e39e11c1b0c07668a0817)，codeload 归档 SHA-256 为 `321b1ea92e72094faf5b40a2df699d7a1c4917f941ddd522d3ec13adf9e1df91`。不从个人安装目录取文件。
 
 1. `lib/app_inputs.py` 校验源码、上游锁中的 npm 官方来源和 SHA-512，按清单核对构建步骤。使用 Node 22.23.1 和独立的 `plugins/.staging/<UUID>/checkout` 执行 `npm ci --omit=dev --ignore-scripts`，不执行依赖生命周期脚本。
 2. 另一个无网络、无代理环境传递、无下载缓存挂载的普通用户容器执行 `node scripts/build-client.mjs --install`。上游脚本在专用暂存目录生成 `index.client.ts`、`server/tasks-chunk.ts`、高亮 worker 及依赖替身，保留 MIT `LICENSE`、`THIRD-PARTY-NOTICES.txt` 和服务端源码，裁去开发文件和 `node_modules`。不执行插件入口。
-3. 编译容器只挂载可写的插件暂存目录和只读的项目源码。容器退出后，另一个断网容器验收并打包运行时，再生成应用清单。此时、离线装配和最终归档验收时都按相对路径分量排序，对每个普通文件的 `SHA-256  相对路径` 加换行再计算总 SHA-256，与 `provision.py` 中的 `BETTER_PASEO_TREE` 比较。本版共 227 个文件。换版须复核构建代码、权限、依赖、许可与运行时摘要。Paseo 从 `~/.local/share/paseo-plugins/better-paseo` 加载本地目录，不会替此目录执行安装构建。
+3. 编译容器只挂载可写的插件暂存目录和只读的项目源码。容器退出后，另一个断网容器验收并打包运行时，再生成应用清单。此时、离线装配和最终归档验收时都按相对路径分量排序，对每个普通文件的 `SHA-256  相对路径` 加换行再计算总 SHA-256，与 `provision.py` 中的 `BETTER_PASEO_TREE` 比较。换版须复核构建代码、权限、依赖、许可与运行时摘要。Paseo 从 `~/.local/share/paseo-plugins/better-paseo` 加载本地目录，不会替此目录执行安装构建。
 
 **权限与隐私。** 这是受信任、无沙箱的插件。可读会话、工作区文件和本地编程工具的会话元数据，用本地凭据连接守护进程、管理 Agent，必要时启动 Codex app-server。默认检查更新、获取站点图标，桌面或网页端悬停链接时可请求页面标题。点击翻译会向外部服务发送所选文本；自填翻译密钥会以明文保存在守护进程的插件数据目录。自动生成新任务标题默认关闭，启用或手动生成时会向辅助 Agent 提交会话片段。镜像不预置账号、密钥、插件数据或个人偏好。
 
@@ -42,9 +42,9 @@
 
 ## 5. 四个 Magpie 社区插件
 
-构建器校验第 1 节从 [Magpie Community 源仓库](https://github.com/magpie-community/plugins/tree/1644dca817f19d67ce46b1325bdd1bdb0e81f93d) 下载的固定提交归档；提交、SHA-256 和包版本见 [`magpie-plugins.lock.json`](magpie-plugins.lock.json)。只提取 Qoder 0.2.94、Trae 0.2.68（包含 Trae CN）、WorkBuddy 0.2.65 和商汤小浣熊 0.1.25 的入口、包元数据、说明及许可。保留 MIT 许可原文，并随 Qoder 保留 `LICENSE-CLIProxyAPI`。
+构建器校验第 1 节从 [Magpie Community 源仓库](https://github.com/magpie-community/plugins/tree/e23fc2f88d098f2b9fa60d158f7b01efee1bd2cc) 下载的固定提交归档；提交、SHA-256 和包版本见 [`magpie-plugins.lock.json`](magpie-plugins.lock.json)。只提取 Qoder 0.2.117、Trae 0.2.115（包含 Trae CN）、WorkBuddy 0.2.103 和商汤小浣熊 0.1.49 锁定的运行文件、包元数据、说明及许可。保留 MIT 许可原文、Qoder 的 `LICENSE-CLIProxyAPI` 和 Trae 的第三方通知及 Apache-2.0 许可。
 
-四款都以本地目录注册到 Magpie 并关闭插件自动更新。构建不执行插件、不安装 npm 依赖；Magpie Web 的用户服务用镜像预装的 Bun 运行插件，首次启动不必下载安装插件或 Bun。它们是社区供应商接入，并非供应商官方客户端；实际使用时由用户自行选择供应商并登录自己的账号，构建不触发登录或签到，也不复制旧镜像的 `plugin-auth.json`。
+四款都以本地目录注册到 Magpie，出厂关闭且关闭插件自动更新；首次配置第四步默认全选，可改选或取消。构建不执行插件、不安装 npm 依赖；Magpie Web 的用户服务用镜像预装的 Bun 运行插件，首次启动不必下载安装插件或 Bun。它们是社区供应商接入，并非供应商官方客户端；实际使用时由用户自行选择供应商并登录自己的账号，构建不触发登录或签到，也不复制旧镜像的 `plugin-auth.json`。验收按锁中的 `treeSha256` 核对全部运行文件及许可。
 
 ### Magpie Skills
 

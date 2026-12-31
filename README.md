@@ -45,9 +45,9 @@ Windows 安装、WSL 导入、首次初始化、服务自启、Zed 连接、浏�
 | 系统 | systemd、Docker CE、Zsh、tmux、just、chezmoi | 首次设置 `root` 与日常账号 `agent` 的密码 |
 | 工具链 | mise、Node 22.23.1、pnpm、Bun、uv、RTK 1.3.0 | DSH 自带 Node 24.22.2，不替换终端默认版本 |
 | 无头浏览器 | Lightpanda 1.0.11（AGPL-3.0），用于无头 CDP/Playwright 自动化，不进入公开瘦种子 | 按需启动；有兼容性限制，真实 WSL 尚未实测 |
-| 编程与会话 | OpenCode 2.4.5、DSH 0.2.2-rc.5、Paseo 0.22.4、Better Paseo 1.11.0 | 登录自己的服务账号，按需配置 MCP 授权 |
+| 编程与会话 | OpenCode 2.4.5、DSH 0.2.2-rc.5、Paseo 0.22.4、Better Paseo 1.12.0 | Better Paseo 出厂关闭；按需登录并配置 MCP 授权 |
 | Magpie | CLI 0.1.7897、AstrLink Guard 本地脱敏、[28 项技能](assets/apps/README.md#magpie-skills) | 使用前检查各技能的运行依赖 |
-| Magpie 社区插件 | Qoder、Trae（含 Trae CN）、WorkBuddy、商汤小浣熊 | 按需登录，镜像不含供应商登录态 |
+| Magpie 社区插件 | Qoder、Trae（含 Trae CN）、WorkBuddy、商汤小浣熊 | 出厂关闭，首次配置第四步默认全选；按需登录 |
 | 离线选装 | RootFS 内含 Codex、AGY、Clash、Mihomo、Zashboard 等制品 | 在配置向导中选择；预置制品不等于已安装或已登录 |
 | 联网选装 | 随附五份输入法偏好模板 | 按需下载 Fcitx5、Rime 和输入方案 |
 
@@ -163,7 +163,7 @@ Windows 用户的 `.wslconfig` 可能影响其所有 WSL 2 发行版。
 - 母版不携带个人登录态。新版首次配置完成时可能明文展示一次初始凭据；不要录屏、重定向或转发带密钥的链接。
   旧实例的提示行为可能不同。多个实例并行时，先确认端口归属再登录。
 - Magpie 默认启用 AstrLink Guard 在本地对密钥和个人信息脱敏。脱敏可能漏检，也不覆盖其他工具的所有外发请求。
-- **Better Paseo 默认启用，没有独立沙箱。** 它能读取会话与工作区、操作 Agent，默认联网检查更新并获取图标，
+- **Better Paseo 出厂关闭，没有独立沙箱。** 启用后能读取会话与工作区、操作 Agent，并默认联网检查更新及获取图标，
   悬停链接可能请求页面标题。翻译会向外部服务发送所选文字，自填的翻译密钥以明文保存在本机。
   使用敏感项目之前请阅读[插件权限](assets/apps/README.md#better-paseo)。
 - 升级前先备份。部分系统组件会直接覆盖本地修改；请核对[覆盖清单、合并和恢复规则](docs/maintainers/UPGRADE.md)。

@@ -78,6 +78,8 @@ python3 -IB image.py verify --distro debian-13 --profile core \
 
 使用 Debian 13 公开瘦种子时，先按[分档预取与离线装配](docs/maintainers/PUBLIC-CORE.md#补齐缓存并离线装配)用 `scripts/prefetch_public.py` 准备原件。`--check-only` 只读核对该档缓存，不生成运行层。下文示例使用的则是未初始化的完整 Core 归档，两种种子不能混用信任参数。
 
+已登记的旧瘦种子按历史配方独立复算，不改写旧登记。当前源码的 Full 插件已更新，须按当前锁生成运行层并独立保存新摘要，不能拿旧运行层摘要验证新运行层；历史装配结果不代表新版已实测。
+
 Full 另需从本地锁定输入生成并校验共享运行层；`core`、`agent` 不接受运行层参数。生成需普通账号、Linux x86_64、Landlock ABI 至少 6 和 `libseccomp.so.2`。使用 Debian 系的动态加载器及库路径；隔离建立失败即停止，不能裸跑。运行层固定为 Linux x86-64 glibc，绑定 Node 22.23.1（模块 ABI 127）和 24.22.2（模块 ABI 137），两者均支持 N-API 10。运行层仅存放 Paseo、DSH 的 npm 运行树及 Better Paseo 两份归档和 `runtime.json`。双 Node、Magpie、模型、技能等仍从本地锁定缓存重建，不从旧 Full 提取。
 
 生成器按锁定的 registry 地址和 SHA-512 选取 npm 内容，不信任缓存索引。仅执行已校验 Node 自带的离线 `npm ci`，禁用生命周期脚本和自动命令链接，退出后按锁生成 `.bin`；不执行依赖的安装脚本、不回退到本机编译。装配时单独核对 Paseo 的 esbuild 入口与 Linux 二进制摘要，按已审规则写入同源硬链接。Better Paseo 的固定构建命令单独限制在插件暂存目录内，核对源码、构建声明、esbuild 和运行树。若依赖需要新的安装步骤、原生件或网络，停止并单独审核，不用其他平台或其他版本的产物代替。
@@ -307,7 +309,7 @@ python3 -IB image.py verify "$WORK/debian13-agent/files/debian13-agent.tar.gz"
 
 省略 `--system-cache` 即单次完整构建。默认 Docker CE 来源为阿里云；需要官方仓库时显式传入 `sudo DEBIAN13_AGENT_DOCKER_SOURCE=official bash ...`。两者使用相同官方签名指纹，一次构建只选一个来源，不自动切换，并将所选仓库写入产物。滚动源会随时间变化，输入校验不保证系统版本或归档字节跨时间一致；锁定复现则按各目标系统锁和已核验元数据取包，不能把两者混为一谈。
 
-`--version` 仅用于封包日志；归档名固定为 `debian13-agent.tar.gz`。两条路径均按[构建结果](#核对构建结果)核验。封包仅在派生归档排除日志、缓存等运行残留，不使用个人 chezmoi 来源。保留许可及归属文件；内部交付不等于获准对外再分发。Better Paseo 默认启用，属于可访问会话及工作区、可能联网的非沙箱代码，权限和许可见[应用说明](assets/apps/README.md#better-paseo)。
+`--version` 仅用于封包日志；归档名固定为 `debian13-agent.tar.gz`。两条路径均按[构建结果](#核对构建结果)核验。封包仅在派生归档排除日志、缓存等运行残留，不使用个人 chezmoi 来源。保留许可及归属文件；内部交付不等于获准对外再分发。Better Paseo 出厂关闭，启用后可访问会话及工作区、可能联网，属于非沙箱代码；权限和许可见[应用说明](assets/apps/README.md#better-paseo)。
 
 ### 复用系统层母版
 

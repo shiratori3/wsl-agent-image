@@ -57,7 +57,7 @@ just preview wsl -Scenario Multiple
 
 ## Debian 首次配置与配置中心
 
-在已有 Linux 或 WSL 终端用 Python 3.11+ 和 Bash 运行。`scripts/preview.py` 默认进入首次配置流程，依次询问网络代理、编程工具和中文输入法；`--menu` 直接进入配置中心，`--summary` 只打印模拟完成页后退出。无需导入或卸载实例。
+在已有 Linux 或 WSL 终端用 Python 3.11+ 和 Bash 运行。`scripts/preview.py` 默认进入首次配置流程，依次询问网络代理、编程工具、中文输入法和预装插件；`--menu` 直接进入配置中心，`--summary` 只打印模拟完成页后退出。无需导入或卸载实例。
 
 ```bash
 python3 -IB scripts/preview.py
@@ -86,7 +86,7 @@ just preview debian --practice --fail opencode
 
 ### 演练初始化、管理与恢复
 
-用 `just preview debian --practice` 从未初始化的模拟实例开始。**在 `模拟 agent@demo` 提示后输入** `just -g` 查看常用入口和分组，输入 `just -g list` 查看完整分层清单，再输入 `just -g init`。账号密码自动模拟。默认场景下回车保留当前代理并跳过（出厂无代理），再回车两次跳过编程工具和输入法；选 `1` 明确设为无代理。再次输入 `init` 可检查是否会重复初始化。演练中可省略 `just -g` 前缀，输入 `:help` 查场景，`q` 结束并丢弃本轮状态。
+用 `just preview debian --practice` 从未初始化的模拟实例开始。**在 `模拟 agent@demo` 提示后输入** `just -g` 查看常用入口和分组，输入 `just -g list` 查看完整分层清单，再输入 `just -g init`。账号密码自动模拟。默认场景下回车保留当前代理并跳过（出厂无代理），再回车两次跳过编程工具和输入法；第四步回车确认默认全选的四款 Magpie 插件，再回车保持 Better Paseo 关闭。也可输入 `0` 全关或 `Q` 取消。选 `1` 明确设为无代理。再次输入 `init` 可检查是否会重复初始化。演练中可省略 `just -g` 前缀，输入 `:help` 查场景，`q` 结束并丢弃本轮状态。
 
 以下冒号命令只控制预览，**不是实例配方**：
 
@@ -104,7 +104,7 @@ just preview debian --practice --fail opencode
 分层导航和参数检查复用[正式命令路由](../../assets/setup/instance_commands.py)，原生清单和旧命令签名来自 `assets/base/instance.just`。演练不执行配方正文，也不提供 Shell。正式终端入口、配置向导、差异与恢复确认、共享预检使用内存替身；Git 历史、进程、Paseo 的选择和 MCP 会话是模拟结果。`:mcp` 假设另装了获授权的 `demo-local`，不表示镜像自带此工具。演示订阅不读取文件或链接，凭据、重绑与图形恢复不会实际执行。可从仓库根目录回放：
 
 ```bash
-printf 'just -g init\n\n\n\n:edit\nconfig restore\nyes\nconfig diff\nq\n' | just preview debian --practice
+printf 'just -g init\n\n\n\n\n\n:edit\nconfig restore\nyes\nconfig diff\nq\n' | just preview debian --practice
 ```
 
 预览复用源码中的交互、确认、重试和服务摘要逻辑，安装结果、配置差异、端口及凭据为模拟数据，不代表实机验收。改动 `debian13-agent-help` 摘要后，先确认外部命令、绝对路径和端口检查均已被 `tests/preview_services.py` 替代，再更新其中的片段摘要，运行 `python3 -B -m unittest discover -s tests -p 'test_preview*.py'`。预览工具不进入交付镜像。

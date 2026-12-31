@@ -17,6 +17,8 @@
 
 [Debian 13 公开分发审核](docs/maintainers/audit/debian-core.md)记录系统包、应用原件与待核事项；配套[源码 Release](https://github.com/shiratori3/wsl-agent-image/releases/tag/debian13-sources-4ec0643d6432)已公开并有历史匿名回读记录。已公开登记的 Debian 瘦种子不含应用运行树或 Lightpanda，并非私有 Full 或完整 Core；普通用户可按[补齐缓存并离线装配](docs/maintainers/PUBLIC-CORE.md#补齐缓存并离线装配)准备所选材料并生成原有三档。公开范围不扩展至装配后的整包。
 
+上述登记与审核是历史证据，不因插件升级改写。[历史复算](lib/public_seed_b86471a.py)绑定原提交的共享文件摘要、登记和审核记录；当前 Full 应用与运行层使用新锁，须重新生成并独立保存运行层摘要，不能沿用旧摘要。
+
 本项目由个人免费维护，非 Debian、Docker 或 Git 官方项目，也未获其背书。许可与来源按变更增量核对并保留证据；单人维护和复核不等于独立第三方审计，未核实事项仍需单独处理。
 
 两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），不纳入公开瘦种子。它是用于自动化的无头浏览器，不是图形浏览器。[断网 Core 客体](docs/maintainers/TESTING.md#断网-core-浏览器功能验收)已验证版本、回环页与 Playwright CDP，真实 WSL 环境尚未实测。

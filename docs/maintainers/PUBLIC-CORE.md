@@ -6,6 +6,8 @@
 
 [对应源码 Release](https://github.com/shiratori3/wsl-agent-image/releases/tag/debian13-sources-4ec0643d6432)（装配无需下载） · [审核记录](audit/debian-core-b86471a.json) · [登记表](../../lib/public_seed.py)
 
+该登记为历史种子，校验按历史配方独立复算，不改写原记录。当前源码使用更新的 Full 插件；生成新运行层时须独立保存本次摘要，不得使用旧运行层摘要。
+
 ## 匿名拉取
 
 在 Linux x86-64 或 WSL2 上准备 Python 3.11+、Git、系统 CA 和 GNU 命令行工具。用普通账号进入包含 `scripts/prefetch_public.py` 的可信源码根目录，从独立渠道核对登记摘要后，**任选下面一段 Bash 整块运行**。
@@ -73,7 +75,7 @@ printf '镜像：%s\n' "$ARCHIVE"
 ## 实测记录与已知限制
 
 - **Core · Colab**：旧预取入口约 5 分钟完成。与本机清单相比，28,562 项中 28,558 项一致；严格比较仍有 7 处路径差异（Git 重打包 6 处、应用 `SHA256SUMS` 1 处）。
-- **Full · WSL2**：复用已有缓存，约 5 分 51 秒完成运行层生成、装配和静态验收，未导入 WSL 实测。
+- **Full · WSL2（历史版本）**：复用已有缓存，约 5 分 51 秒完成运行层生成、装配和静态验收，未导入 WSL 实测；不代表当前插件版本已验收。
 - **待验证**：Agent 端到端装配，以及新预取器从空缓存联网下载的完整流程。
 
 维护者请看[投影、发布、缓存校验与跨端比较](PUBLIC-CORE-MAINTAINER.md)。

@@ -61,7 +61,7 @@ flowchart TD
 | 选择 | 决定什么 | 当前边界 |
 | --- | --- | --- |
 | 应用配置（Profile） | RootFS 实际带哪些应用、配置和选装材料 | `core` 保留 Shell 和通用语言工具；`agent` 增加独立 OpenCode、RTK 和离线 Codex 选装；`full` 为兼容默认配置。精简档不含 Paseo、Magpie、Mihomo、共享服务或官方模板历史。 |
-| 实例选装与启用 | 已导入的副本安装或启动什么 | 只可选装该档位已带的材料；跳过安装不会缩小归档。Full 包含 Codex、AGY、Mihomo 等材料，Better Paseo 默认启用。 |
+| 实例选装与启用 | 已导入的副本安装或启动什么 | 只可选装该档位已带的材料；跳过安装不会缩小归档。Full 包含 Codex、AGY、Mihomo 等材料；预装插件出厂全关，首次向导第四步默认选中四款 Magpie 插件，Better Paseo 默认关闭。 |
 | Windows 交付规格 | 归档外带哪些文件 | 10 件基础包不是 Core，17 件完整包也不代表另一套 Linux 应用。Zed 是可选启动入口，但当前完整包仍须配齐对应产品的附件。 |
 | 构建后端 | 如何装配和验证同一份内容 | 默认锁定复现使用宿主 Docker；另有[受限的无特权归档装配](BUILD.md#受限无特权归档路径)，不改变镜像内 Docker 的预装策略。 |
 
@@ -96,7 +96,7 @@ flowchart TD
 
 导入本身不会设置密码。首次登录的系统钩子固定调用 root 持有的 [init 配方](assets/base/instance.just)，`agent` 手动执行 `just -g init` 也进入同一[终端入口](assets/base/debian13-agent-terminal)。它识别前台交互会话，`agent` 通过 `wsl.exe` 在当前副本内发起初始化。因此这个入口必须在首次改密**之前**可用。[初始化程序](assets/base/debian13-agent-init) 核对实例、加锁并引导设置 `root` 和 `agent` 的密码。完成后才给 `agent` 授予 `sudo` 组权限。编辑器后台探测不应抢占初始化。
 
-Full 之后用 `just -g setup` 进入[配置中心](assets/setup/debian13-agent-setup)管理代理、编程工具和中文输入法，使用本地 chezmoi 管理指定配置。精简档使用独立入口，不带 Full 的服务和配置历史；见[实例手册](docs/INSTANCE.md#档位与实例命令)。镜像自带的安装源不代表已启用相应功能。
+Full 之后用 `just -g setup` 进入[配置中心](assets/setup/debian13-agent-setup)管理代理、编程工具、中文输入法和预装插件，使用本地 chezmoi 管理指定配置。精简档使用独立入口，不带 Full 的服务和配置历史；见[实例手册](docs/INSTANCE.md#档位与实例命令)。镜像自带的安装源不代表已启用相应功能。
 
 | 实例内入口 | 调用关系 | 检查方法 |
 | --- | --- | --- |

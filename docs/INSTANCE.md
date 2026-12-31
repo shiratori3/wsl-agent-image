@@ -12,7 +12,9 @@
 
 ## Better Paseo
 
-新建母版预装并默认启用 Paseo 的 `roundreddot/better-paseo` 1.11.0，保留 Magpie 的 Qoder、Trae CN、WorkBuddy 和商汤小浣熊社区插件。Better Paseo 是非沙箱代码，可访问会话和工作区，默认联网查更新、获取站点图标，翻译可能向外部发送文本。详见[来源、构建、权限与许可](../assets/apps/README.md#better-paseo)。不会改动构建机的应用，也不会携带供应商登录态。
+两产品 Full 母版预装 `roundreddot/better-paseo` 1.12.0 和 Magpie 的 Qoder、Trae（含 Trae CN）、WorkBuddy、商汤小浣熊，出厂全关。首次向导第四步默认全选四款 Magpie 插件，可逐项切换、全关或取消；Better Paseo 单独询问，出厂时 `[y/N]` 回车保持关闭。启用不需下载，也不自动登录。Better Paseo 是非沙箱代码，可访问会话和工作区，启用后默认联网查更新、获取站点图标，翻译可能向外部发送文本。详见[来源、构建、权限与许可](../assets/apps/README.md#better-paseo)。不会改动构建机的应用，也不会携带供应商登录态。
+
+之后可用 `just -g setup` 选 `7` 管理；回车保留 Better Paseo 当前状态。保存后可选择只重启配置变化且正在运行的服务，或仅保存、稍后手动重启；重启可能中断连接，请先保存工作。旧实例若缺少预装入口不会自动补装，配置也不会写入；升级附件不替换应用或插件。
 
 ## 副本初始化与网络
 
@@ -126,7 +128,7 @@ Paseo 0.22.4 支持发现同用户的 OpenCode 2.4.5，无需另装 SDK。账号
 
 Windows 模式由 `11.proxy-wsl.sh` 和用户环境生成器动态识别 NAT 网关，保留显式代理变量。无代理与 Mihomo 模式都跳过 Windows 片段。确认切换到无代理或 Windows 模式会停用 Mihomo 和面板。切换会重启运行中的 Paseo、Magpie，请先保存工作。若从 Windows 代理切至无代理后服务刷新失败，运行 `just -g proxy setup` 选 `1` 并确认重试；即使没有 Mihomo 也可重试。成功后清除状态目录的 `proxy-off.pending`，正常重复选择仍不重启服务。已运行的共享 OpenCode 可能仍用旧代理；如需刷新，先协调会话并保存工作，再仅重启本实例，用 `just -g service opencode status` 复查。编程工具安装后在终端自行登录，保存工作并重启 Paseo 后使用新 provider。
 
-母版只从固定模板生成 `~/.local/share/chezmoi`，不含 `.git`。新版母版的 `just -g init` 首次向导在本地 `stable` 备份出厂配置，符合条件时追加本轮代理和编程工具选择；另从系统 Bundle 导入最新含 18 项公开模板的 `latest`，不设置远端。`just -g config history` 查看工作分支提交和时间（旧版为 `main`）及官方合成提交号，`just -g config diff` 列出受管差异，`just -g config restore` 经 `yes` 确认后从**当前本地来源**恢复，不回退 Git 历史或重启服务。重复初始化不会备份后续个人改动。不要直接 `chezmoi apply` 覆盖 Paseo 运行时认证。
+母版只从固定模板生成 `~/.local/share/chezmoi`，不含 `.git`。新版母版的 `just -g init` 首次向导在本地 `stable` 备份出厂配置，符合条件时追加本轮代理、编程工具和插件选择；另从系统 Bundle 导入最新含 18 项公开模板的 `latest`，不设置远端。`just -g config history` 查看工作分支提交和时间（旧版为 `main`）及官方合成提交号，`just -g config diff` 列出受管差异，`just -g config restore` 经 `yes` 确认后从**当前本地来源**恢复，不回退 Git 历史或重启服务。重复初始化不会备份后续个人改动。不要直接 `chezmoi apply` 覆盖 Paseo 运行时认证。
 
 [白名单](../assets/setup/managed.py)的 31 项包括 Zsh 两个入口及 11 个片段、Powerlevel10k、tmux、全局 justfile、npm/Bun/uv/pip/mise 配置、Paseo 非认证配置、Magpie 设置和插件清单、代理选择、五个用户服务单元及 `agentapps.slice`。个人内存偏好、OpenCode 配置、Magpie Library、服务注册、密码、订阅、密钥、登录态及运行数据不受管。全局配方损坏时，以 `agent` 运行 `/usr/bin/just --no-dotenv --justfile /usr/local/share/debian13-agent/instance.just config-restore`，先核实来源和差异。系统配方不从用户来源恢复。
 

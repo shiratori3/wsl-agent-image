@@ -10,6 +10,8 @@
 
 受限无特权归档路径的[接口和边界](../../BUILD.md#受限无特权归档路径)单独记录：`--seed-sha256` 核对同产品完整 Core 的独立归档摘要；[Debian 瘦种子](PUBLIC-CORE.md)分别用 `--public-release-sha256` 核对登记记录，或用 `--public-seed-sha256` 核对未发布可信种子归档。三者严格互斥，还须核对投影标记、延后项缺席与 Docker 通知。各路径都检查只读缓存和输出档位，再用匹配目标及档位的 `image.py verify`。Full 还须用独立可信的清单摘要执行 `verify-runtime`；核对普通账号、Linux x86_64、Landlock ABI ≥ 6 和 `libseccomp.so.2` 条件，隔离失败不得裸跑。Core、Agent 不接受运行层。运行层校验与归档校验分别记录，不能凭同目录清单建立信任。
 
+旧登记种子的历史配方独立复算；新 Full 运行层按当前锁重新生成并独立记录摘要，不得沿用旧摘要。历史结果不证明当前版本已实测。
+
 `docker-locked` 投影另核对实际 Core 构建出处、锁、后端配方和独立 Core 摘要，再分别记录投影、OCI 和审核绑定；不得借用 `mkosi-v26` 的结果或签核。静态通过不证明出处或发布授权，也不自动授权 Colab。
 
 [源码附件](audit/debian-core-system.md#源码附件发布路径)与[公开种子上传](PUBLIC-CORE-MAINTAINER.md#公开包上传)均有离线检查，首次线上发布结果见[审核记录](audit/debian-core.md)。源码附件公开授权须在手动派发前取得；作业核对草稿后自动公开并匿名回读，公开后回读失败不能当作未公开。上传预检、正式授权、实际上传、登记及回读分别记录，任何一步都不代替其他步骤。
@@ -117,7 +119,7 @@ LIGHTPANDA_DISABLE_TELEMETRY=true lightpanda serve --host 127.0.0.1 --port 9222
 2. 导入会注册新的 WSL 实例并创建虚拟磁盘。用**最终 `.tar.gz`** 在清单指定的 WSL Dashboard 中选择本地 RootFS，换名导入到独立空目录。记录测试实例名和 Dashboard 版本，核对默认用户 `agent`。**在 Dashboard 或 Zed 手动选择测试实例名，不要用向导选 `3` 或双击 `Start-Zed.cmd`**，这两个入口固定指向产品默认实例，可能打开正式实例。
    对换名副本，先按交付包内 `files/常见问题与排障.md` 的“绑定 Windows 命令”[手动绑定](WINDOWS-WIZARD.md#启动与便携工具)。只改 `$distro`，不改程序路径，不执行源码占位符。确认编辑器后台命令不会触发初始化，再打开测试副本的交互终端，确认直接出现本实例改密提示。检查 `command -v wsl.exe powershell.exe cmd.exe clip.exe explorer.exe` 均指向 `/usr/local/bin/`，终端 `PATH` 未自动追加 Windows 目录。
 3. 在测试副本完成初始化，核对两个账号均已设置密码、重复开终端不再要求改密。**先不要重启**：首次启动时 linger 可能因强制改密而遇到 `224/PAM`。确认改密后 `systemctl is-active user@1000.service` 和 `systemctl --user is-active paseo.service magpie-windows-web.service` 均返回 `active`，并检查本机服务端口。再仅重启**该副本**，复查服务。以 `agent` 执行 `sudo -k` 后 `sudo -n true` 应拒绝，`sudo whoami` 使用 `agent` 密码应输出 `root`；最后执行 `sudo -k`。确认 `id -nG` 包含 `sudo`、不含 `docker`。
-   确认 Paseo 和 Magpie 用户服务启动，Windows `localhost:6768` 和 `localhost:3431` 认证访问正常。在 Paseo 插件设置确认 `better-paseo` 已运行，检查 Tasks 看板、时间线与代码高亮；在 Magpie 中确认四款社区插件加载成功且供应商账号均未登录。检查首次完成与再次登录的凭据展示边界，不留存凭据输出。确认容器服务没有自动启动，并用最小测试核对 runtime 和默认 DNS。
+   确认出厂插件全关；首次向导第四步默认全选四款 Magpie 插件，Better Paseo 的 `[y/N]` 回车保持关闭。分别验证改选、取消及配置中心选项 `7` 的保存、重启与仅保存路径。确认 Paseo 和 Magpie 用户服务启动，Windows `localhost:6768` 和 `localhost:3431` 认证访问正常。明确启用 Better Paseo 后确认其已运行，检查 Tasks 看板、时间线与代码高亮；在 Magpie 中确认选中的社区插件加载且供应商账号均未登录。检查首次完成与再次登录的凭据展示边界，不留存凭据输出。确认容器服务没有自动启动，并用最小测试核对 runtime 和默认 DNS。
    在首次改密后及冷启动后验证 `just -g service opencode status`，分别从终端和 Paseo 打开 OpenCode，确认共享服务 PID 一致、工具桥可用；另验先有终端服务时再启动 Paseo 不会另建服务。保存工作、确认无并发后再验证 Paseo 重启不停止共享服务。发现和实际接入分别记录。
    在改密后及冷启动后对照 `just -g memory limits`、`status`、`top` 和 `/proc/<PID>/cgroup`，核对三项服务与外部端点的归属、祖先委派、`memory.high`、`memory.swap.max` 和 `memory.max`。两档切换、单项覆盖和双项重置会写入限额配置，只在测试副本中验证。保存时已有会话应保持；检查无 Swap 或接口缺失时的提示。只读快照及离线测试不能证明高负载下的响应性。
 4. 检查初次设置仅出现一次，`git -C ~/.local/share/chezmoi remote` 初始为空；验证默认无代理、跳过选装、再次进入配置中心和取消恢复。真实代理、订阅和 CLI 登录会联网，可能留下订阅内容与登录凭据。单独使用测试账号验证，不记录密钥；确认切回无代理后新终端及新启动的用户服务不再使用旧地址。
