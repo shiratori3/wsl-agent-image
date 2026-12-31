@@ -1,0 +1,46 @@
+name: Ubuntu 24.04 对应源码离线审计与试打包
+
+on:
+  workflow_dispatch:
+    inputs:
+      pack:
+        description: 从锁定快照拉取源码并在临时目录试打包（不上传、不发布）
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ubuntu2404-sources-76badb27715e
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'shiratori3/wsl-agent-image' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.workflow_ref == 'shiratori3/wsl-agent-image/.github/workflows/ubuntu-sources.yml@refs/heads/main' &&
+      github.workflow_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: 离线核验系统锁、源码映射与快照清单
+        shell: bash
+        run: |
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          python3 -IBS lib/noble_sources_release.py audit
+      - name: 仅在本次运行中试打包并独立回读
+        if: inputs.pack == true
+        shell: bash
+        run: |
+          work=$(mktemp -d "$RUNNER_TEMP/noble-sources.XXXXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          python3 -IBS lib/noble_sources_release.py fetch-and-pack --output "$work/output"
+          python3 -IBS lib/noble_sources_release.py verify-local --directory "$work/output"
