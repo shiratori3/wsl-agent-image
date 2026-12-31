@@ -81,6 +81,22 @@
 
 ## 部署向导维护要点
 
+### 组装单脚本
+
+修改[向导源码模块](../../assets/windows/prepare-wsl)，不要直接编辑根目录的 [Prepare-WSL.ps1](../../Prepare-WSL.ps1)。模块是按顺序拼接的源码片段，不单独执行，也不随包分发。新增或重排模块时同步更新[组装器](../../scripts/build_prepare_wsl.py)的 `PARTS`。
+
+**运行 `--write` 前，先确认 `files/packages.json` 没有未经审核的变动。** 组装器会绑定当前清单的原始字节，不验证安装包来源。若清单有意外变化，请先查明原因；需要换包时走[更换安装包](#维护者更换安装包)流程。仅修改向导时，在源码根目录运行：
+
+```bash
+python3 -IBS scripts/build_prepare_wsl.py --write
+python3 -IBS scripts/build_prepare_wsl.py --check
+python3 -B -m unittest discover -s tests -p 'test_prepare_wsl_build.py'
+```
+
+`--check` 只读，逐字节比较组装结果。所有片段以 LF 结尾，仅 `01-parameters.ps1` 带 UTF-8 BOM；组装时片段间插入一个空行。模块和根脚本一起提交，Windows 可直接运行根脚本，无需 Python。再跑[向导与预览离线测试](TESTING.md#windows-向导模拟)，涉及预览提取函数时按[预览说明](PREVIEW.md)复核模拟边界和摘要。
+
+### 交互与权限检查
+
 - **区分已安装和已就绪。** 普通权限可以查询服务、程序和内核版本。先确认现代 WSL 服务和随附内核存在，再调用 `--version`，避免未安装的机器弹出安装引导。未查虚拟机平台不等于平台已禁用；取消 UAC 时保留已有结论，不继续安装、写配置或打开 Dashboard。
 - **跨版本验收提权窗口。** 即使从 PowerShell 7 启动，提升侧也用系统 Windows PowerShell 5.1。普通交互窗口先说明原因，从最后一行提示显示后开始计算阅读时间，再申请 UAC。关闭模块自动加载后，先导入系统 `Microsoft.PowerShell.Utility`，再导入 `Dism`，否则 `Set-Alias` 可能不可用。保留脚本的 UTF-8 BOM；测试 `wsl.exe` 重定向输出时包含以“用法”开头、无 BOM 的 UTF-16LE 字节，不能只看第二个字节是否为零。
 - **区分提醒和确认。** 长任务结束后，由等待用户操作的那个窗口提醒一次。管理员窗口仍要等回车，返回向导时不能把这段等待算作另一项长任务。通知正文不放本机路径或用户输入。测试时模拟发送成功、失败和超时，不向桌面发送真实通知。
@@ -93,6 +109,8 @@
 - **按实际系统状态收尾。** 离线启用虚拟机平台用 `-LimitAccess -NoRestart`；组件源不足时提示补齐。组件可能已在 MSI 取消或失败前更改，仍要保留重启提示。安装返回 `0` 后复查，不能凭安装前状态推断需要重启。只有就绪后才打开 Dashboard，打开不代表已导入。
 
 ## 维护者：更换安装包
+
+换包前后都运行 `python3 -IBS scripts/build_prepare_wsl.py --check`。`update_packages.py --apply` 会同时更新源码与候选交付目录的 `files/packages.json` 和 `Prepare-WSL.ps1`。组装器从源码清单原始字节计算 SHA-256，填入 `03-packages.ps1` 的 `@PACKAGES_SHA256@`，不需要手改模块。换包后若检查失败，先核对两份清单及脚本差异，不要用 `--write` 掩盖不一致。升级附件使用另一份[独立绑定](UPGRADE.md#维护升级附件)。
 
 以下在线换包流程仅适用于 Debian，先准备独立的未发布副本。改动共享清单也会影响下次生成的 Ubuntu 清单，须复核两产品的完整附件要求及 [Ubuntu Zed 绑定](../../BUILD.md#自行制作同版-zed-便携包)。Ubuntu 只需重新装配时用[可信归档复用流程](../../BUILD.md#ubuntu-完整试装包与复用)。
 

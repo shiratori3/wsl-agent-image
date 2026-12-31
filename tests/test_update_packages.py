@@ -8,6 +8,9 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -52,6 +55,19 @@ class UpdateTests(unittest.TestCase):
 
     def snapshot(self):
         return {p: p.read_bytes() for root in (self.src, self.out) for p in root.rglob("*") if p.is_file()}
+
+    def test_apply_keeps_assembled_wizard_in_sync(self):
+        modules = "assets/windows/prepare-wsl"
+        shutil.copytree(PROJECT / modules, self.src / modules)
+        builder = self.src / "scripts/build_prepare_wsl.py"
+        builder.parent.mkdir()
+        shutil.copyfile(PROJECT / "scripts/build_prepare_wsl.py", builder)
+        original = (self.src / tool.SCRIPT).read_bytes()
+        tool.update(self.out, apply=True)
+        updated = (self.src / tool.SCRIPT).read_bytes()
+        self.assertNotEqual(original, updated)
+        self.assertEqual(updated, (self.out / tool.SCRIPT).read_bytes())
+        subprocess.run([sys.executable, "-IBS", builder, "--check"], check=True, capture_output=True)
 
     def test_ubuntu_or_mixed_delivery_is_never_updated(self):
         ubuntu = self.out / "files/ubuntu2404-agent.tar.gz"

@@ -1,0 +1,3 @@
+/Prepare-WSL.ps1 text eol=lf
+/assets/windows/prepare-wsl/*.ps1 text eol=lf
+/files/packages.json text eol=lf

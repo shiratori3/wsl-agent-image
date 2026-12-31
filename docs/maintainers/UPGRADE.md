@@ -36,7 +36,7 @@ Core 和 Agent 仅接受同发行版、同档位、身份与状态检查通过�
 
 `image.py pack` 和 `update_packages.py` 共用 `lib/upgrade_payload.py`，由 `lib/team.py` 的正式模板、内嵌 Bundle 和[事务程序](../../lib/upgrade_commands.py)生成 `files/upgrade-commands.py`。更新已审模板时先保留原版，再在源码根目录运行 `python3 -IB lib/export_templates.py`。以随附的已校验模板历史为基线，只追加白名单内的实际差异，不从外部仓库或个人目录补齐。确认已发布历史未改写，逐项审阅 `assets/setup/official-templates.json` 的公开内容，再更新 `lib/team.py` 中历史摘要。Ubuntu 保留独立首版，后续仅追加渲染后有变化的快照，按自己的父版本派生标识。封包不访问源码 Git 或用户实例。
 
-变更后在项目目录运行以下命令，分别复核升级范围和差异。将 Debian 摘要绑定到 `Prepare-WSL.ps1` 中唯一的 `$expectedUpgradeHash`，将 Ubuntu 摘要绑定到 `image.py` 的 `delivery_files()`，再跑离线测试。
+变更后在项目目录运行以下命令，分别复核升级范围和差异。将 Debian 摘要绑定到 [07-upgrade.ps1](../../assets/windows/prepare-wsl/07-upgrade.ps1) 中唯一的 `$expectedUpgradeHash`，按[组装单脚本](WINDOWS-WIZARD.md#组装单脚本)同步根目录的 `Prepare-WSL.ps1`。将 Ubuntu 摘要绑定到 `image.py` 的 `delivery_files()`，再跑离线测试。
 
 ```bash
 python3 -IB - <<'PY'
