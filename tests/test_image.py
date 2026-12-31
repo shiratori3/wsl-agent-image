@@ -745,7 +745,8 @@ sys.exit(image.main())
             (self.root / path).rmdir()
 
     def test_shared_service_is_dormant_and_pinned(self):
-        for path in (".local/state/opencode/service.json", ".config/opencode/plugins/paseo-managed-bridge",
+        for path in (".local/state/opencode/service.json", ".config/opencode/service.json",
+                     ".config/opencode/plugins/paseo-managed-bridge",
                      ".config/systemd/user/default.target.wants/debian13-agent-opencode.service"):
             self.put(image.AGENT + path, "fixture")
             self.assertIn(path, self.pack().stderr)

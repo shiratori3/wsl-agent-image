@@ -11,8 +11,8 @@ from test_upgrade_targets import DEBIAN, UBUNTU, PAYLOAD, unpack
 class ProfileUpgrade(TestCase):
     def test_binding(self):
         for distro, expected in (
-            (DEBIAN, "cf9f3560cd63d39272e96edae566a2471f112a2a4f4e7ddef4ac403524efa3b7"),
-            (UBUNTU, "0e527b15f3159b00afc4b059e9f81edae92a19180e075012a047a27c9794398b"),
+            (DEBIAN, "fcd8f35c708ccbe8daf476098b5a6572f764a4f01d57be56630a759dcef8aa02"),
+            (UBUNTU, "bd927852251e0badd672c3c1bf3bef8d491d77b31d0c7b82b4513de43f38633a"),
         ):
             self.assertEqual(PAYLOAD["sha"](PAYLOAD["build"](distro, "full")), expected)
         seen = set()

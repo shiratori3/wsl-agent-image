@@ -1,10 +1,15 @@
 #!/usr/bin/python3 -I
 """在 Paseo 选择提供商前发现或启动同一账号的 OpenCode 共享服务。"""
 
+import errno
+import fcntl
+import json
 import os
 from pathlib import Path
+import socket
 import subprocess
 import sys
+import tempfile
 import time
 
 
@@ -13,6 +18,8 @@ NODE = HOME / ".local/share/mise/installs/node/22.23.1/bin/node"
 PASEO = HOME / ".local/share/pnpm/debian13-agent-apps/paseo"
 INITIALIZED = Path("/etc/debian13-agent-initialized")
 UNIT = "debian13-agent-opencode.service"
+RUNTIME = Path("/run/user/1000")
+DEFAULT_PORT = 49374
 
 # 版本范围与 Paseo 的 v2/service-selection 一致。客户端核对 /api/info、PID 和版本；
 # 不自行读取注册文件，不调用可能终止现有服务的 ensure/stop，不向外传递端点或凭据。
@@ -61,6 +68,128 @@ def probe(timeout):
     return "ready"
 
 
+def systemctl(*args):
+    return subprocess.run(["/usr/bin/systemctl", "--user", *args, UNIT], timeout=5,
+                          env={**os.environ, "XDG_RUNTIME_DIR": str(RUNTIME),
+                               "DBUS_SESSION_BUS_ADDRESS": f"unix:path={RUNTIME}/bus"},
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+
+def unit_busy():
+    result = systemctl("show", "--property=ActiveState", "--value")
+    if result.returncode or not result.stdout.strip():
+        raise RuntimeError(f"无法确认 {UNIT} 状态，请检查用户服务管理器")
+    return result.stdout.strip() not in (b"inactive", b"failed")
+
+
+def default_busy():
+    with socket.socket() as sock:
+        try:
+            sock.bind(("127.0.0.1", DEFAULT_PORT))
+        except OSError as error:
+            if error.errno != errno.EADDRINUSE:
+                raise RuntimeError("无法检查默认回环端口，未改动配置") from error
+            return True
+    return False
+
+
+def generate_config(port):
+    # 2.6.7 的 set port 会终止已注册进程；只允许它操作隔离的空目录。
+    with tempfile.TemporaryDirectory(dir=RUNTIME) as folder:
+        root = Path(folder)
+        scratch = root / "scratch"
+        scratch.mkdir()
+        env = {"HOME": folder, "TMPDIR": str(scratch), "PATH": "/usr/bin:/bin",
+               "XDG_STATE_HOME": str(root / "state"), "XDG_CONFIG_HOME": str(root / "config")}
+        try:
+            result = subprocess.run([HOME / ".local/bin/opencode", "service", "set", "port", str(port)],
+                                    env=env, cwd=root, timeout=5, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            generated = root / "config/opencode/service.json"
+            if result.returncode or generated.is_symlink() or not generated.is_file():
+                raise ValueError
+            data = generated.read_bytes()
+            fields = json.loads(data.decode("utf-8"), object_pairs_hook=list)
+            if fields != [("port", port)] or type(fields[0][1]) is not int:
+                raise ValueError
+        except (OSError, subprocess.TimeoutExpired, ValueError) as error:
+            raise RuntimeError("隔离生成或校验 OpenCode 端口配置失败，未发布配置") from error
+        return data
+
+
+def choose_port():
+    config = HOME / ".config/opencode/service.json"
+    # 不读取或合并现有配置（包括只有密码的配置），也不追随重定向。
+    for key, default in (("XDG_CONFIG_HOME", HOME / ".config"), ("XDG_STATE_HOME", HOME / ".local/state")):
+        if os.environ.get(key) and Path(os.environ[key]) != default:
+            raise RuntimeError(f"使用非默认 {key}，请手动确认服务目录与端口")
+    if any(os.environ.get(key) for key in ("OPENCODE_CONFIG_DIR", "OPENCODE_TEST_HOME")):
+        raise RuntimeError("使用自定义 OpenCode 目录，请手动确认服务目录与端口")
+    if config.parent.resolve() != config.parent or os.path.lexists(config):
+        print("保留已有或重定向的 OpenCode 服务配置，不自动换端口", flush=True)
+        return "missing"
+    if not default_busy():
+        return "default"
+
+    print(f"默认回环端口 {DEFAULT_PORT} 已占用，尝试选择空闲端口", flush=True)
+    for _ in range(3):
+        with socket.socket() as candidate:
+            try:
+                candidate.bind(("127.0.0.1", 0))
+            except OSError as error:
+                if error.errno == errno.EADDRINUSE:
+                    continue
+                raise
+            port = candidate.getsockname()[1]
+            if port == DEFAULT_PORT:
+                return "missing"
+            data = generate_config(port)
+            # 生成期间外部终端可能已经启动。发布前再次核实，不覆盖并发写入。
+            state = probe(4)
+            if state != "missing":
+                return state
+            if unit_busy():
+                return "waiting"
+            if not default_busy():
+                return "missing"
+            if config.parent.resolve() != config.parent:
+                raise RuntimeError("服务配置目录已重定向，未发布配置")
+            config.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=config.parent) as staged:
+                staged.write(data)
+                staged.flush()
+                try:
+                    os.link(staged.name, config)
+                except FileExistsError:
+                    raise RuntimeError("服务配置已被其他进程创建，未覆盖，请重试 ready") from None
+            print(f"OK 已保存回环端口 {port}，后续启动沿用", flush=True)
+            return "missing"
+    raise RuntimeError("未找到空闲回环端口，请检查端口占用后重试")
+
+
+def start_missing():
+    # 仅串行化本实例的预检；Type=exec 启动成功不代表已经完成注册。
+    with (RUNTIME / f"{UNIT}.lock").open("a") as lock:
+        deadline = time.monotonic() + 15
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("等待另一个共享服务预检超时") from None
+                time.sleep(0.2)
+        state = probe(4)
+        if state == "missing":
+            state = "waiting" if unit_busy() else choose_port()
+        if state not in ("missing", "default"):
+            return state
+        print(f"START 请求启动 {UNIT} 并等待就绪", flush=True)
+        if systemctl("start").returncode:
+            return "failed"
+        return "started-default" if state == "default" else "started"
+
+
 def prepare(mode):
     if os.getuid() != 1000 or os.geteuid() != 1000 or Path.home() != HOME:
         raise RuntimeError("请在本实例使用 agent 账号")
@@ -77,27 +206,40 @@ def prepare(mode):
         raise RuntimeError("未发现就绪的共享服务；可运行 just -g service opencode ready")
 
     print("OK 未发现就绪的共享服务", flush=True)
-    # 同一用户单元合并并发启动；已有服务即使来自其他终端，也绝不重启或接管。
-    failed = False
     if state == "missing":
-        print(f"START 请求启动 {UNIT} 并等待就绪", flush=True)
-        result = subprocess.run(["/usr/bin/systemctl", "--user", "start", UNIT], timeout=5,
-                                env={**os.environ, "XDG_RUNTIME_DIR": "/run/user/1000",
-                                     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus"},
-                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        failed = bool(result.returncode)
-    else:
+        state = start_missing()
+    if state == "ready":
+        print("OK 共享服务已就绪")
+        return
+    if state == "waiting":
         print("START 等待已有端点就绪，不另启服务", flush=True)
-    deadline = time.monotonic() + 15
+    # 两个发行版可能同时判空。给上游约 15 秒的原端口重试留出退出余量。
+    deadline = time.monotonic() + (20 if state == "started-default" else 15)
     while True:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise RuntimeError("等待共享服务就绪超时")
-        if probe(min(4, remaining)) == "ready":
+            if state == "started-default" and not unit_busy() and default_busy():
+                print("默认端口在启动期间被占用，重新预检一次", flush=True)
+                state = start_missing()
+                if state == "ready":
+                    print("OK 共享服务已就绪")
+                    return
+                if state == "started-default":
+                    state = "started"
+                deadline = time.monotonic() + 15
+                continue
+            raise RuntimeError(f"等待共享服务就绪超时，请检查服务端口与 systemctl --user status {UNIT}")
+        try:
+            ready = probe(min(4, remaining)) == "ready"
+        except subprocess.TimeoutExpired:
+            if time.monotonic() < deadline:
+                raise
+            continue
+        if ready:
             print("OK 共享服务已就绪")
             return
-        if failed:
-            raise RuntimeError("未能启动共享服务")
+        if state == "failed":
+            raise RuntimeError(f"未能启动共享服务，请检查服务端口与 systemctl --user status {UNIT}")
         time.sleep(0.4)
 
 

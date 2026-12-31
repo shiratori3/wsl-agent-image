@@ -1,5 +1,5 @@
 function Get-WslUpgradePayload {
-    $expectedUpgradeHash = 'cf9f3560cd63d39272e96edae566a2471f112a2a4f4e7ddef4ac403524efa3b7'
+    $expectedUpgradeHash = 'fcd8f35c708ccbe8daf476098b5a6572f764a4f01d57be56630a759dcef8aa02'
     $path = [IO.Path]::Combine((Get-WslFilesDirectory), 'upgrade-commands.py')
     if (![IO.File]::Exists($path) -or ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint)) {
         throw '升级附件不是普通文件。'

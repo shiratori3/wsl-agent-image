@@ -171,8 +171,17 @@ class DemoServices:
         shared.Path = SimpleNamespace(home=lambda: shared.HOME)
         shared.INITIALIZED = SimpleNamespace(is_file=lambda: True)
         shared.time = SimpleNamespace(monotonic=lambda: self.clock, sleep=self.advance)
+        # 整体替换启动路径，模拟时不打开真实用户锁、不探测端口、不生成配置。
+        shared.start_missing = self.start_missing
         shared.subprocess = SimpleNamespace(run=self.run, TimeoutExpired=subprocess.TimeoutExpired,
                                             DEVNULL=subprocess.DEVNULL)
+
+    def start_missing(self):
+        print(f'START 请求启动 {self.shared.UNIT} 并等待就绪')
+        if self.fault == 'fail':
+            return 'failed'
+        self.owner = self.INSTANCE
+        return 'started'
 
     def advance(self, seconds):
         self.clock += seconds
@@ -181,10 +190,6 @@ class DemoServices:
         s = self.shared
         if args == [s.NODE, '--input-type=module', '--eval', s.DISCOVER]:
             code = 4 if self.fault == 'slow' else 0 if self.owner else 3
-        elif args == ['/usr/bin/systemctl', '--user', 'start', s.UNIT]:
-            code = int(self.fault == 'fail')
-            if not code:
-                self.owner = self.INSTANCE
         else:
             raise RuntimeError('已阻止未适配的服务操作。')
         return subprocess.CompletedProcess(args, code)

@@ -201,7 +201,8 @@ AGENT_CONSENT_STATE = (
     ".config/magpie/plugins.json.bak", ".config/magpie/plugins/node_modules",
     ".config/magpie/library.json.bak", ".config/opencode/opencode.jsonc", ".agents/skills",
     ".local/share/opencode/auth.json", ".local/share/opencode/opencode.db",
-    ".local/state/opencode/service.json", ".config/opencode/plugins/paseo-managed-bridge",
+    ".local/state/opencode/service.json", ".config/opencode/service.json",
+    ".config/opencode/plugins/paseo-managed-bridge",
     f".config/systemd/user/default.target.wants/{SLUG}-opencode.service",
     f".config/{SLUG}/memory.json",
     ".config/chromium", ".config/chromium-debug",
@@ -675,7 +676,7 @@ def delivery_files():
             script = script.replace(old_name, f"-Portable-x64-{SLUG}".encode() + suffix)
         # 两个产品都用独立审阅的摘要，绝不从待封入的附件反向生成信任值。
         old = UPGRADE["sha"](UPGRADE["bound"]((HERE / WINDOWS_SETUP).read_bytes()))
-        script = script.replace(old.encode(), b"0e527b15f3159b00afc4b059e9f81edae92a19180e075012a047a27c9794398b")
+        script = script.replace(old.encode(), b"bd927852251e0badd672c3c1bf3bef8d491d77b31d0c7b82b4513de43f38633a")
     if not FULL:
         old = UPGRADE["sha"](UPGRADE["bound"](script, DISTRO))
         script = DOCS["lean_wizard"](script, SLUG, PROFILE)
