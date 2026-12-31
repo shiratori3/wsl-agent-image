@@ -14,11 +14,17 @@
 
 `docker-locked` 投影另核对实际 Core 构建出处、锁、后端配方和独立 Core 摘要，再分别记录投影、OCI 和审核绑定；不得借用 `mkosi-v26` 的结果或签核。静态通过不证明出处或发布授权，也不自动授权 Colab。
 
-[源码附件](audit/debian-core-system.md#源码附件发布路径)与[公开种子上传](PUBLIC-CORE-MAINTAINER.md#公开包上传)均有离线检查，首次线上发布结果见[审核记录](audit/debian-core.md)。源码附件公开授权须在手动派发前取得；作业核对草稿后自动公开并匿名回读，公开后回读失败不能当作未公开。上传预检、正式授权、实际上传、登记及回读分别记录，任何一步都不代替其他步骤。
+Debian 13 的[源码附件](audit/debian-core-system.md#源码附件发布路径)与[公开种子上传](PUBLIC-CORE-MAINTAINER.md#公开包上传)均有离线检查，首次线上发布结果见[审核记录](audit/debian-core.md)。源码附件公开授权须在手动派发前取得；作业核对草稿后自动公开并匿名回读，公开后回读失败不能当作未公开。上传预检、正式授权、实际上传、登记及回读分别记录，任何一步都不代替其他步骤。
 
 Colab 已完成 Core 和 Agent 的公开装配与静态验收，Core 跨端清单严格比较仍未通过。Full 空缓存公网预取、技能裁剪和只读复验通过，但 `build-runtime` 因 Landlock 查询返回 `ENOSYS` 而安全停止。请区分[各版本实测范围](PUBLIC-CORE.md#实测记录与已知限制)：本机 WSL2 无 Docker 装配和临时副本验收不等于每版候选均已实装，也不覆盖 Windows PowerShell 5.1 实机、真实供应商账号登录或 Ubuntu 完整镜像实装。
 
 这些是静态检查，不执行 chroot 中 `just` 动态导航或 WSL，不能报告为 Docker 动态验收、WSL 服务或完整流程实机通过；普通账号输出须使用可信私有父目录。
+
+### Ubuntu 本地装配实测
+
+在 `721d6a3` 上，使用本地缓存断网构建了 Docker 锁定 Core，投影为[本地瘦种子](../../BUILD.md#ubuntu-本地瘦种子)，再无 Docker 装配 Core、Agent 和 Full。Full 直接复用已核验的双发行版运行层。三档均通过 `image.py verify` 和 `sha256sum -c`。
+
+原 Core、种子和三档归档中的 `ping`、`snap-confine`、`gst-ptp-helper` 程序摘要与 `security.capability` 原始字节均一致。946 件应用原件全部来自本地缓存。未全量下载 [1,096 件对应源码](../../SOURCES.md#ubuntu-本地使用与源码审计)，未做 Ubuntu Colab 复现或 WSL 实机验收。
 
 ## 开发验证
 

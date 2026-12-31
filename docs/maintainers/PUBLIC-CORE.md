@@ -1,6 +1,6 @@
 # 用公开瘦种子装配 Debian 13 WSL 镜像
 
-不用 Docker 或 GitHub 个人访问令牌（PAT），就能从公开瘦种子生成 Core、Agent 或 Full 镜像。
+无需 Docker 或 GitHub 个人访问令牌（PAT），即可从公开瘦种子装配 Debian 13。本文的匿名拉取与 Colab 步骤仅适用于 Debian 13；Ubuntu 24.04 不提供公开种子，请使用[自建的本地种子](../../BUILD.md#ubuntu-本地瘦种子)。
 
 当前登记摘要：`RELEASE_SHA=8a0934719b9bd641923fa6e2d3c7db2dd52cfc0eb07109d3d3bd8edf9a154fbf`
 

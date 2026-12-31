@@ -19,6 +19,16 @@
 
 上述登记与审核是历史证据，不因插件升级改写。[历史复算](lib/public_seed_b86471a.py)绑定原提交的共享文件摘要、登记和审核记录；当前 Full 应用与运行层使用新锁，须重新生成并独立保存运行层摘要，不能沿用旧摘要。
 
+### Ubuntu 本地使用与源码审计
+
+考虑到 [Canonical 的知识产权政策](https://ubuntu.com/legal/intellectual-property-policy)对修改版 Ubuntu 再分发和商标使用的限制，项目仅支持[本地构建与离线装配](BUILD.md#ubuntu-本地瘦种子)，不向 GHCR 上传 Ubuntu 瘦种子，不提供匿名拉取，也不发布配套的 Ubuntu 源码 Release。
+
+[对应源码清单](docs/maintainers/audit/ubuntu2404-core-sources.json)将 549 个 Ubuntu 二进制包映射到 350 组直接源码，另含 3 组 `Built-Using` 源码；Docker 五包单列。共 353 组、1,096 件原件的路径、大小和摘要已对照签名索引核验，**未全量下载实测**。清单不代表覆盖全部静态依赖。
+
+本地运行 `python3 -IBS lib/noble_sources_release.py audit` 可离线复核清单。[只读手动工作流](.github/workflows/ubuntu-sources.yml)默认只审计，显式选择 `pack=true` 才试打包，不上传或发布。
+
+### 审核范围
+
 本项目由个人免费维护，非 Debian、Docker 或 Git 官方项目，也未获其背书。许可与来源按变更增量核对并保留证据；单人维护和复核不等于独立第三方审计，未核实事项仍需单独处理。
 
 两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），不纳入公开瘦种子。它是用于自动化的无头浏览器，不是图形浏览器。[断网 Core 客体](docs/maintainers/TESTING.md#断网-core-浏览器功能验收)已验证版本、回环页与 Playwright CDP，真实 WSL 环境尚未实测。

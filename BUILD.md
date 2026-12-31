@@ -138,6 +138,33 @@ python3 -IB image.py verify --distro ubuntu-24.04 "$OUT/files/ubuntu2404-agent.t
 
 `--reproduce` 会按锁获取输入，不需要提前填满缓存，也不会生成签名索引等审计材料。仅在另存了完整 `metadata/` 等材料时才使用 [`--verify-cache`](#核验-noble-系统缓存)。缓存核对不能代替构建或[实机验收](docs/maintainers/TESTING.md#验收最终交付包)。
 
+### Ubuntu 本地瘦种子
+
+Ubuntu 不提供公开种子或匿名拉取，原因见[许可与源码审计](SOURCES.md#ubuntu-本地使用与源码审计)。从官方归档构建锁定 Core 需要 Docker；持有自建种子及独立可信摘要后，可用本地缓存无 Docker 装配三档。
+
+从自有、未初始化的 Core 开始。`CORE_SHA` 须独立绑定下列构建生成的归档，不能用随包校验表代替。按[临时输出与正式交付](#临时输出与正式交付)准备 `$WORK`：
+
+```bash
+bash build.sh --distro ubuntu-24.04 --profile core --reproduce "$WORK/locked-core"
+python3 -IBS lib/noble_public_projection.py project \
+  --core "$WORK/locked-core/files/ubuntu2404-agent.tar.gz" \
+  --core-sha256 "$CORE_SHA" --output "$WORK/projected"
+```
+
+独立保存投影输出的种子 SHA-256，后续用它设置 `SEED_SHA`。以下以 Agent 为例，使用普通账号，将 `CACHE` 指向 Ubuntu 专用的私有缓存。`--check-only` 只读核验；如有缺件，可在联网环境去掉该参数预取原件，再离线复核。
+
+```bash
+python3 -IBS scripts/prefetch_public.py --distro ubuntu-24.04 --profile agent \
+  --cache "$CACHE" --check-only
+python3 -IB image.py archive --distro ubuntu-24.04 --profile agent \
+  --seed "$WORK/projected/ubuntu2404-public-seed.tar.gz" \
+  --public-seed-sha256 "$SEED_SHA" --cache "$CACHE" --output "$WORK/agent"
+python3 -IB image.py verify --distro ubuntu-24.04 --profile agent \
+  "$WORK/agent/files/ubuntu2404-agent.tar.gz"
+```
+
+换档时同步修改三处 `--profile` 和输出路径。仅 Full 装配需另传 `--runtime` 和 `--runtime-sha256`，可直接复用符合当前锁的[双发行版共享运行层](#full-共享运行层)。`--public-seed-sha256` 校验本地归档，不表示已公开登记。见[离线实测范围](docs/maintainers/TESTING.md#ubuntu-本地装配实测)。
+
 ### Ubuntu 完整试装包与复用
 
 **从源码完整复现**：上表 Ubuntu ZIP 的独立复审 SHA-256 为 `91701640e6603428af992931a34707c341e7e49c3c7ce069c3915e51871db795`。备好附件和[本轮工作目录](#临时输出与正式交付)后选一条构建命令，再运行两项验收：

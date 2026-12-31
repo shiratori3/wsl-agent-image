@@ -7,7 +7,7 @@
 - 导入文件：`{{win_archive}}`。向导和便携 Zed 固定连接 `{{slug}}`。
 - `just` 1.60.0 和 `dust` 1.2.8 来自各自上游发布的 x86-64 静态程序，不由系统 APT 更新。选项 `5` 也不会更新它们，不能借用其他产品的升级历史。
 - 镜像保留 WSLg，不预装 GUI 或 Chromium，也不接入 Chrome DevTools MCP；Linux 输入法和图形应用仍待实机验证。
-- 各档按锁装配 Lightpanda 1.0.11（AGPL-3.0）用于自动化，不放入公开瘦种子；它是有兼容性限制的无头 CDP/Playwright 浏览器，不是图形浏览器，在真实 WSL 环境尚未实测。
+- 各档按锁装配 Lightpanda 1.0.11（AGPL-3.0）用于自动化。它是有兼容性限制的无头 CDP/Playwright 浏览器，不是图形浏览器，在真实 WSL 环境尚未实测。
 
 ## 网页调试
 

@@ -4,6 +4,8 @@
 
 ## 消费与实测背景
 
+本文的匿名拉取、Colab、上传和登记流程仅适用于 Debian 13。Ubuntu 24.04 只做[本地投影与离线装配](../../BUILD.md#ubuntu-本地瘦种子)，[公开登记表](../../lib/noble_public_seed.py)保持为空。离线 OCI 校验不代表已上传，也不授权发布。
+
 Debian 13 amd64 瘦种子已发布到 `ghcr.io/shiratori3/wsl-agent-image-core-public`，是系统底座，不能直接导入 WSL。公开消费前通过独立可信渠道确认登记记录摘要，并对照[登记表](../../lib/public_seed.py)和[审核记录](audit/debian-core-b86471a.json)；[对应源码 Release](https://github.com/shiratori3/wsl-agent-image/releases/tag/debian13-sources-4ec0643d6432) 提供约 592 MiB 的 Debian 源码原件，装配时无需下载。登记摘要不是令牌或种子归档摘要：
 
 ```bash

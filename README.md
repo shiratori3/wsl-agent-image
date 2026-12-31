@@ -25,7 +25,9 @@
 | 已验证 | 目标预检、合成归档封包与校验；锁定 Docker Core 构建、公开瘦种子发布与匿名回读；Colab 免 PAT 装配 Core、Agent 并预取 Full；本机 WSL2 无 Docker 装配 Full 和临时副本实测；断网客体 Lightpanda 回环页与 CDP 验收 | 目标预检、合成归档封包与校验；另有[基础包构建和离线验收记录](BUILD.md#ubuntu-历史验证记录) |
 | 预构建整包 | 不对外分发 | 不对外分发 |
 
-在 Colab 上，Core 和 Agent 已完成归档装配与静态验收，Core 跨端比较仍有 7 处路径差异。Full 可从空缓存预取全部 946 件原件，但实测容器无法使用 Landlock。请在支持 Landlock ABI ≥ 6 的 Linux 或 WSL2 上生成运行层，详见[实测记录与已知限制](docs/maintainers/PUBLIC-CORE.md#实测记录与已知限制)。
+**公开免 PAT 拉取和 Colab 复现仅提供 Debian 13。** Colab 已完成 Core 和 Agent 装配与静态验收，Core 跨端比较仍有 7 处路径差异。Full 已从空缓存预取 946 件原件，但实测容器无法使用 Landlock，须在支持 Landlock ABI ≥ 6 的 Linux 或 WSL2 上[生成运行层](docs/maintainers/PUBLIC-CORE.md#实测记录与已知限制)。
+
+**Ubuntu 24.04 仅供本地使用。** 因 [Canonical 对修改版的商标与再分发限制](SOURCES.md#ubuntu-本地使用与源码审计)，项目不发布 Ubuntu 瘦种子。已用自建的锁定 Core [投影本地种子并离线装配三档](BUILD.md#ubuntu-本地瘦种子)，未做 Ubuntu Colab 或 WSL 实机验收。
 
 两个产品各有系统锁、缓存、升级基线和 Zed 便携包绑定，不能混用。
 Ubuntu 的 `just` 1.60.0 和 `dust` 1.2.8 使用独立的[静态工具锁](COMPONENTS.md#ubuntu-独立工具)，不由 APT 更新。
