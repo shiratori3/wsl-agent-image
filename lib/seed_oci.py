@@ -55,7 +55,7 @@ def descriptor(kind, digest, size, name=None):
     return item
 
 
-def encode(distro, revision, hashes, sizes):
+def encode(distro, revision, hashes, sizes, *, local=False):
     base_sha, system_sha, core_sha = hashes
     expected = BASE["manifest"](distro, require_hash(system_sha))
     if sha(expected) != base_sha or len(expected) != sizes[0]:
@@ -74,11 +74,14 @@ def encode(distro, revision, hashes, sizes):
         # 不用 GHCR 的自动关联标签；包访问控制独立配置，不继承公开仓库权限。
         "annotations": {
             "io.wsl-agent.source": SOURCE, "io.wsl-agent.package": PACKAGE,
-            "io.wsl-agent.workflow": ".github/workflows/seed.yml@refs/heads/main",
             "io.wsl-agent.target": distro + "/amd64/core", "io.wsl-agent.recipe": recipe(distro),
             "org.opencontainers.image.revision": require_hash(revision, 40),
         },
     }
+    if local:
+        doc["annotations"]["io.wsl-agent.publisher"] = "local"
+    else:
+        doc["annotations"]["io.wsl-agent.workflow"] = ".github/workflows/seed.yml@refs/heads/main"
     return json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
 
 
@@ -86,12 +89,15 @@ def decode(raw, distro, revision, digest, baseline_sha, core_sha=None):
     if len(raw) > 65536 or sha(raw) != require_digest(digest):
         raise ValueError("OCI 清单过大或摘要不符")
     try:
-        layers = json.loads(raw)["layers"]
+        doc = json.loads(raw)
+        layers = doc["layers"]
         if not isinstance(layers, list) or len(layers) != 3:
             raise ValueError("只接受三件套种子")
         hashes = [require_digest(item["digest"]) for item in layers]
         sizes = [item["size"] for item in layers]
-        canonical = encode(distro, revision, hashes, sizes)
+        # 只有持独立 Core 摘要的拉取允许本机来源；CI 复用基线仍只认原工作流。
+        local = core_sha is not None and "io.wsl-agent.publisher" in doc["annotations"]
+        canonical = encode(distro, revision, hashes, sizes, local=local)
     except (TypeError, KeyError, RecursionError) as exc:
         raise ValueError("无效的 OCI 种子结构") from exc
     # 字节级比对同时拒绝重复键、路径/角色替换、外置 URL、未知字段和跨来源重放。
@@ -178,8 +184,18 @@ def fetch_baseline(registry, distro, revision, digest, baseline_sha, out):
     fetch(registry, distro, revision, digest, baseline_sha, out)
 
 
-def publish(registry, distro, revision, baseline_dir, baseline_sha, core_file, core_sha):
-    """仅由已过门禁的发布步骤调用。构建输出和私有快照均不放在可写缓存中。"""
+def publish(registry, distro, revision, baseline_dir, baseline_sha, core_file, core_sha, *, local_package_id=None):
+    """默认沿用 CI 门禁和回执；本机上传必须额外绑定独立核准的包 ID。"""
+    local = local_package_id is not None
+
+    def check_package():
+        private = registry.private()
+        if local and (private is not True or type(registry.package_id) is not int
+                      or registry.package_id != local_package_id):
+            raise ValueError("私有包身份与核准记录不符")
+
+    if local and (type(local_package_id) is not int or local_package_id <= 0):
+        raise ValueError("需要有效的私有包 ID")
     require_hash(revision, 40)
     require_hash(baseline_sha)
     require_hash(core_sha)
@@ -197,15 +213,19 @@ def publish(registry, distro, revision, baseline_dir, baseline_sha, core_file, c
         BACKEND["snapshot"](core_file, core_sha, seed)
         verify_core(distro, seed, core_sha)
         hashes = (baseline_sha, json.loads(meta.read_bytes())["archive_sha256"], core_sha)
-        raw = encode(distro, revision, hashes, sizes)
+        raw = encode(distro, revision, hashes, sizes, local=local)
         config = work / "config"
         config.write_bytes(EMPTY)
-        registry.private()
+        check_package()
         for path, item in zip((config, meta, system, seed), (sha(EMPTY), *hashes), strict=True):
             registry.upload("sha256:" + item, path.stat().st_size, path)
         digest = registry.publish(f"{distro}-{revision}-{sha(raw)[:16]}", raw)
         if require_digest(digest) != sha(raw) or registry.manifest(digest) != raw:
             raise ValueError("按摘要回读的 OCI 清单不匹配，禁止采信")
-        registry.private()
-        return dict(distro=distro, recipe=recipe(distro), revision=revision, digest=digest,
-                    baseline_sha=baseline_sha, core_sha=core_sha)
+        check_package()
+        record = dict(distro=distro, recipe=recipe(distro), revision=revision, digest=digest,
+                      baseline_sha=baseline_sha, core_sha=core_sha)
+        if local:
+            record.update(publisher="local", package="ghcr.io/" + PACKAGE, package_id=local_package_id,
+                          system_sha=hashes[1])
+        return record

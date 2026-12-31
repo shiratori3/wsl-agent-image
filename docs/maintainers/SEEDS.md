@@ -1,4 +1,4 @@
-# 在 GitHub Actions 构建并私存 Core 种子
+# 私存完整 Core 种子：本机上传与远程复现
 
 [构建指南](../../BUILD.md#锁定系统基线) · [工作流](../../.github/workflows/seed.yml) · [调度与门禁](../../lib/seed_ci.py) · [OCI 格式](../../lib/seed_oci.py) · [传输](../../lib/seed_registry.py)
 
@@ -6,17 +6,38 @@
 
 **默认仍为 Docker。** [mkosi 离线工程](MKOSI.md)是独立、手动、默认关闭的 Debian 试验路径，不触发工作流。下述 Docker 种子格式、发布和 Colab 步骤均不接收 mkosi 候选。
 
-本文的私有自动工作流保留现有受保护分支、独立审批和禁止自审等实现约束；这些约束不适用于公开个人手动路线，不能把两者的门禁或产物互换。已公开登记的 Debian 瘦种子不是完整 Core，也不含应用运行树；[公开缓存准备与离线装配](PUBLIC-CORE.md#补齐缓存并离线装配)不等于装配成品的发布授权，审核、来源及许可义务仍须落实。
+**个人维护者可直接从本机上传，不需要 GitHub Actions 或第二人审批。** 只有选用下方可选 CI 时才需要受保护分支和独立审批。私有包存放的是完整 Core，不是 [Debian 公开瘦种子](PUBLIC-CORE.md)或 [Ubuntu 本地瘦种子](../../BUILD.md#ubuntu-本地瘦种子)。Ubuntu 仅限本人使用，不开放匿名拉取；私有存储也不自动获得第三方托管和再分发许可。
+
+## 个人本机上传
+
+先确认 `ghcr.io/shiratori3/wsl-agent-image-seeds` 属于本人且为 `private`。首次可用不含系统数据的占位版本创建包，确认私有属性和数字 ID 后再上传真实材料。不要继承公开仓权限，传输期间不要变更归属或可见性。两个发行版分别构建和记录摘要，不能混用。
+
+从可信干净的源码提交按[锁定系统基线](../../BUILD.md#锁定系统基线)生成基线并恢复构建 `--profile core`。`BASELINE` 是本次基线目录，`CORE` 是同批未初始化的原名归档，两个摘要分别取自可信构建记录。上传入口核对 HEAD，不证明构建出处。
+
+```bash
+set -o pipefail
+gh auth token --hostname github.com --user shiratori3 |
+  python3 -IB scripts/push_seed.py --token-stdin --package-id "$PACKAGE_ID" \
+    --distro "$DISTRO" --revision "$(git rev-parse HEAD)" \
+    --baseline "$BASELINE" --baseline-sha256 "$BASELINE_SHA" \
+    --core "$CORE" --seed-sha256 "$CORE_SHA"
+```
+
+仅将令牌送入管道，不要单独执行管道左侧、开启命令跟踪或记录输入。也可省略管道和 `--token-stdin`，按提示隐藏输入。上传需 `write:packages`，读取需 `read:packages` 或 `write:packages`，其他已有权限不影响使用。服务端未声明 scope 时仍检查包身份、私有属性和实际操作权限，不保证所有令牌类型都能访问 GHCR。
+
+保存成功回读后的 JSON 回执：`package_id`、`revision`、`digest`、`baseline_sha`、`core_sha` 等供下方拉取。`publisher=local` 不表示经过 Actions，不能用作 CI 基线记录。上传中断先核对远端版本，不能假定没有写入。
 
 两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），但它不进入公开种子；该无头 CDP/Playwright 浏览器存在兼容性限制，不是图形浏览器，尚未实测。Windows Chrome 和 F12 仍用于图形调试。
 
 ## 上线前必须核准
 
+以下是可选的 Actions 构建与发布流程，不是本机上传的前置条件。
+
 1. **先审材料和运行地点。** 按[许可范围](../../SOURCES.md#预构建制品的试装范围)核实上游许可、通知、对应源码及托管、接收者和保留期。Debian 仅原内部试装；Ubuntu 仅原获准者本人内部试装，不得分发。私有存储不是授权。GitHub 托管构建、私有存储、Google 托管处理和令牌使用须分别获准，否则相应步骤停止。禁止使用个人目录、已登录副本或历史 Full 补料。
 2. **先审源码。** 工作流固定 `shiratori3/wsl-agent-image` 的受保护 `main` 当前提交；必须先经授权将本地代码和锁文件纳入该提交。保护工作流、脚本、模板和锁，禁强推、绕过和未经审查的合并。仅 `workflow_dispatch`，不接受 PR、fork、其他分支、旧提交或重新运行。仅用一次性 `ubuntu-24.04` x64 VM，不用 `ubuntu-slim`。`actions/checkout` 固定完整提交且不保留凭据；两个构建容器按摘要固定，联网镜像依据已验构建机 `python:3.13.18-trixie` 的 `RepoDigests`，升级前另行核验上游和本机记录。无运行时下载的 ORAS、Docker 插件或第三方 Python 包。
 3. **分环境。** 预建 `seed-build` 和 `seed-publish`，仅允许 `main` 分支部署，不允许同名标签。发布环境设置必需审查者、禁止自审和管理绕过；审批发生在整个发布作业开始前，须复核本次提交、目标、输入和试构建证据。代码还查当前运行的独立审批记录。构建和发布是同一台临时 VM 的不同步骤，不是安全隔离的两台机器；不得运行不可信代码。公开仓日志可见，记录会公开发行版、提交和摘要，不能写入私有文件、凭据或响应正文。没有上传 Actions artifact、共享缓存或自动更新变量的步骤。
 4. **首次只试构建可先不接包。** 要复用或发布，另行批准后由管理员用无敏感内容的占位版本预建 `ghcr.io/shiratori3/wsl-agent-image-seeds`，确认 `private`、包数字 ID、所有者、读写名单和整个发布期间的可见性冻结。不要关联或继承公开仓权限，不向公开仓授予包访问权，避免 fork 间接读取。禁止同时改可见性、删包或转移包。REST 检查与注册表写入不是原子操作；若无法管控此窗口，不发布。工具不负责创建包、调整权限或删除版本。
-5. **凭据。** 在需要读包的两个环境设置 `SEED_PACKAGE_ID` 变量和 `SEED_READ_TOKEN` 环境密钥；仅在 `seed-publish` 设 `SEED_WRITE_TOKEN`。不得配置同名仓库或组织级密钥兜底。当前个人私有包使用所属账号的独立短期 classic PAT，读仅 `read:packages`，写仅 `write:packages`（可含隐含读权限），不得含 `repo`、删除等权限。个人 PAT 可能访问账号的其他包，不能视作单包凭据，不得转交他人；不接受此风险就停止。工作流自身 `GITHUB_TOKEN` 仅 `contents: read`、`actions: read`。不得将写令牌放到 Colab。
+5. **凭据。** 在需要读包的两个环境分别设置 `SEED_PACKAGE_ID` 变量和 `SEED_READ_TOKEN` 环境密钥；仅在 `seed-publish` 设 `SEED_WRITE_TOKEN`。不得配置同名仓库或组织级密钥兜底。权限判断同本机入口，写权限也能通过读取检查，因此请为 `seed-build` 单独配置仅有 `read:packages` 的短期凭据，勿复用个人写令牌。工作流自身 `GITHUB_TOKEN` 仅 `contents: read`、`actions: read`。不要把账号写令牌放到 Colab。
 
 官方依据：[Runner 规格](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)、[环境审批](https://docs.github.com/en/rest/actions/workflow-runs#get-the-review-history-for-a-workflow-run)、[包访问控制](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)、[私有个人包元数据](https://docs.github.com/en/rest/packages/packages#get-a-package-for-the-authenticated-user)、[GHCR 权限与认证](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)。
 
@@ -31,7 +52,7 @@
 - `recipe` 是把[规范基线清单](../../lib/baseline.py)的 `archive_sha256` 固定为 64 个零后的 SHA-256，绑定目标、系统锁、基础归档、装配镜像、Docker 公钥和既定系统配方文件。已批准记录与当前配方相同就按 OCI 摘要取回原始两文件，用 `--verify-baseline` 核验，不重复系统构建；`initialize` 不覆盖有效记录。配方变化才重新执行 `--build-baseline`。两条路径均用 `--profile core --baseline … --baseline-sha256 … --reproduce …` 并复查系统锁和未初始化状态。只改应用而未触及系统配方不会使系统锁失效。
 - 预检要求本机 Linux amd64 Docker、工作区至少 12 GiB 空闲和全新检出；实际峰值另看 Docker 数据盘、缓存与展开空间。脚本在断网容器中先测 `unshare`、挂载和 `mknod`，需要 `SYS_ADMIN`、`MKNOD` 和相应 seccomp、AppArmor 策略。还要能访问锁定容器、发行版归档、软件源及 Core 输入。不要为通过测试关闭宿主保护。托管机标称资源和预装 Docker 不保证预检通过。
 
-发布步骤只发送 OCI 空配置 `{}` 和原始 `baseline.json`、`system.tar.gz`、同产品 Core `.tar.gz`，不使用 `docker export`，不发送交付目录或缓存。每次写前核对私有包，按摘要回读清单；中途失败可能已留下 blob 或版本，先人工查明，勿视作已批准或自动重试。
+发布步骤只发送 OCI 空配置 `{}` 和原始 `baseline.json`、`system.tar.gz`、同产品 Core `.tar.gz`，不使用 `docker export`，不发送交付目录或缓存。建立上传会话和提交对象时检查私有包身份，不在每个分片前重查；发布后按摘要回读清单。中途失败可能已留下 blob 或版本，先人工查明，勿视作已批准或自动重试。
 
 **独立交接**：审核者核对受保护提交、运行 ID、审批人、包 ID、系统配方、生成/复用及验收结果，将发布输出的六字段记录（上述五字段加 `core_sha`）连同包 ID 和运行出处放入另行受控的签核记录，再人工更新五字段变量。`revision` 是生成这份 OCI 制品的 40 位源码提交；`digest` 是 `sha256:` 加 64 位小写十六进制 OCI 清单摘要，`baseline_sha` 是 `baseline.json` 摘要，清单再绑定 `system.tar.gz`；`core_sha` 是原始 Core 文件摘要。三者不能互换。OCI 注解和同目录哈希不是签名或可信来源，不能从可变标签、同一下载目录或日志自动建立信任。
 
@@ -87,6 +108,10 @@
 - [debuerreotype 作业](https://github.com/debuerreotype/debuerreotype/actions/runs/52050229320)（`ubuntu-24.04`，[工作流 80–109](https://github.com/debuerreotype/debuerreotype/blob/3810b6ea2f2921943bd98a65b7e1df5e466f5c31/.github/workflows/ci.yml#L80-L109) → [验证脚本 30](https://github.com/debuerreotype/debuerreotype/blob/3810b6ea2f2921943bd98a65b7e1df5e466f5c31/.validate-debian.sh#L30) → [容器参数 49–65](https://github.com/debuerreotype/debuerreotype/blob/3810b6ea2f2921943bd98a65b7e1df5e466f5c31/docker-run.sh#L49-L65)）：可借鉴快照复核，实际装配在放宽隔离的 Docker 容器内，不是原生先例。
 
 ## Colab 仅拉取 Core
+
+**优先从本机转交临时读取授权。** 这需要另备可信传输程序，仓库不代管 Colab 登录态或建立隧道。例如，外部程序通过官方 CLI 新建独占 CPU 会话，核对远端检出提交，通过该认证会话取得运行时的一次性公钥。本机调用 `scripts/pull_seed.py` 的 `issue_grant(client, package_id, digest)` 核验私有包身份并申请该包的 GHCR `pull` 授权；仅传加密后的返回值，远端在内存解密后通过 `subprocess.run(..., input=...)` 送入下方命令，将 `--token-stdin` 换为 `--grant-stdin`。完成或异常时立即释放会话并复查。
+
+该模式信任传输程序及本机的元数据核验，接收端不再访问 GitHub REST。管道本身不能证明发送者身份，授权不是独立签名，不接受来自文件或不可信发送者的授权。须在 3 分钟内开始请求；程序限定清单摘要，但授权本身的范围是整个包，实际有效期由 GHCR 决定。下方为直接使用专用读令牌的交互备选。
 
 仅在获准的私有、无其他使用者的运行时使用。先自行准备已验的完整源码（包括锁文件），在源码根目录执行；独立核对将执行的代码与启动解释器，不从 GHCR 下载工具或执行归档内容。以下为可直接粘贴的 Python 单元。输入来自独立签核记录；令牌使用本次专用只读 PAT，隐藏输入经管道交给隔离子进程，不写参数、磁盘、环境变量或单元源码。不要在共享笔记本、调试器、会记录输入的终端或含未知扩展的会话输入。托管运行时仍可接触明文；用后撤销专用令牌并按约定销毁运行时。
 

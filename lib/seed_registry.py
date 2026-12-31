@@ -18,6 +18,7 @@ CDN = "pkg-containers.githubusercontent.com"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 LIMIT = 64 * 1024
 BLOCK = 1024 * 1024
+UPLOAD_CHUNK = 4 * BLOCK
 OWNER = r"[a-z0-9](?:-?[a-z0-9])*"
 
 
@@ -101,10 +102,10 @@ def _location(response, host, *, relative=False):
     return parts.path, parts.query
 
 
-def _blocks(stream, size, digest):
+def _blocks(stream, size, digest, block_size=BLOCK):
     sha = hashlib.sha256()
     while size:
-        block = stream.read(min(size, BLOCK))
+        block = stream.read(min(size, block_size))
         _require(block, "种子内容截断")
         size -= len(block)
         sha.update(block)
@@ -113,7 +114,7 @@ def _blocks(stream, size, digest):
 
 
 class Registry:
-    """写入需显式 write=True，凭据需对目标包有读写权限；Colab 必须用 readonly_pat=True。"""
+    """写入需显式 write=True；readonly_pat 保留为只读会话约束，不限定凭据类型。"""
 
     def __init__(self, repository, username, token, *, write=False, readonly_pat=False):
         owner, _, name = repository.partition("/")
@@ -124,7 +125,6 @@ class Registry:
                  and re.fullmatch(r"[A-Za-z0-9_.-]{1,4096}", token), "GHCR 认证参数无效")
         _require(type(write) is bool and type(readonly_pat) is bool and not (write and readonly_pat),
                  "GHCR 权限模式冲突")
-        self._readonly_pat = readonly_pat
         self._owner, self._name = owner, name
         self._repository = repository
         self._root = f"/v2/{repository}"
@@ -144,13 +144,12 @@ class Registry:
         account = "user" if self._username.lower() == self._owner else f"orgs/{self._owner}"
         target = f"/{account}/packages/container/{self._name}"
         with _request("api.github.com", "GET", target, headers, (200,)) as response:
-            scopes = sorted(item.strip() for item in response.getheader("X-OAuth-Scopes", "").split(","))
-            if self._readonly_pat:
-                _require(scopes == ["read:packages"],
-                         "必须使用仅含 read:packages 权限的 classic PAT")
-            elif self._write and self._token.startswith("ghp_"):
-                _require(scopes in (["write:packages"], ["read:packages", "write:packages"]),
-                         "写入用 classic PAT 必须有 write:packages，且只能附加 read:packages")
+            # 部分凭据不声明 OAuth scope，仍须核验包身份并由 GHCR 判定实际操作。
+            declared = response.getheader("X-OAuth-Scopes", "").strip()
+            if declared:
+                scopes = {item.strip() for item in declared.split(",")}
+                _require("write:packages" in scopes or (not self._write and "read:packages" in scopes),
+                         "写入需要 write:packages" if self._write else "读取需要 read:packages 或 write:packages")
             package = _json(_small(response))
         owner = package.get("owner")
         _require(isinstance(owner, dict) and isinstance(owner.get("login"), str)
@@ -199,6 +198,7 @@ class Registry:
     def download(self, digest, size, dest: Path):
         _check_blob(digest, size)
         with self._blob(digest) as response:
+            _require(response.getheader("Content-Range") is None)
             _require(_length(response) in (None, size), "种子大小不符")
             _require(response.getheader("Docker-Content-Digest", digest) == digest, "种子响应摘要不符")
             output = open(dest, "xb", opener=lambda path, flags: os.open(path, flags, 0o600))
@@ -210,14 +210,22 @@ class Registry:
                 dest.unlink(missing_ok=True)
                 raise
 
-    def _upload_target(self, response, digest):
+    def _upload_session(self, response):
         path, query = _location(response, REGISTRY, relative=True)
+        # GHCR 单数路径使用与响应头绑定的不透明会话标识，不接受任何查询串。
+        singular = self._root + "/blobs/upload/"
+        if path.startswith(singular):
+            identifier = path[len(singular):]
+            _require(len(identifier) <= 512 and re.fullmatch(r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*", identifier))
+            _require("?" not in response.getheader("Location")
+                     and response.headers.get_all("Docker-Upload-UUID", []) == [identifier])
+            return path
         prefix = self._root + "/blobs/uploads/"
         _require(path.startswith(prefix) and re.fullmatch(r"[A-Za-z0-9_-]+", path[len(prefix):]))
         # 不改写服务端状态或接受第二个摘要、挂载和跨库参数。
         if query:
-            _require(re.fullmatch(r"_state=[A-Za-z0-9_~.+/%=-]+", query))
-        return path + "?" + (query + "&" if query else "") + urlencode({"digest": digest})
+            _require(re.fullmatch(r"_state=(?:[A-Za-z0-9_~.+=/-]|%[0-9a-fA-F]{2})+", query))
+        return path + ("?" + query if query else "")
 
     def upload(self, digest, size, source: Path):
         _check_blob(digest, size)
@@ -230,10 +238,27 @@ class Registry:
             stream.seek(0)
             headers = self._auth(push=True)
             with _request(REGISTRY, "POST", self._root + "/blobs/uploads/", headers, (202,), b"") as response:
-                target = self._upload_target(response, digest)
+                target = self._upload_session(response)
+                _require(response.getheader("Range") in (None, "0-0"))
             self.private()
-            headers = {**headers, "Content-Type": "application/octet-stream", "Content-Length": str(size)}
-            with _request(REGISTRY, "PUT", target, headers, (201,), _blocks(stream, size, digest)) as response:
+            headers = {**headers, "Content-Type": "application/octet-stream"}
+            # 与公开包实测路径一致：每片最多 4 MiB，逐片确认；不重放结果未知的请求。
+            if size > UPLOAD_CHUNK or target.startswith(self._root + "/blobs/upload/"):
+                start = 0
+                for block in _blocks(stream, size, digest, UPLOAD_CHUNK):
+                    end = start + len(block) - 1
+                    part = {**headers, "Content-Length": str(len(block)), "Content-Range": f"{start}-{end}"}
+                    with _request(REGISTRY, "PATCH", target, part, (202,), block) as response:
+                        target = self._upload_session(response)
+                        _require(response.getheader("Range") == f"0-{end}", "上传分片范围未确认")
+                    start = end + 1
+                self.private()
+                body = b""
+            else:
+                headers["Content-Length"] = str(size)
+                body = _blocks(stream, size, digest)
+            target += ("&" if "?" in target else "?") + urlencode({"digest": digest})
+            with _request(REGISTRY, "PUT", target, headers, (201,), body) as response:
                 _require(response.getheader("Docker-Content-Digest") == digest, "上传摘要未确认")
 
     def publish(self, tag, raw: bytes) -> str:

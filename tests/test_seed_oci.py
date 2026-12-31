@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import runpy
+import stat
 import subprocess
 import sys
 import tempfile
@@ -97,6 +98,26 @@ class SeedTests(unittest.TestCase):
         self.assertEqual(seed.read_bytes(), self.core)
         self.assertEqual(seed.stat().st_mode & 0o777, 0o600)
 
+    def test_local_core_does_not_grant_ci_baseline_reuse(self):
+        for distro in (DISTRO, "ubuntu-24.04"):
+            self.setup_seed(distro)
+            raw = S["encode"](distro, REV, self.hashes, self.sizes, local=True)
+            self.registry.manifest.return_value = raw
+            args = (distro, REV, "sha256:" + SHA(raw), SHA(self.meta))
+            with self.assertRaises(ValueError):
+                S["fetch_baseline"](self.registry, *args, self.out)
+            self.registry.download.assert_not_called()
+            for marker in (b'"remote"', b'"local","io.wsl-agent.workflow":"fake"'):
+                bad = raw.replace(b'"local"', marker)
+                with self.assertRaises(ValueError):
+                    S["decode"](bad, distro, REV, "sha256:" + SHA(bad), SHA(self.meta), SHA(self.core))
+            self.registry.download.side_effect = lambda digest, size, path: path.write_bytes(self.core)
+            with patch.object(runpy, "run_path", return_value={"verify_image": Mock()}):
+                S["fetch"](self.registry, *args, self.work / distro, core_sha=SHA(self.core))
+            self.registry.download.assert_called_once()
+            self.assertEqual((self.work / distro / S["core_name"](distro)).read_bytes(), self.core)
+            self.registry.reset_mock()
+
     def test_no_output_on_corruption_or_failed_lock(self):
         for content in (b"corrupted", self.core):
             self.registry.download.side_effect = lambda digest, size, path: path.write_bytes(content)
@@ -159,13 +180,58 @@ class SeedTests(unittest.TestCase):
             result = S["publish"](*args)
             self.assertEqual(blobs, [b"{}", self.meta, b"offline system", self.core])
             self.assertEqual(result["digest"], self.args[2])
+            self.assertEqual(set(result), {"distro", "recipe", "revision", "digest", "core_sha", "baseline_sha"})
+            self.assertEqual(json.loads(self.raw)["annotations"]["io.wsl-agent.workflow"],
+                             ".github/workflows/seed.yml@refs/heads/main")
             self.registry.manifest.return_value = b"{}"
             with self.assertRaises(ValueError):
                 S["publish"](*args)
 
+    def test_local_package_checks_and_receipt(self):
+        bl = self.work / "baseline"
+        bl.mkdir()
+        (bl / "baseline.json").write_bytes(self.meta)
+        (bl / "system.tar.gz").write_bytes(b"offline system")
+        seed = self.work / S["core_name"](DISTRO)
+        seed.write_bytes(self.core)
+        args = (self.registry, DISTRO, REV, bl, SHA(self.meta), seed, SHA(self.core))
+        raw = S["encode"](DISTRO, REV, self.hashes, self.sizes, local=True)
+        self.assertNotIn("io.wsl-agent.workflow", json.loads(raw)["annotations"])
+        self.registry.manifest.return_value = raw
+        digest = self.registry.publish.return_value = "sha256:" + SHA(raw)
+        with patch.dict(S["BASE"]["verify"].__globals__, inspect_archive=Mock()), patch.object(
+                runpy, "run_path", return_value={"verify_image": Mock()}):
+            for private, package_id in ((False, 123), (True, 124), (True, 123.0)):
+                self.registry.private.return_value = private
+                self.registry.package_id = package_id
+                with self.assertRaises(ValueError):
+                    S["publish"](*args, local_package_id=123)
+                self.registry.upload.assert_not_called()
+            self.registry.package_id = 123
+            self.registry.private.side_effect = [True, False]
+            with self.assertRaises(ValueError):
+                S["publish"](*args, local_package_id=123)
+            self.registry.manifest.assert_called_once_with(digest)
+            self.registry.private.side_effect = [True, True]
+            result = S["publish"](*args, local_package_id=123)
+            self.assertEqual(self.registry.publish.call_args.args[1], raw)
+            self.assertEqual(result, dict(distro=DISTRO, revision=REV, digest=digest, recipe=S["recipe"](DISTRO),
+                                          publisher="local", package="ghcr.io/shiratori3/wsl-agent-image-seeds",
+                                          package_id=123, baseline_sha=self.hashes[0], system_sha=self.hashes[1],
+                                          core_sha=self.hashes[2]))
+
     def test_cli_no_plaintext_fallback_or_network_on_invalid_input(self):
-        with patch("getpass.getpass", return_value="ghp_fake"):
-            self.assertEqual(CLI["read_token"](False), "ghp_fake")
+        for token in ("ghp_fake", "gho_fake", "github_pat_fake", "other.0_-", "a" * 4096):
+            with patch("getpass.getpass", return_value=token):
+                self.assertEqual(CLI["read_token"](False), token)
+            with patch.object(os, "fstat", return_value=Mock(st_mode=stat.S_IFIFO)):
+                for ending in ("", "\n", "\r\n"):
+                    with patch.object(sys, "stdin", Mock(buffer=io.BytesIO((token + ending).encode()))):
+                        self.assertEqual(CLI["read_token"](True), token)
+        with patch.object(os, "fstat", return_value=Mock(st_mode=stat.S_IFIFO)):
+            for bad in (b"", b"\n", b"a\n\n", b"a\r\nb", b"a ", b"a?", b"a" * 4097, b"\xff"):
+                with patch.object(sys, "stdin", Mock(buffer=io.BytesIO(bad))), self.assertRaises(ValueError):
+                    CLI["read_token"](True)
         with patch.object(sys, "stdin", io.StringIO()), patch.object(os, "fstat", return_value=Mock(st_mode=0o100600)):
             with self.assertRaises(ValueError):
                 CLI["read_token"](True)
@@ -181,6 +247,36 @@ class SeedTests(unittest.TestCase):
                 patch.object(sys, "stderr", error), self.assertRaises(SystemExit):
             CLI["main"]()
         self.assertNotIn("ghp_fixture", error.getvalue())
+
+    def test_temporary_pull_grant(self):
+        registry = runpy.run_path(str(ROOT / "lib/seed_registry.py"))["Registry"]
+        local = registry(S["PACKAGE"], "shiratori3", "fixture-account", readonly_pat=True)
+        local._package_id = 12
+        pin = self.args[2]
+        with patch.object(local, "private", return_value=True), \
+                patch.object(local, "_auth", return_value={"Authorization": "Bearer fixture-pull"}) as exchange:
+            with self.assertRaises(ValueError):
+                CLI["issue_grant"](local, 13, pin)
+            exchange.assert_not_called()
+            grant = CLI["issue_grant"](local, 12, pin)
+            exchange.assert_called_once_with()
+        self.assertNotIn(b"fixture-account", grant)
+
+        def receive(data):
+            with patch.object(os, "fstat", return_value=Mock(st_mode=stat.S_IFIFO)), \
+                    patch.object(sys, "stdin", Mock(buffer=io.BytesIO(data))):
+                return CLI["delegated_reader"](registry, 12, pin)
+
+        reader = receive(grant)
+        self.assertEqual(reader.package_id, 12)
+        self.assertEqual(reader._auth()["Authorization"], "Bearer fixture-pull")
+        with self.assertRaises(ValueError):
+            reader._auth(push=True)
+        for index, bad in enumerate(("other/pkg", 13, "sha256:" + "f" * 64, 0, "malformed\n")):
+            changed = json.loads(grant)
+            changed[index] = bad
+            with self.assertRaises(ValueError):
+                receive(json.dumps(changed).encode())
 
     def test_colab_cells_and_private_package_id(self):
         doc = (ROOT / "docs/maintainers/SEEDS.md").read_text()

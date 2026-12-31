@@ -45,6 +45,11 @@ def token():
     return Response(200, b'{"token":"opaque-token=="}')
 
 
+def session(identifier, span="0-0"):
+    return Response(202, Location="/v2/demo/test-seeds/blobs/upload/" + identifier,
+                    Range=span, **{"Docker-Upload-UUID": identifier})
+
+
 class RegistryTests(unittest.TestCase):
     def setUp(self):
         tmp = ROOT / ".tmp"
@@ -94,17 +99,19 @@ class RegistryTests(unittest.TestCase):
             self.responses.append(private(**changes))
             with self.assertRaises(ValueError):
                 self.registry.manifest(DIGEST)
-        for scopes in (None, "read:packages, repo", "write:packages", "", "read:packages"):
+        for scopes in (None, "read:packages, repo", "write:packages", "", "read:packages", "  "):
             response = private()
             if scopes is not None:
                 response.headers["X-OAuth-Scopes"] = scopes
             self.responses.append(response)
             reader = self.client(readonly_pat=True)
-            if scopes == "read:packages":
-                self.assertTrue(reader.private())
-            else:
-                with self.assertRaises(ValueError):
-                    reader.private()
+            self.assertTrue(reader.private())
+        for reader in (self.registry, self.client(readonly_pat=True, token="gho_fixture")):
+            response = private()
+            response.headers["X-OAuth-Scopes"] = "repo, delete:packages"
+            self.responses.append(response)
+            with self.assertRaisesRegex(ValueError, "read:packages"):
+                reader.manifest(DIGEST)
         self.assertEqual(self.requests[-1][2], "/user/packages/container/test-seeds")
         self.assertTrue(all(req[0] == "api.github.com" for req in self.requests))
 
@@ -137,21 +144,24 @@ class RegistryTests(unittest.TestCase):
         self.assertNotIn("PUT", [req[1] for req in self.requests])
         self.assertEqual(self.requests[-1][2], "/user/packages/container/test-seeds")
 
-    def test_write_pat_scope(self):
-        writer = self.client(write=True, token="ghp_fixture")
-        for scopes in (None, "", "read:packages", "write:packages, repo", "delete:packages,write:packages",
-                       "write:packages,write:packages"):
+    def test_write_scope(self):
+        for credential in ("ghp_fixture", "gho_fixture", "github_pat_fixture"):
+            writer = self.client(write=True, token=credential)
+            response = private()
+            response.headers["X-OAuth-Scopes"] = "repo, read:packages"
+            self.responses.append(response)
+            with self.assertRaisesRegex(ValueError, "write:packages"):
+                writer.publish("v1", RAW)
+        for scopes in (None, "", "write:packages, repo", "delete:packages,write:packages",
+                       "write:packages", "read:packages, write:packages"):
             response = private()
             if scopes is not None:
                 response.headers["X-OAuth-Scopes"] = scopes
             self.responses.append(response)
-            with self.assertRaisesRegex(ValueError, "write:packages"):
-                writer.publish("v1", RAW)
-        for scopes in ("write:packages", "read:packages, write:packages", "write:packages,read:packages"):
-            response = private()
-            response.headers["X-OAuth-Scopes"] = scopes
-            self.responses.append(response)
             self.assertTrue(writer.private())
+        self.responses.extend([private(), token(), Response(403)])
+        with self.assertRaisesRegex(ValueError, "HTTP 403"):
+            writer.publish("v1", RAW)
 
     def test_duplicate_json_keys(self):
         package = json.dumps(PACKAGE).encode()
@@ -220,7 +230,8 @@ class RegistryTests(unittest.TestCase):
         self.path.unlink()
         for response in (Response(200, RAW[:-1]), Response(200, RAW + b"x"), Response(200, RAW.upper()),
                          Response(200, RAW, **{"Docker-Content-Digest": "wrong"}),
-                         Response(206, RAW), Response(200, RAW, **{"Content-Length": "2"}),
+                         Response(206, RAW), Response(200, RAW, **{"Content-Range": "bytes 1-19/20"}),
+                         Response(200, RAW, **{"Content-Length": "2"}),
                          Response(200, RAW, **{"Transfer-Encoding": "chunked", "Content-Length": str(len(RAW))})):
             self.responses.extend([private(), token(), response])
             with self.assertRaises(ValueError):
@@ -263,6 +274,44 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(put[3]["Content-Length"], str(len(raw)))
         self.assertEqual(put[4], raw)
         self.assertEqual(self.requests[-1][3]["Content-Type"], MODULE["MANIFEST"])
+
+    def test_chunked_upload(self):
+        chunk = 4 << 20
+        raw = b"x" * chunk + b"yz"
+        digest = "sha256:" + hashlib.sha256(raw).hexdigest()
+        self.path.write_bytes(raw)
+        self.responses.extend([private(), token(), session("part.0"), private(),
+                               session("part.1", f"0-{chunk - 1}"), session("part.2", f"0-{chunk + 1}"),
+                               private(), Response(201, **{"Docker-Content-Digest": digest})])
+        self.client(write=True).upload(digest, len(raw), self.path)
+        first, last, check, put = self.requests[-4:]
+        prefix = "/v2/demo/test-seeds/blobs/upload/part."
+        for req, suffix, span, data in ((first, "0", f"0-{chunk - 1}", raw[:chunk]),
+                                        (last, "1", f"{chunk}-{chunk + 1}", b"yz")):
+            self.assertEqual(req[0:3], ("ghcr.io", "PATCH", prefix + suffix))
+            self.assertEqual(req[3]["Content-Range"], span)
+            self.assertEqual(req[3]["Content-Length"], str(len(data)))
+            self.assertEqual(req[4], data)
+        self.assertEqual(check[0], "api.github.com")
+        self.assertEqual(put[1:3], ("PUT", prefix + "2?digest=" + digest.replace(":", "%3A")))
+        self.assertEqual(put[4], b"")
+
+    def test_chunked_upload_refusals(self):
+        writer = self.client(write=True)
+        self.path.write_bytes(RAW)
+        span = f"0-{len(RAW) - 1}"
+        wrong = session("secret")
+        wrong.headers.replace_header("Docker-Upload-UUID", "other")
+        for replies in ([wrong], [session("secret?")], [session("secret", "0-1")],
+                        [session("first"), private(), session("secret", "0-1")],
+                        [session("first"), private(), Response(416)],
+                        [session("first"), private(), session("secret", span), private(id=456)]):
+            self.responses.extend([private(), token(), *replies])
+            with self.assertRaises(ValueError) as caught:
+                writer.upload(DIGEST, len(RAW), self.path)
+            self.assertNotIn("secret", str(caught.exception))
+            self.assertFalse(self.responses)
+        self.assertNotIn("PUT", [req[1] for req in self.requests])
 
     def test_upload_refusals(self):
         writer = self.client(write=True)

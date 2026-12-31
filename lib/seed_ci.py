@@ -264,7 +264,8 @@ def api(path, token):
                 require(re.fullmatch("[0-9]{1,10}", length) and int(length) <= API_LIMIT, "GitHub 响应大小异常")
             raw = response.read(API_LIMIT + 1)
             require(len(raw) <= API_LIMIT and (length is None or len(raw) == int(length)), "GitHub 响应越界或截断")
-            scopes = {s.strip() for s in response.getheader("X-OAuth-Scopes", "").split(",")}
+            declared = response.getheader("X-OAuth-Scopes", "").strip()
+            scopes = {s.strip() for s in declared.split(",")} if declared else set()
             return json.loads(raw, object_pairs_hook=unique), scopes
     finally:
         conn.close()
@@ -291,11 +292,11 @@ def authorization(write):
         require(os.environ["SEED_PUBLISH"] == "true" and os.environ.get("SEED_PREPARED_ID") == package_id,
                 "审批的私有包与准备阶段不一致")
     pat = os.environ.pop("SEED_WRITE_TOKEN" if write else "SEED_READ_TOKEN")
-    require(re.fullmatch("ghp_[A-Za-z0-9]{1,4092}", pat), "需要 classic PAT")
+    require(re.fullmatch(r"[A-Za-z0-9_.-]{1,4096}", pat), "包凭据格式无效")
     user, scopes = api("/user", pat)
     require(user["login"] == "shiratori3", "令牌账号必须是私有包所有者")
-    expected = ({"read:packages", "write:packages"}, {"write:packages"}) if write else ({"read:packages"},)
-    require(scopes in expected, "需要专用最小权限 classic PAT")
+    require(not scopes or "write:packages" in scopes or (not write and "read:packages" in scopes),
+            "写入需要 write:packages" if write else "读取需要 read:packages 或 write:packages")
     registry = runpy.run_path(str(ROOT / "lib/seed_registry.py"))["Registry"](
         PACKAGE, user["login"], pat, write=write, readonly_pat=not write)
     require(registry.private() is True and type(registry.package_id) is int and str(registry.package_id) == package_id,

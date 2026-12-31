@@ -285,7 +285,7 @@ class SeedTests(unittest.TestCase):
         factory.return_value.package_id = 123
         self.enterContext(patch.object(runpy, "run_path", return_value={"Registry": factory}))
         publishing = dict(SEED_PUBLISH="true", SEED_WRITE_TOKEN="ghp_write", SEED_PREPARED_ID="123")
-        for mismatch in (dict(SEED_PREPARED_ID="456"), dict(SEED_PACKAGE_ID="0"), dict(SEED_WRITE_TOKEN="ghs_write"),
+        for mismatch in (dict(SEED_PREPARED_ID="456"), dict(SEED_PACKAGE_ID="0"), dict(SEED_WRITE_TOKEN="bad\n"),
                          dict(SEED_PACKAGE_ID="456", SEED_PREPARED_ID="456"), dict(SEED_PUBLISH="false")):
             with patch.dict(os.environ, publishing | mismatch), patch.object(CI, "api", return_value=writer), \
                     self.assertRaises(CI.Refusal):
@@ -299,7 +299,14 @@ class SeedTests(unittest.TestCase):
         with patch.dict(os.environ, self.env), patch.object(CI, "api", return_value=reader):
             CI.authorization(False)
             factory.assert_called_with(CI.PACKAGE, "shiratori3", "ghp_readonly", write=False, readonly_pat=True)
-        for reply in (writer, (dict(login="other"), reader[1]), (writer[0], {"read:packages", "repo"})):
+        for write, scopes in ((False, {"write:packages", "repo"}), (False, {"read:packages", "repo"}),
+                              (True, {"write:packages", "repo"}), (True, set()), (False, set())):
+            env = publishing | dict(SEED_WRITE_TOKEN="gho_fixture", SEED_READ_TOKEN="github_pat_fixture")
+            with patch.dict(os.environ, env), patch.object(CI, "api", return_value=(writer[0], scopes)):
+                self.assertIs(CI.authorization(write), factory.return_value)
+        with patch.dict(os.environ, publishing), patch.object(CI, "api", return_value=reader), self.assertRaises(CI.Refusal):
+            CI.authorization(True)
+        for reply in ((dict(login="other"), set()), (reader[0], {"repo", "delete:packages"})):
             with patch.dict(os.environ, self.env), patch.object(CI, "api", return_value=reply), self.assertRaises(CI.Refusal):
                 CI.authorization(False)
         factory.return_value.private.return_value = False
@@ -318,6 +325,10 @@ class SeedTests(unittest.TestCase):
         context.return_value.load_verify_locations.assert_called_once_with(cafile="/etc/ssl/certs/ca-certificates.crt")
         connection.assert_called_once_with("api.github.com", timeout=30, context=context.return_value)
         response.read.assert_called_once_with(CI.API_LIMIT + 1)
+        for declared, expected in ((None, set()), (" ", set()), ("read:packages, repo", {"read:packages", "repo"})):
+            if declared is not None:
+                headers["X-OAuth-Scopes"] = declared
+            self.assertEqual(CI.api("/user", "fake")[1], expected)
         for headers_case, body in [({}, b"{}" + b" " * CI.API_LIMIT), ({"Content-Length": "5"}, b"{}"),
                                    ({"Content-Length": "2000000"}, b"{}"), ({"Content-Encoding": "gzip"}, b"{}")]:
             headers.clear()

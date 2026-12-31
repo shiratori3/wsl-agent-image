@@ -3,11 +3,14 @@
 
 import argparse
 import getpass
+import json
 import os
 from pathlib import Path
+import re
 import runpy
 import stat
 import sys
+import time
 import warnings
 
 
@@ -24,14 +27,57 @@ def read_token(pipe):
     if pipe:
         if not stat.S_ISFIFO(os.fstat(0).st_mode):
             raise ValueError("令牌只允许通过管道传入")
-        token = sys.stdin.buffer.read(257).decode("ascii")
+        # 为 gh auth token 的单个行尾和超长检测预留空间，不剥除其他空白。
+        token = sys.stdin.buffer.read(4099).decode("ascii")
+        token = re.sub(r"\r?\n\Z", "", token)
     else:
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
-            token = getpass.getpass("专用 GitHub classic PAT（仅 read:packages）：")
-    if not token.startswith("ghp_") or not 5 <= len(token) <= 256 or not token[4:].isascii() or not token[4:].isalnum():
-        raise ValueError("需要专用 classic PAT")
+            token = getpass.getpass("GitHub 令牌（读取私有包）：")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,4096}", token):
+        raise ValueError("GitHub 令牌格式无效")
     return token
+
+
+def issue_grant(client, package_id, digest):
+    """仅由本机可信调用者使用。返回值只能经保密管道交付，不能打印或落盘。"""
+    OCI["require_digest"](digest)
+    if not client.private() or client.package_id != package_id or client._repository != OCI["PACKAGE"]:
+        raise ValueError("签发端私有包身份不符")
+    # 仅向注册表申请指定仓库的 pull，不把 GitHub 账号令牌交给运行时。
+    bearer = client._auth()["Authorization"].removeprefix("Bearer ")
+    return json.dumps([OCI["PACKAGE"], package_id, digest, int(time.time()), bearer]).encode("ascii")
+
+
+def delegated_reader(registry, package_id, digest):
+    # 由可信本机在管道另一端核验 REST 元数据；管道本身必须已认证并加密。
+    if not stat.S_ISFIFO(os.fstat(0).st_mode):
+        raise ValueError("临时拉取授权只允许通过管道传入")
+    data = sys.stdin.buffer.read(8193)
+    if len(data) > 8192:
+        raise ValueError("临时授权过长")
+    package, number, pin, issued, bearer = json.loads(data)
+    if (package != OCI["PACKAGE"] or type(number) is not int or number != package_id or pin != digest
+            or type(issued) is not int or not -30 <= time.time() - issued <= 180
+            or not isinstance(bearer, str) or not re.fullmatch(r"[A-Za-z0-9._~+/-]{1,4096}=*", bearer)):
+        raise ValueError("临时拉取授权与目标不符或已过期")
+
+    class Reader(registry):
+        def private(self):
+            # 接收端不能拿 GHCR bearer 调 GitHub API，只接受签发端刚核过的包。
+            if not -30 <= time.time() - issued <= 180:
+                raise ValueError("请从可信本机重新取得临时授权")
+            return True
+
+        def _auth(self, *, push=False):
+            if push:
+                raise ValueError("临时拉取授权不可用于写入")
+            self.private()
+            return {"Authorization": "Bearer " + bearer}
+
+    reader = Reader(package, package.split("/")[0], "unused", readonly_pat=True)
+    reader._package_id = number
+    return reader
 
 
 def main():
@@ -43,7 +89,9 @@ def main():
     parser.add_argument("--seed-sha256", required=True, help="独立 Core 归档摘要")
     parser.add_argument("--package-id", type=int, required=True, help="独立核准的私有包数字 ID")
     parser.add_argument("--output", type=Path, required=True, help="私有父目录下不存在的子目录")
-    parser.add_argument("--token-stdin", action="store_true", help="仅从管道读取无换行令牌，默认隐藏输入")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--token-stdin", action="store_true", help="仅从管道读取单行令牌，可带一个末尾换行，默认隐藏输入")
+    mode.add_argument("--grant-stdin", action="store_true", help="仅从可信本机的加密通道接收已核验包身份的临时拉取授权")
     args = parser.parse_args()
     if (not sys.flags.isolated or not sys.flags.dont_write_bytecode or sys.version_info < (3, 11)
             or os.getuid() != os.geteuid() or os.getgid() != os.getegid()):
@@ -58,7 +106,8 @@ def main():
         raise ValueError("需要有效的私有包 ID")
     registry = runpy.run_path(str(LIB / "seed_registry.py"))["Registry"]
     owner = OCI["PACKAGE"].split("/")[0]
-    client = registry(OCI["PACKAGE"], owner, read_token(args.token_stdin), readonly_pat=True)
+    client = (delegated_reader(registry, args.package_id, args.digest) if args.grant_stdin else
+              registry(OCI["PACKAGE"], owner, read_token(args.token_stdin), readonly_pat=True))
     client.private()
     if client.package_id != args.package_id:
         raise ValueError("包 ID 与独立审批记录不符")
