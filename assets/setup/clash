@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""团队镜像的 Clash for Linux 命令入口。"""
+"""Full 镜像的 Clash for Linux 命令入口。"""
 import sys
 
 sys.dont_write_bytecode = True
