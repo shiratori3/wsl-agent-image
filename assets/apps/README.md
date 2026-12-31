@@ -1,5 +1,7 @@
 # WSL Agent Image 应用制品
 
+Agent 和 Full 使用 [OpenCode 2.6.7 Linux x64](https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-x64.tar.gz)（[MIT](https://github.com/anomalyco/opencode/blob/v2.6.7/LICENSE)），归档 SHA-256 为 `528ca8f31e1260ac12e3a1898227637fec5254fd0286f0b56dbe740b8ba87217`。预取和装配共用 `provision.py` 与 `lib/app_inputs.py` 中的锁。两文件均绑定 Full 运行层配方，换版后须重新生成并校验运行层。
+
 以下输入对应当前源码，Debian 13 和 Ubuntu 24.04 候选共用应用清单和离线装配流程。独立版 pnpm 11.15.1 动态加载 `libatomic.so.1`，Noble 基础归档不带该库，因此 Ubuntu 系统锁显式包含 `libatomic1`。更新应用时须在各目标中复查动态链接和命令实际运行结果，不能将 Debian 上的结果视作 Ubuntu 已通过。
 
 按[锁定复现流程](../../BUILD.md#执行构建)构建时，Linux 应用输入由构建器准备。完整包还需预备对应的 Windows Zed 便携 ZIP；[手工 `--inputs` 流程](../../BUILD.md#构建和封包)则需自备完整输入。构建器在一次性 Debian 13 amd64 环境中以无特权用户调用 [`lib/app_inputs.py`](../../lib/app_inputs.py)，联网获取固定输入并运行 npm 依赖安装脚本。它不会从已登录的 WSL 或个人 home 复制配置。目标 RootFS 中的 [`provision.py`](provision.py) 只做离线装配，不下载、不运行应用安装器、不启动服务。

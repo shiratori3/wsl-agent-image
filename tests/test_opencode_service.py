@@ -140,7 +140,7 @@ export const Service = {
 };
 """)
         for version, host, expected in (("", "localhost", 3), ("2.0.9", "localhost", 2),
-                                        ("2.4.5", "127.0.0.1", 0), ("2.0.10", "[::1]", 0),
+                                        ("2.6.7", "127.0.0.1", 0), ("2.0.10", "[::1]", 0),
                                         ("3.0.0", "localhost", 2), ("2.4.5", "example.invalid", 2),
                                         ("slow", "localhost", 4), ("refused", "localhost", 3)):
             result = subprocess.run([shutil.which("node"), "--input-type=module", "--eval", shared.DISCOVER],

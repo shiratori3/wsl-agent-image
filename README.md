@@ -45,7 +45,7 @@ Windows 安装、WSL 导入、首次初始化、服务自启、Zed 连接、浏�
 | 系统 | systemd、Docker CE、Zsh、tmux、just、chezmoi | 首次设置 `root` 与日常账号 `agent` 的密码 |
 | 工具链 | mise、Node 22.23.1、pnpm、Bun、uv、RTK 1.3.0 | DSH 自带 Node 24.22.2，不替换终端默认版本 |
 | 无头浏览器 | Lightpanda 1.0.11（AGPL-3.0），用于无头 CDP/Playwright 自动化，不进入公开瘦种子 | 按需启动；有兼容性限制，真实 WSL 尚未实测 |
-| 编程与会话 | OpenCode 2.4.5、DSH 0.2.2-rc.5、Paseo 0.22.4、Better Paseo 1.12.0 | Better Paseo 出厂关闭；按需登录并配置 MCP 授权 |
+| 编程与会话 | OpenCode 2.6.7、DSH 0.2.2-rc.5、Paseo 0.22.4、Better Paseo 1.12.0 | Better Paseo 出厂关闭；按需登录并配置 MCP 授权 |
 | Magpie | CLI 0.1.7897、AstrLink Guard 本地脱敏、[28 项技能](assets/apps/README.md#magpie-skills) | 使用前检查各技能的运行依赖 |
 | Magpie 社区插件 | Qoder、Trae（含 Trae CN）、WorkBuddy、商汤小浣熊 | 出厂关闭，首次配置第四步默认全选；按需登录 |
 | 离线选装 | RootFS 内含 Codex、AGY、Clash、Mihomo、Zashboard 等制品 | 在配置向导中选择；预置制品不等于已安装或已登录 |

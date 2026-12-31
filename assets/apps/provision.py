@@ -32,6 +32,7 @@ LIGHTPANDA_SOURCE = f"lightpanda-{LIGHTPANDA_VERSION}-source.tar.gz"
 LIGHTPANDA_SOURCE_SHA256 = "77d9fbbff88815ed3ab9313607482cde7a778990014d716826ef6a700f117ffd"
 LIGHTPANDA_LICENSE_SHA256 = "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef"
 PASEO = "0.22.4"
+OPENCODE_VERSION = "2.6.7"
 MAGPIE_VERSION = "0.1.7897"
 OPENCODE_CLIENT = "2.0.10"
 DSH = "0.2.2-rc.5"
@@ -52,7 +53,7 @@ FILES = {
     "uv-0.11.28-x86_64-unknown-linux-gnu.tar.gz": "uv",
     f"lightpanda-{LIGHTPANDA_VERSION}-x86_64-linux": "lightpanda",
     "rtk-v1.3.0-x86_64-unknown-linux-musl.tar.gz": "rtk",
-    "opencode-v2.4.5-linux-x64.tar.gz": "opencode",
+    f"opencode-v{OPENCODE_VERSION}-linux-x64.tar.gz": "opencode",
     f"magpie-v{MAGPIE_VERSION}-cli-linux-amd64": "magpie",
     "gitstatusd-v1.5.4-linux-x86_64.tar.gz": "gitstatusd",
     "zinit-8682ebe.bundle": "zinit",
@@ -76,7 +77,7 @@ UPSTREAM_SHA256 = {
     "uv": "e490a6464492183c5d4534a5527fb4440f7f2bb2f228162ad7e4afe076dc0224",
     "lightpanda": "8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120",
     "rtk": "cdef84131115926a1a9c42aa4ec24cdadfac430d757f90424d3c07876aa83163",
-    "opencode": "51a439e5522d4dd05c2ac8e97cf3cfddeffdc3d4116f644acb901741d940fdff",
+    "opencode": "528ca8f31e1260ac12e3a1898227637fec5254fd0286f0b56dbe740b8ba87217",
     "magpie": "cc0d77a6a7ce4ded8d98188e05e9cd344d18c989b9555de855019bcabc7f4277",
     "gitstatusd": "9633816e7832109e530c9e2532b11a1edae08136d63aa7e40246c0339b7db304",
     "magpie-plugins": MAGPIE_PLUGINS["sha256"],

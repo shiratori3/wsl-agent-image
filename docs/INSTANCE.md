@@ -86,7 +86,7 @@ autoProxy=false
 
 按当前源码新建的 Debian 和 Ubuntu 母版使用 Paseo 0.22.4 与 Magpie CLI 0.1.7897。向导选 `5` 不会替换应用本体、Paseo 插件或 `.paseo/config.json`；旧归档也不能靠重新打包获得新插件。版本、来源与校验方式见[应用制品说明](../assets/apps/README.md)。
 
-Paseo 0.22.4 支持发现同用户的 OpenCode 2.4.5，无需另装 SDK。账号初始化完成前 `paseo.service` 不启动。改密完成、用户总线就绪后，以 `agent` 补发一次启动请求，避免用户管理器已运行却错过首次启动。冷启动仍由用户管理器拉起。Paseo 先通过原有改密检查和凭据初始化，再执行[共享服务预检](../assets/apps/debian13-agent-opencode)，最后启动守护进程。预检通过 Paseo 自带的 `@opencode/client` 2.0.10 调用 `Service.discover`，由客户端核对注册信息、`/api/info` 响应、PID 和版本；不把动态地址或认证信息写进模板。
+Paseo 0.22.4 支持发现同用户的 OpenCode 2.6.7，无需另装 SDK。账号初始化完成前 `paseo.service` 不启动。改密完成、用户总线就绪后，以 `agent` 补发一次启动请求，避免用户管理器已运行却错过首次启动。冷启动仍由用户管理器拉起。Paseo 先通过原有改密检查和凭据初始化，再执行[共享服务预检](../assets/apps/debian13-agent-opencode)，最后启动守护进程。预检通过 Paseo 自带的 `@opencode/client` 2.0.10 调用 `Service.discover`，由客户端核对注册信息、`/api/info` 响应、PID 和版本；不把动态地址或认证信息写进模板。
 
 - **已就绪**：直接复用。**冷启动**：没有注册或明确拒绝连接时，向用户管理器请求启动独立的 `debian13-agent-opencode.service`，由 `opencode serve --service` 负责注册、并发竞争和认证。单元不单独开机自启。已有端点响应但未就绪或探测超时时，只等待，不另起进程。等待阶段最多 15 秒，不以进程创建或端口打开代替就绪。
 - **预检失败**：不阻止 Paseo 启动。未发现兼容服务时，Paseo 可以按原逻辑自管进程；若已选中共享服务后连接或工具桥失败，不保证自动切换。不要手动设置 `PASEO_OPENCODE_SERVER_URL` 或向提供商添加进程环境覆盖来强制共享，这些设置会改变原生选择。特殊启动包装也可能要求独立进程。

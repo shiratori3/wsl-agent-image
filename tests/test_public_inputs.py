@@ -58,6 +58,18 @@ def source_for(lock):
 
 
 class PublicInputsTests(unittest.TestCase):
+    def test_opencode_release_and_license(self):
+        name = "apps/opencode-v2.6.7-linux-x64.tar.gz"
+        license_sha = "625f0f619133f89bbbb2abe37369613dfa1885eba1e50d02170deb62bb42cb6b"
+        for profile in ("agent", "full"):
+            files = inventory(profile)
+            self.assertEqual(files[name], (
+                "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-x64.tar.gz",
+                "528ca8f31e1260ac12e3a1898227637fec5254fd0286f0b56dbe740b8ba87217"))
+            self.assertEqual(files[f"apps/license-opencode-{license_sha}.txt"],
+                             ("https://raw.githubusercontent.com/anomalyco/opencode/v2.6.7/LICENSE", license_sha))
+        self.assertFalse(any("opencode" in key for key in inventory("core")))
+
     def test_profiles(self):
         with patch("subprocess.Popen", side_effect=AssertionError), patch("socket.socket", side_effect=AssertionError):
             core, agent, full = (inventory(name) for name in ("core", "agent", "full"))
