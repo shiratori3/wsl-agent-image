@@ -4,7 +4,7 @@
 #>
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot
-$preview = Join-Path $project 'preview.ps1'
+$preview = Join-Path $project 'scripts/preview.ps1'
 $packages = ConvertFrom-Json ([IO.File]::ReadAllText((Join-Path $project 'files/packages.json')))
 $online = [string]($packages.wsl.Count + 1)
 $defaultVersion = ($packages.wsl | Where-Object { $_.default }).version
@@ -27,6 +27,15 @@ function wsl.exe { Stop-Unexpected 'wsl.exe' }
 function msiexec.exe { Stop-Unexpected 'msiexec.exe' }
 function wt.exe { Stop-Unexpected 'wt.exe' }
 function Read-Host { Stop-Unexpected 'Read-Host' }
+
+$synopsis = '在内存中演练'
+if ((Get-Help -Name $preview).Synopsis -notlike "*$synopsis*") { throw '预览脚本缺少帮助摘要' }
+$shortHelp = & $preview -Help -MemoryGiB ask 6>&1 | Out-String
+if ($LASTEXITCODE -ne 0 -or $shortHelp -notlike "*$synopsis*") { throw '-Help 未显示预览帮助' }
+# PowerShell 的 & 会把裸 --help 当作位置参数；按 pwsh -File 的绑定方式传入别名。
+$helpAlias = @{ '-help' = $true }
+$longHelp = & $preview @helpAlias -MemoryGiB ask 6>&1 | Out-String
+if ($LASTEXITCODE -ne 0 -or $longHelp -ne $shortHelp) { throw '--help 与 -Help 输出不一致' }
 
 function Assert-Preview {
     param(

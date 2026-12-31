@@ -117,7 +117,7 @@ def prepare(cache, output, offline=False, *, distro="debian-13"):
     missing = [name for name in assets if not os.path.lexists(cache / name)]
     portable = data["zed"]["portable"]["fileName"]
     hint = (f"请将已授权且与清单一致的 {portable} 放入 {cache}；"
-            "没有官方便携 ZIP。自行制作请先阅读 BUILD.md，使用 make_zed_portable.py，"
+            "没有官方便携 ZIP。自行制作请先阅读 BUILD.md，使用 scripts/make_zed_portable.py，"
             "新摘要须按对应发行版独立复审和绑定。")
     if offline and missing:
         raise ValueError("离线缓存缺少附件：" + "、".join(missing) + ("。" + hint if portable in missing else ""))

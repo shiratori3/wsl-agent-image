@@ -11,7 +11,7 @@ import sys
 import warnings
 
 
-LIB = Path(__file__).resolve().parent / "lib"
+LIB = Path(__file__).resolve().parents[1] / "lib"
 OCI = runpy.run_path(str(LIB / "seed_oci.py"))
 
 

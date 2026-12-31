@@ -94,7 +94,7 @@
 import getpass, os, pathlib, subprocess, sys, tempfile, warnings
 
 root = pathlib.Path.cwd().resolve()
-if not (root / "pull_seed.py").is_file() or sys.version_info < (3, 11):
+if not (root / "scripts/pull_seed.py").is_file() or sys.version_info < (3, 11):
     raise RuntimeError("请进入可信源码根目录，使用 Python 3.11+")
 tmp = root / ".tmp"
 tmp.mkdir(mode=0o700, exist_ok=True)
@@ -108,7 +108,7 @@ revision = input("已审来源提交：").strip()
 digest = input("OCI sha256:…：").strip()
 base_sha = input("baseline.json SHA-256：").strip()
 core_sha = input("Core SHA-256：").strip()
-cmd = [sys.executable, "-IB", "pull_seed.py", "--token-stdin", "--package-id", pkg,
+cmd = [sys.executable, "-IB", "scripts/pull_seed.py", "--token-stdin", "--package-id", pkg,
        "--distro", distro, "--revision", revision, "--digest", digest,
        "--baseline-sha256", base_sha, "--seed-sha256", core_sha, "--output", str(work / "seed")]
 with warnings.catch_warnings():
@@ -119,7 +119,7 @@ seed = work / "seed" / name
 print("已验 Core：", seed, "当前 UID：", os.getuid())
 ```
 
-普通终端可直接用 `python3 -IB pull_seed.py --help` 查看参数；去掉 `--token-stdin` 即隐藏输入。工具只接受固定私有包、固定清单摘要和独立文件摘要，仅允许到指定 GitHub CDN 的无认证下载重定向。输出父目录须本人所有且 `0700`，子目录不得存在或经链接。只下载 Core，不解包；核验源码绑定、系统锁和未初始化状态后才发布本地文件。使用本地磁盘，不要直接在 Drive/FUSE 上读写装配目录。检查容量，包括私有快照、应用输入、临时展开和最终产物。
+普通终端可直接用 `python3 -IB scripts/pull_seed.py --help` 查看参数；去掉 `--token-stdin` 即隐藏输入。工具只接受固定私有包、固定清单摘要和独立文件摘要，仅允许到指定 GitHub CDN 的无认证下载重定向。输出父目录须本人所有且 `0700`，子目录不得存在或经链接。只下载 Core，不解包；核验源码绑定、系统锁和未初始化状态后才发布本地文件。使用本地磁盘，不要直接在 Drive/FUSE 上读写装配目录。检查容量，包括私有快照、应用输入、临时展开和最终产物。
 
 **下一单元只在同一普通用户环境运行**。若 Colab 的 UID 为 0，拉取不代表可以装配；不要放宽检查或伪造身份。请改用获批的非 root 环境，从独立记录重新核验该用户可读的私有副本。以下以 Agent 为例，缓存须另行合规准备，包含对应 `apps/`、`components/`。Full 另需 `skills/`、[已验运行层和独立摘要](../../BUILD.md#full-共享运行层)，不能从旧 Full 反抽。消费运行层不要求在 Colab 生成运行层。
 

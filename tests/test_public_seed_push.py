@@ -21,7 +21,7 @@ from test_public_seed import NAME, PUBLIC, ROOT, SHA, synthetic_core
 from test_public_seed_registry import Response, token
 
 
-SCRIPT = ROOT / "push_public_seed.py"
+SCRIPT = ROOT / "scripts/push_public_seed.py"
 CLI = runpy.run_path(str(SCRIPT))
 PUSH = CLI["PUSH"]
 PACKAGE = "shiratori3/wsl-agent-image-core-public"

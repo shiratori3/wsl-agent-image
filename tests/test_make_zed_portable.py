@@ -18,7 +18,7 @@ import zipfile
 
 
 PROJECT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("make_zed_portable", PROJECT / "make_zed_portable.py")
+SPEC = importlib.util.spec_from_file_location("make_zed_portable", PROJECT / "scripts/make_zed_portable.py")
 tool = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(tool)
 
@@ -84,7 +84,7 @@ class PortableTests(unittest.TestCase):
         (self.src / "Prepare-WSL.ps1").write_text(f"$expectedPackagesHash = '{sha(raw)}'\n")
 
     def invoke(self, *, confirm=True, distro=None, source=None):
-        argv = ["make_zed_portable.py", "--installer", str(self.installer),
+        argv = ["scripts/make_zed_portable.py", "--installer", str(self.installer),
                 "--licenses", str(self.licenses), "--output", str(self.output)]
         argv.extend(["--extracted", str(self.extracted)] if source is None else source)
         if confirm:

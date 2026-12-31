@@ -274,7 +274,7 @@ class WindowsAssetsTests(unittest.TestCase):
         name = self.portable["fileName"]
         (self.cache / name).unlink()
         for offline in (True, False):
-            with self.assertRaisesRegex(ValueError, "make_zed_portable.py"):
+            with self.assertRaisesRegex(ValueError, r"scripts/make_zed_portable\.py"):
                 assets.prepare(self.cache, self.output, offline=offline)
             self.assertFalse(self.output.exists())
             if offline:

@@ -11,7 +11,7 @@ import time
 import unittest
 
 
-PREVIEW = Path(__file__).resolve().parents[1] / 'preview.py'
+PREVIEW = Path(__file__).resolve().parents[1] / 'scripts/preview.py'
 COMMAND = [sys.executable, '-I', '-B', str(PREVIEW)]
 
 

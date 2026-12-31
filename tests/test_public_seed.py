@@ -516,7 +516,7 @@ class PublicSeedTests(unittest.TestCase):
 
     def test_cli_denies_unknown_inputs_without_prompt(self):
         for extra in ([], ["--token-stdin"], ["--registry", "secret"], ["--token", "secret"]):
-            result = subprocess.run([sys.executable, "-IBS", ROOT / "pull_public_core.py", "--release-sha256",
+            result = subprocess.run([sys.executable, "-IBS", ROOT / "scripts/pull_public_core.py", "--release-sha256",
                                      PIN(self.record), "--output", self.out, *extra], env={"PATH": "/usr/bin:/bin"},
                                     stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
             self.assertNotEqual(result.returncode, 0)

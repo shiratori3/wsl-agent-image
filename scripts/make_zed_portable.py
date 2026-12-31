@@ -15,7 +15,7 @@ import tarfile
 import zipfile
 
 
-PROJECT = Path(__file__).resolve().parent
+PROJECT = Path(__file__).resolve().parents[1]
 TARGETS = runpy.run_path(str(PROJECT / "lib/targets.py"))
 DEBIAN, UBUNTU = TARGETS["DEBIAN"], TARGETS["UBUNTU"]
 WINDOWS = runpy.run_path(str(PROJECT / "lib/windows_assets.py"))

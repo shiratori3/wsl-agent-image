@@ -98,15 +98,15 @@ bash build.sh --distro ubuntu-24.04 --check-target --full
 想先了解首次配置，在 Linux 或 WSL 终端任选一条。模拟器不安装程序，不要输入真实凭据。
 
 ```bash
-python3 -IB preview.py             # 交互演练，从网络代理开始
-python3 -IB preview.py --menu      # 直接进入配置中心
-python3 -IB preview.py --summary   # 只打印模拟完成页
+python3 -IB scripts/preview.py             # 交互演练，从网络代理开始
+python3 -IB scripts/preview.py --menu      # 直接进入配置中心
+python3 -IB scripts/preview.py --summary   # 只打印模拟完成页
 ```
 
 预览 Windows 菜单可在装有 PowerShell 7 的环境中运行：
 
 ```powershell
-pwsh -NoLogo -NoProfile -File ./preview.ps1
+pwsh -NoLogo -NoProfile -File ./scripts/preview.ps1
 ```
 
 Windows PowerShell 5.1 使用 `powershell.exe` 而不是 `pwsh`。

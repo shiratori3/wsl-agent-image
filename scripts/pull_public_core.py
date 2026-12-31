@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""按维护者登记摘要匿名拉取 Debian 13 瘦种子；不解包、不执行、不发布。"""
+"""按登记记录摘要匿名拉取并核验 Debian 13 瘦种子；不解包、不执行、不发布。"""
 
 import argparse
 import os
@@ -15,14 +15,14 @@ class Parser(argparse.ArgumentParser):
 
 def main():
     parser = Parser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--release-sha256", required=True, help="独立渠道核准的公开签核记录 SHA-256")
-    parser.add_argument("--output", required=True, type=Path, help="0700 私有目录内不存在的绝对子路径")
+    parser.add_argument("--release-sha256", required=True, help="独立核准的登记记录 SHA-256，不是归档摘要")
+    parser.add_argument("--output", required=True, type=Path, help="私有目录（0700）下尚不存在的输出目录绝对路径")
     args = parser.parse_args()
     if (not sys.flags.isolated or not sys.flags.dont_write_bytecode or not sys.flags.no_site
             or sys.version_info < (3, 11) or os.getuid() != os.geteuid() or os.getgid() != os.getegid()):
         raise ValueError("需要隔离解释器和一致的真实、有效身份")
     os.umask(0o077)
-    public = runpy.run_path(str(Path(__file__).resolve().parent / "lib/public_seed.py"))
+    public = runpy.run_path(str(Path(__file__).resolve().parents[1] / "lib/public_seed.py"))
     digest = public["fetch"](args.release_sha256, args.output)
     print("已核验 Debian 13 瘦种子，未解包，不可直接导入。SHA-256:", digest)
 

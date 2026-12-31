@@ -7,7 +7,7 @@ default:
 [positional-arguments]
 preview target *args:
     @case "$1" in \
-      debian) shift; exec python3 -IB ./preview.py "$@" ;; \
-      wsl) shift; export POWERSHELL_TELEMETRY_OPTOUT=1; exec pwsh -NoLogo -NoProfile -File ./preview.ps1 "$@" ;; \
+      debian) shift; exec python3 -IB ./scripts/preview.py "$@" ;; \
+      wsl) shift; export POWERSHELL_TELEMETRY_OPTOUT=1; exec pwsh -NoLogo -NoProfile -File ./scripts/preview.ps1 "$@" ;; \
       *) printf '%s\n' '用法：just preview wsl 或 just preview debian [参数…]' >&2; exit 2 ;; \
     esac

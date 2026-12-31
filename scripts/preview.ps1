@@ -1,17 +1,20 @@
 ﻿#requires -Version 5.1
+
 <#
 .SYNOPSIS
 在内存中演练 Prepare-WSL.ps1 的完整菜单，不安装或启动任何程序。
 .EXAMPLE
-.\preview.ps1 -Scenario Imported -Answers '3','3','q'
+.\scripts\preview.ps1 -Scenario Imported -Answers '3','3','q'
 .EXAMPLE
-.\preview.ps1 -Scenario Multiple -Answers '5','2','y','q'
+.\scripts\preview.ps1 -Scenario Multiple -Answers '5','2','y','q'
 .EXAMPLE
-.\preview.ps1 -MemoryGiB ask
+.\scripts\preview.ps1 -MemoryGiB ask
 .EXAMPLE
-.\preview.ps1 -MemoryGiB 16 -Answers '2','','','','','y','q'
+.\scripts\preview.ps1 -MemoryGiB 16 -Answers '2','','','','','y','q'
 .EXAMPLE
-.\preview.ps1 -PracticeUac -Answers '2','','','','','','y','y','','','q'
+.\scripts\preview.ps1 -PracticeUac -Answers '2','','','','','','y','y','','','q'
+.PARAMETER Help
+仅显示预览帮助，不进入模拟菜单。使用 pwsh -File 时也可传 --help。
 .PARAMETER PracticeUac
 练习管理员窗口的安装确认和回车关窗。系统授权固定模拟为同意，-Fail Uac 除外。
 两个模拟窗口共用 -Answers。答案耗尽会中断演练，不等于按回车或单独关闭管理员窗口。
@@ -28,11 +31,17 @@ param(
     [string]$Fail,
     [AllowEmptyCollection()][AllowEmptyString()][string[]]$Answers,
     [string]$MemoryGiB = '32',
-    [switch]$PracticeUac
+    [switch]$PracticeUac,
+    [Alias('-help')][switch]$Help
 )
 
 if ($MyInvocation.InvocationName -eq '.') { return }
 $ErrorActionPreference = 'Stop'
+if ($Help) {
+    Get-Help -Name $PSCommandPath -Full
+    exit 0
+}
+$projectRoot = Split-Path -Parent $PSScriptRoot
 $replay = $PSBoundParameters.ContainsKey('Answers')
 $hasDefaultInstance = $Scenario -notin 'Fresh','Ready','LongName'
 $simulation = @{
@@ -65,7 +74,7 @@ function Get-PreviewWizard {
         'Show-WslUpgradeSummary', 'Invoke-WslUpgradeMenu',
         'Read-WslInstallPlan', 'Invoke-WslPreparation', 'Invoke-WslRound', 'Start-WslPreparation'
     )
-    $source = [IO.File]::ReadAllText([IO.Path]::Combine($PSScriptRoot, 'Prepare-WSL.ps1'))
+    $source = [IO.File]::ReadAllText([IO.Path]::Combine($projectRoot, 'Prepare-WSL.ps1'))
     $tokens = $errors = $null
     $tree = [Management.Automation.Language.Parser]::ParseInput($source, [ref]$tokens, [ref]$errors)
     if ($errors.Count) { throw '无法解析 Prepare-WSL.ps1。' }
@@ -124,7 +133,7 @@ function Get-PreviewWizard {
     $sha = [Security.Cryptography.SHA256]::Create()
     try { $digest = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($code))).Replace('-', '') }
     finally { $sha.Dispose() }
-    if ($digest -ne 'BF5CBC52197BD78DAC33C8CF01F1D51BF820454A8CB1B0404F9712CA246A7BD9') {
+    if ($digest -ne '00E0A4D7D37B84F11BFDDFA043F2A12CB16BECDA6A89E59EAFBA3E04D5A91433') {
         throw "向导函数与已审核版本不符，拒绝执行。请复核模拟边界。SHA-256=$digest"
     }
     return [scriptblock]::Create($code)
@@ -367,7 +376,7 @@ if ($MemoryGiB -ne 'ask') {
 if (!$replay -and !(Test-WslConsole)) {
     throw '预览需要可交互的控制台；重定向或 -NonInteractive 时请显式提供 -Answers。'
 }
-$bytes = [IO.File]::ReadAllBytes([IO.Path]::Combine($PSScriptRoot, 'files', 'packages.json'))
+$bytes = [IO.File]::ReadAllBytes([IO.Path]::Combine($projectRoot, 'files', 'packages.json'))
 $simulation.Packages = ConvertFrom-WslPackages $bytes $simulation.Hash
 $simulation.Version = $simulation.Packages.Wsl[0].Name.Split('.')[1..3] -join '.'
 Write-Host "【本机模拟】场景：$Scenario。不修改系统、不写文件、不启动程序。"

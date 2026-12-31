@@ -394,7 +394,7 @@ Windows 命令的查找策略属于 **RootFS**，不属于部署向导。换包�
 **已有可信静态提取结果**：`EXTRACTED` 下只能有 `{app}/`、`{code_GetInstallDir}/` 两棵原始程序树及 `embedded/englishLicense.rtf`。保持原相对路径，不混入个人 `data`、额外元数据或重复文件。此模式不负责隔离上一步的提取工具，也不能仅凭文件布局证明提取过程可信。
 
 ```bash
-python3 -IB make_zed_portable.py \
+python3 -IB scripts/make_zed_portable.py \
   --distro ubuntu-24.04 --confirm-license --installer "$INSTALLER" \
   --extracted "$EXTRACTED" --output "${WORK:?}/zed-candidate"
 ```
@@ -402,7 +402,7 @@ python3 -IB make_zed_portable.py \
 **直接隔离提取**：`PE_WORK_ROOT` 指向已创建并核实归属的普通目录。工具在其下创建独立的 `zed-inno-*` 提取目录，候选 ZIP 仍输出到 `$WORK` 下。`--extract-inno` 必须与 `--pe-work-root` 同用，不能再传 `--extracted`。
 
 ```bash
-python3 -IB make_zed_portable.py \
+python3 -IB scripts/make_zed_portable.py \
   --distro ubuntu-24.04 --confirm-license --installer "$INSTALLER" \
   --extract-inno --pe-work-root "${PE_WORK_ROOT:?}" --output "${WORK:?}/zed-candidate"
 ```

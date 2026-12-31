@@ -52,10 +52,10 @@ python3 -IBS lib/public_projection.py project --source "$SOURCE_DIR" \
 
 ## 公开包上传
 
-公开上传入口 `push_public_seed.py` 仅针对独立公开包，不使用或改变私有包的可见性、凭据及权限。维护者先核实授权、构建出处、后端结果、投影、许可与[源码附件](audit/debian-core-system.md#源码附件发布路径)，按独立可信摘要执行只读预检；`SEED_SHA` 是种子归档摘要，`CORE_SHA` 是可信 Docker Core 归档摘要，`COMMIT` 是构建源码完整提交：
+公开上传入口 `scripts/push_public_seed.py` 仅针对独立公开包，不使用或改变私有包的可见性、凭据及权限。维护者先核实授权、构建出处、后端结果、投影、许可与[源码附件](audit/debian-core-system.md#源码附件发布路径)，按独立可信摘要执行只读预检；`SEED_SHA` 是种子归档摘要，`CORE_SHA` 是可信 Docker Core 归档摘要，`COMMIT` 是构建源码完整提交：
 
 ```bash
-python3 -IBS push_public_seed.py \
+python3 -IBS scripts/push_public_seed.py \
   --seed "$SEED" --seed-sha256 "$SEED_SHA" --revision "$COMMIT" \
   --core-sha256 "$CORE_SHA" --chunk-mib 4 --timeout 60 --retries 3 --dry-run
 ```
@@ -82,7 +82,7 @@ mkosi 路线以 `--result "$RESULT" --result-sha256 "$RESULT_SHA"` 替换 `--cor
 
 ```bash
 set -euo pipefail
-python3 -IBS pull_public_core.py \
+python3 -IBS scripts/pull_public_core.py \
   --release-sha256 "$RELEASE_SHA" --output "$WORK/verified"
 ```
 

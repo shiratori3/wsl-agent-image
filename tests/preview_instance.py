@@ -1,4 +1,4 @@
-"""仅供 preview.py 使用。用内存文件、模拟时钟和固定服务替身演练实例管理。"""
+"""仅供 scripts/preview.py 使用。用内存文件、模拟时钟和固定服务替身演练实例管理。"""
 
 from contextlib import nullcontext, redirect_stderr, redirect_stdout
 import importlib.util

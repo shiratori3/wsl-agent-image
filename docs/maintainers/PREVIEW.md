@@ -8,7 +8,7 @@
 
 在源码根目录操作。`just preview wsl` 使用 `PATH` 中的 PowerShell 7（`pwsh`）；下面的快捷命令需要 `just` 1.40+ 和 POSIX Shell。Linux 也可演练，不需要安装包或 WSL 实例。
 
-没有 `just` 时，直接用 `pwsh -NoLogo -NoProfile -File ./preview.ps1`，在命令末尾追加场景参数。脚本声明最低版本为 5.1，在 Windows 上也可用 `powershell.exe -NoLogo -NoProfile -File .\preview.ps1`。系统自带的 Windows PowerShell 5.1 不提供 `pwsh` 命令。此模拟入口与交付包的 [BAT 和提权流程](WINDOWS-WIZARD.md)不同。
+没有 `just` 时，直接用 `pwsh -NoLogo -NoProfile -File ./scripts/preview.ps1`，在命令末尾追加场景参数。脚本声明最低版本为 5.1，在 Windows 上也可用 `powershell.exe -NoLogo -NoProfile -File .\scripts/preview.ps1`。系统自带的 Windows PowerShell 5.1 不提供 `pwsh` 命令。此模拟入口与交付包的 [BAT 和提权流程](WINDOWS-WIZARD.md)不同。
 
 ```bash
 just preview wsl
@@ -44,28 +44,28 @@ just preview wsl -Scenario Multiple
 在 PowerShell 中也可以传入答案自动回放，空字符串表示回车。例如，用默认安装来源和资源配置完成部署、模拟导入，再选 Zed：
 
 ```powershell
-& ./preview.ps1 -Answers '2','','','','','y','','3','3','q'
+& ./scripts/preview.ps1 -Answers '2','','','','','y','','3','3','q'
 # 演练管理员窗口，导入后用当前窗口首次启动
-& ./preview.ps1 -PracticeUac -Answers '2','','','','','','y','y','','','','3','1','q'
+& ./scripts/preview.ps1 -PracticeUac -Answers '2','','','','','','y','y','','','','3','1','q'
 ```
 
 `-PracticeUac` 的模拟管理员窗口与主菜单共用 `-Answers`。答案耗尽表示整个演练输入中断，不代表按了回车、拒绝安装或单独关窗，也不会继续执行后续步骤。
 
 这是仓库里的开发工具，不随交付包发布。预览使用正式向导的交互流程和仓库清单，硬件、附件校验结果、安装、UAC 和窗口切换均为模拟，不写 `.wslconfig`、不联网、不启动实际应用。屏幕上的等待秒数仅供预览。交付脚本自带的 `Prepare-WSL.ps1 -Preview` 仍只预览首次配置，使用本机硬件和实际离线包，不是这套完整模拟。
 
-维护时，`preview.ps1` 只加载从正式脚本提取并替换过系统调用的函数。若提示摘要不符，请先复核 `Get-PreviewWizard` 提取的代码，确认没有真实的系统查询、进程启动、文件写入或网络访问，再更新其中的 SHA-256 并运行 `tests/test_preview_wsl.ps1`。
+维护时，`scripts/preview.ps1` 只加载从正式脚本提取并替换过系统调用的函数。若提示摘要不符，请先复核 `Get-PreviewWizard` 提取的代码，确认没有真实的系统查询、进程启动、文件写入或网络访问，再更新其中的 SHA-256 并运行 `tests/test_preview_wsl.ps1`。
 
 ## Debian 首次配置与配置中心
 
-在已有 Linux 或 WSL 终端用 Python 3.11+ 和 Bash 运行。`preview.py` 默认进入首次配置流程，依次询问网络代理、编程工具和中文输入法；`--menu` 直接进入配置中心，`--summary` 只打印模拟完成页后退出。无需导入或卸载实例。
+在已有 Linux 或 WSL 终端用 Python 3.11+ 和 Bash 运行。`scripts/preview.py` 默认进入首次配置流程，依次询问网络代理、编程工具和中文输入法；`--menu` 直接进入配置中心，`--summary` 只打印模拟完成页后退出。无需导入或卸载实例。
 
 ```bash
-python3 -IB preview.py
-python3 -IB preview.py --summary
-python3 -IB preview.py --menu
+python3 -IB scripts/preview.py
+python3 -IB scripts/preview.py --summary
+python3 -IB scripts/preview.py --menu
 ```
 
-使用 `just` 时可将 `python3 -IB preview.py` 换为 `just preview debian`：
+使用 `just` 时可将 `python3 -IB scripts/preview.py` 换为 `just preview debian`：
 
 ```bash
 just preview debian

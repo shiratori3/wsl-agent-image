@@ -16,7 +16,7 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 S = runpy.run_path(str(ROOT / "lib/seed_oci.py"))
-CLI = runpy.run_path(str(ROOT / "pull_seed.py"))
+CLI = runpy.run_path(str(ROOT / "scripts/pull_seed.py"))
 SHA = S["sha"]
 DISTRO = "debian-13"
 REV = "a" * 40
@@ -169,7 +169,7 @@ class SeedTests(unittest.TestCase):
         with patch.object(sys, "stdin", io.StringIO()), patch.object(os, "fstat", return_value=Mock(st_mode=0o100600)):
             with self.assertRaises(ValueError):
                 CLI["read_token"](True)
-        cmd = [sys.executable, "-IB", "pull_seed.py", "--distro", DISTRO, "--revision", REV,
+        cmd = [sys.executable, "-IB", "scripts/pull_seed.py", "--distro", DISTRO, "--revision", REV,
                "--digest", "latest", "--baseline-sha256", SHA(self.meta), "--seed-sha256", SHA(self.core),
                "--package-id", "123", "--output", str(self.out), "--token-stdin"]
         result = subprocess.run(cmd, cwd=ROOT, input=b"fake-test-only", capture_output=True, timeout=10)
@@ -185,7 +185,8 @@ class SeedTests(unittest.TestCase):
     def test_colab_cells_and_private_package_id(self):
         doc = (ROOT / "docs/maintainers/SEEDS.md").read_text()
         pull, assemble = re.findall(r"```python\n(.*?)\n```", doc, re.S)
-        (self.work / "pull_seed.py").touch()
+        (self.work / "scripts").mkdir()
+        (self.work / "scripts/pull_seed.py").touch()
         for distro in (DISTRO, "ubuntu-24.04"):
             self.setup_seed(distro)
             answers = [distro, "123", *self.args[1:], SHA(self.core)]
@@ -198,7 +199,7 @@ class SeedTests(unittest.TestCase):
                 cmd = call.call_args.args[0]
                 self.assertEqual(call.call_args.kwargs["input"], b"ghp_fixture")
                 self.assertNotIn("ghp_fixture", repr(cmd) + repr(call.call_args.kwargs["env"]))
-                self.assertEqual(cmd[:3], [sys.executable, "-IB", "pull_seed.py"])
+                self.assertEqual(cmd[:3], [sys.executable, "-IB", "scripts/pull_seed.py"])
                 with patch.object(os, "getuid", return_value=0), self.assertRaises(RuntimeError):
                     exec(compile(assemble, "SEEDS.md", "exec"), namespace)
                 with patch.object(os, "getuid", return_value=1000), patch.object(os, "geteuid", return_value=1000):
