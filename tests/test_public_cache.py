@@ -35,8 +35,18 @@ HF_COMMIT = "a" * 40
 HF_URL = f"https://huggingface.co/{HF_MODEL}/resolve/{HF_COMMIT}/int8/tokenizer.json"
 HF_CACHE = f"/api/resolve-cache/models/{HF_MODEL}/{HF_COMMIT}/int8%2Ftokenizer.json?etag=x"
 XET_HOST = "us.aws.cdn.hf.co"
+XET_HOSTS = (
+    "aws.cdn.hf.co", XET_HOST, "us-east-1.aws.cdn.hf.co", "us-west-2.aws.cdn.hf.co",
+    "eu-west-3.aws.cdn.hf.co", "ap-southeast-1.aws.cdn.hf.co", "us.gcp.cdn.hf.co",
+    "us-east1.us.gcp.cdn.hf.co", "us-central1.us.gcp.cdn.hf.co", "us-west4.us.gcp.cdn.hf.co",
+    "europe-west4.us.gcp.cdn.hf.co", "asia-southeast1.us.gcp.cdn.hf.co", "cas-bridge.xethub.hf.co",
+    "cas-bridge.xethub-eu.hf.co",
+)
+LFS_HOSTS = ("cdn-lfs.huggingface.co", "cdn-lfs.hf.co", "cdn-lfs-us-1.hf.co", "cdn-lfs-eu-1.hf.co")
 XET_PATH = f"/xet-bridge-us/{'b' * 24}/{D256}"
 XET_URL = f"https://{XET_HOST}{XET_PATH}?X-Amz-Signature=secret&Policy=a%2Fb"
+LFS_PATH = f"/repos/aa/bb/{'aabb' + 'c' * 60}/{D256}"
+LFS_URL = f"https://cdn-lfs-eu-1.hf.co{LFS_PATH}?Signature=secret"
 
 
 class Response(BytesIO):
@@ -268,7 +278,7 @@ class PublicCacheTests(unittest.TestCase):
                 (GITHUB, "https://release-assets.githubusercontent.com/asset?sig=private"),
                 (GITHUB, "https://codeload.github.com/u/r/tar.gz/tag"),
                 ("https://huggingface.co/model/resolve/id/file", "/api/resolve-cache/file?etag=x"),
-                ("https://huggingface.co/model/resolve/id/file", "https://cas-bridge.xethub.hf.co/x?key=private"),
+                (HF_URL, XET_URL.replace(XET_HOST, "cas-bridge.xethub.hf.co")),
                 ("https://nodejs.org/dist/node", "/download/release/node"),
             )):
                 self.responses.extend([Response(status=302, Location=location), Response()])
@@ -287,54 +297,94 @@ class PublicCacheTests(unittest.TestCase):
             self.assertEqual(set(headers), {"User-Agent"})
 
     def test_huggingface_redirects_preserve_request_target(self):
+        cases = [(307, "huggingface.co", HF_CACHE, HF_CACHE)]
+        for hosts, paths in ((XET_HOSTS, (XET_PATH, XET_PATH.replace("-us/", "-eu/"))),
+                             (LFS_HOSTS, (LFS_PATH,))):
+            for host in hosts:
+                for path in paths:
+                    target = path + "?X-Amz-Signature=secret&Policy=a%2Fb"
+                    cases.append((302, host, "https://" + host + target, target))
         with Cache(self.root, False) as cache:
-            for status, location, host, target in (
-                (302, XET_URL, XET_HOST, XET_URL.removeprefix(f"https://{XET_HOST}")),
-                (307, HF_CACHE, "huggingface.co", HF_CACHE),
-            ):
-                with self.subTest(status=status):
+            for i, (status, host, location, target) in enumerate(cases):
+                with self.subTest(host=host, target=target):
                     self.responses.extend([Response(status=status, Location=location), Response()])
-                    cache.fetch(str(status), HF_URL, D256)
+                    cache.fetch(str(i), HF_URL, D256)
                     self.assertEqual(self.requests[-1][:3], (host, "GET", target))
-                    self.assertEqual(cache.read(str(status), D256, 100), DATA)
-        self.assertEqual(len(self.requests), 4)
+                    self.assertEqual(cache.read(str(i), D256, 100), DATA)
+        self.assertEqual(len(self.requests), 2 * len(cases))
 
-    def test_huggingface_xet_redirect_scope(self):
+    def assert_redirect_rejected(self, cache, origin, locations, reason, host):
+        before = len(self.requests)
+        self.responses.extend(Response(status=302, Location=url) for url in locations)
+        with self.assertRaisesRegex(MODULE["DownloadError"], "跳转校验") as error:
+            cache.fetch("bad", origin, D256)
+        self.assertEqual(len(self.requests), before + len(locations))
+        message = str(error.exception)
+        self.assertIn(f"原因={reason} 目标主机={host}", message)
+        self.assertNotRegex(message, "secret|Signature|xet-bridge|/repos|invalid|private|etag=|a{24}|b{24}")
+        self.assertEqual(cache.entries(), set())
+
+    def test_huggingface_attachment_hosts(self):
         with Cache(self.root, False) as cache:
-            with self.assertRaises(ValueError):
-                cache.fetch("bad", XET_URL.partition("?")[0], D256)
+            for url in (XET_URL, LFS_URL):
+                with self.assertRaises(ValueError):
+                    cache.fetch("bad", url.partition("?")[0], D256)
             self.connect.assert_not_called()
-            for origin, location in (
-                (GITHUB, XET_URL),
-                (HF_URL, XET_URL.replace(XET_HOST, XET_HOST + ".invalid")),
-                (HF_URL, XET_URL.replace(XET_HOST, "fake." + XET_HOST)),
-                (HF_URL, XET_URL.replace("https:", "http:")),
-                (HF_URL, XET_URL.replace("xet-bridge-us", "xet-bridge-eu")),
-                (HF_URL, XET_URL.replace("b" * 24, "b" * 23)),
-                (HF_URL, XET_URL.replace("b" * 24, "B" * 24)),
-                (HF_URL, XET_URL.replace(D256, D256 + "0")),
-                (HF_URL, XET_URL.replace(D256, D256.upper())),
-                (HF_URL, XET_URL.replace(XET_PATH, XET_PATH + "/extra")),
-                (HF_URL, XET_URL.partition("?")[0]),
-                (HF_URL, XET_URL.partition("?")[0] + "?"),
-            ):
-                with self.subTest(origin=origin, location=location):
-                    before = len(self.requests)
-                    self.responses.append(Response(status=302, Location=location))
-                    with self.assertRaisesRegex(MODULE["DownloadError"], "跳转校验") as error:
-                        cache.fetch("bad", origin, D256)
-                    self.assertEqual(len(self.requests), before + 1)
-                    self.assertNotRegex(str(error.exception), "secret|Signature|xet-bridge|invalid")
+            for api in ("transfer.xethub.hf.co", "transfer.xethub-eu.hf.co",
+                        "cas-server.xethub.hf.co", "cas-server.xethub-eu.hf.co"):
+                self.assert_redirect_rejected(cache, HF_URL, [XET_URL.replace(XET_HOST, api)], "主机未授权", api)
+            for fake in (XET_HOST + ".invalid", "fake." + XET_HOST, "us-east-2.aws.cdn.hf.co",
+                         "us-east1.gcp.cdn.hf.co", "cdn-lfs-ap-1.hf.co", "cdn-lfs.hf.co.invalid"):
+                with self.subTest(fake=fake):
+                    base = LFS_URL if fake.startswith("cdn-lfs") else XET_URL
+                    url = base.replace(base.split("/")[2], fake)
+                    self.assert_redirect_rejected(cache, HF_URL, [url], "主机未授权", "-")
+            for url in (XET_URL, LFS_URL):
+                with self.subTest(url=url):
+                    host = url.split("/")[2]
+                    self.assert_redirect_rejected(cache, GITHUB, [url], "主机未授权", host)
+                    self.assert_redirect_rejected(cache, HF_URL, [url.replace("https:", "http:")], "协议无效", host)
+                    userinfo = url.replace("https://", "https://private:secret@")
+                    self.assert_redirect_rejected(cache, HF_URL, [userinfo], "地址无效", "-")
 
-            for first in ("https://cas-bridge.xethub.hf.co/file?sig=secret", XET_URL):
-                with self.subTest(first=first):
-                    before = len(self.requests)
-                    self.responses.extend([Response(status=302, Location=first),
-                                           Response(status=302, Location=XET_URL)])
-                    with self.assertRaisesRegex(MODULE["DownloadError"], "跳转校验"):
-                        cache.fetch("bad", HF_URL, D256)
-                    self.assertEqual(len(self.requests), before + 2)
-            self.assertEqual(cache.entries(), set())
+    def test_huggingface_attachment_paths(self):
+        with Cache(self.root, False) as cache:
+            for url, path in ((XET_URL, XET_PATH), (LFS_URL, LFS_PATH)):
+                host = url.split("/")[2]
+                for bad in (url.partition("?")[0], url.partition("?")[0] + "?",
+                            url.replace(D256, D256 + "0"), url.replace(D256, D256.upper()),
+                            url.replace(path, path + "/extra"), url.replace(path, "/../private" + path),
+                            url.replace(path, "/%2e%2e%2fprivate" + path),
+                            url.replace(path, LFS_PATH if path == XET_PATH else XET_PATH)):
+                    with self.subTest(location=bad):
+                        self.assert_redirect_rejected(cache, HF_URL, [bad], "路径无效", host)
+            for bad in (XET_URL.replace("xet-bridge-us", "xet-bridge-asia"),
+                        XET_URL.replace("b" * 24, "b" * 23), XET_URL.replace("b" * 24, "B" * 24),
+                        "https://cas-bridge.xethub.hf.co/x?key=private",
+                        LFS_URL.replace("/aa/", "/a/"), LFS_URL.replace("/bb/", "/zz/"),
+                        LFS_URL.replace("c" * 60, "c" * 59), LFS_URL.replace("/repos/", "/other/")):
+                with self.subTest(location=bad):
+                    self.assert_redirect_rejected(cache, HF_URL, [bad], "路径无效", bad.split("/")[2])
+
+    def test_huggingface_attachments_forbid_relay(self):
+        with Cache(self.root, False) as cache:
+            for first in (HF_CACHE, XET_URL, LFS_URL):
+                for second in (XET_URL, LFS_URL, HF_URL):
+                    if first == HF_CACHE and second == HF_URL:
+                        continue
+                    with self.subTest(first=first, second=second):
+                        self.assert_redirect_rejected(cache, HF_URL, [first, second], "禁止中继", second.split("/")[2])
+
+    def test_redirect_location_count(self):
+        duplicate = Response(status=302, Location=XET_URL)
+        duplicate.headers["Location"] = LFS_URL
+        with Cache(self.root, False) as cache:
+            for response in (Response(status=302), duplicate):
+                self.responses.append(response)
+                with self.assertRaisesRegex(MODULE["DownloadError"], "原因=响应头数量 目标主机=-") as error:
+                    cache.fetch("bad", HF_URL, D256)
+                self.assertNotRegex(str(error.exception), "secret|Signature|xet-bridge|/repos")
+            self.assertEqual(len(self.requests), 2)
 
     def test_huggingface_rejects_relative_path_escape(self):
         with Cache(self.root, False) as cache:
@@ -346,7 +396,7 @@ class PublicCacheTests(unittest.TestCase):
                 with self.subTest(location=location):
                     before = len(self.requests)
                     self.responses.append(Response(status=307, Location=location))
-                    with self.assertRaisesRegex(MODULE["DownloadError"], "跳转校验") as error:
+                    with self.assertRaisesRegex(MODULE["DownloadError"], "原因=路径无效 目标主机=huggingface.co") as error:
                         cache.fetch("bad", HF_URL, D256)
                     self.assertEqual(len(self.requests), before + 1)
                     self.assertNotRegex(str(error.exception), "private|invalid")
@@ -633,7 +683,7 @@ class PublicCacheTests(unittest.TestCase):
                     cache.fetch("item", url, digest)
                 self.assertNotIn("secret", str(error.exception))
             self.responses.extend(Response(status=301, Location=GITHUB) for _ in range(5))
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(MODULE["DownloadError"], "原因=跳转次数 目标主机=github.com"):
                 cache.fetch("item", GITHUB, D256)
         self.assertEqual(len(self.requests), 10)
         self.sleep.assert_not_called()

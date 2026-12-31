@@ -23,40 +23,66 @@ _MAX_SIZE = 2 << 30
 _BUNDLE_LIMIT = 128 << 20
 _BLOCK = 1 << 20
 _NPM = "registry.npmjs.org"
-_HF_XET = "us.aws.cdn.hf.co"
+# 按 https://huggingface.co/.well-known/meta.json 的 cdnDomains 逐项审核；
+# 边缘节点不是存储区域。不要从域名后缀推导授权，也不跟随运行时清单扩权。
+_HF_XET = {
+    "aws.cdn.hf.co", "us.aws.cdn.hf.co", "us-east-1.aws.cdn.hf.co", "us-west-2.aws.cdn.hf.co",
+    "eu-west-3.aws.cdn.hf.co", "ap-southeast-1.aws.cdn.hf.co",
+    "us.gcp.cdn.hf.co", "us-east1.us.gcp.cdn.hf.co", "us-central1.us.gcp.cdn.hf.co",
+    "us-west4.us.gcp.cdn.hf.co", "europe-west4.us.gcp.cdn.hf.co", "asia-southeast1.us.gcp.cdn.hf.co",
+    "cas-bridge.xethub.hf.co", "cas-bridge.xethub-eu.hf.co",
+}
+_HF_LFS = {"cdn-lfs.huggingface.co", "cdn-lfs.hf.co", "cdn-lfs-us-1.hf.co", "cdn-lfs-eu-1.hf.co"}
+_HF_ASSETS = _HF_XET | _HF_LFS
 _REDIRECTS = {
     "github.com": {"github.com", "codeload.github.com", "release-assets.githubusercontent.com",
                    "objects.githubusercontent.com"},
     "codeload.github.com": {"codeload.github.com"},
     "raw.githubusercontent.com": {"raw.githubusercontent.com"},
     "nodejs.org": {"nodejs.org"},
-    "huggingface.co": {"huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs.hf.co",
-                       "cdn-lfs-us-1.hf.co", "cas-bridge.xethub.hf.co", _HF_XET},
+    "huggingface.co": {"huggingface.co"} | _HF_ASSETS,
     _NPM: set(),
 }
+# 分块传输与协议 API 只供诊断识别，不授权为整文件下载目标。
+_DIAGNOSTIC_HOSTS = set(_REDIRECTS).union(*_REDIRECTS.values(), {
+    "transfer.xethub.hf.co", "transfer.xethub-eu.hf.co",
+    "cas-server.xethub.hf.co", "cas-server.xethub-eu.hf.co",
+})
+
+
+class _RedirectError(ValueError):
+    def __init__(self, reason, host=None):
+        super().__init__(reason)
+        # 未知域名也可能包含令牌；只输出本地清单内的精确主机名。
+        self.detail = f" 原因={reason} 目标主机={host if host in _DIAGNOSTIC_HOSTS else '-'}"
 
 
 def _target(url, origin=None):
     # 不规范化用户信息、端口、控制字符或协议相对地址；签名查询串只用于跳转。
-    match = re.fullmatch(r"https://([a-z0-9.-]+)(/[!-~]+)", url)
+    match = re.fullmatch(r"(https?)://([a-z0-9.-]+)(/[!-~]+)", url)
     if not match or len(url) > 16384 or "#" in url or "\\" in url:
-        raise ValueError("公开下载地址无效")
-    host, target = match.groups()
+        raise _RedirectError("地址无效")
+    scheme, host, target = match.groups()
+    if scheme != "https":
+        raise _RedirectError("协议无效", host)
     if target.startswith("//") or {"..", "."}.intersection(target.partition("?")[0].split("/")):
-        raise ValueError("公开下载路径无效")
+        raise _RedirectError("路径无效", host)
     if origin is None:
         if host not in _REDIRECTS or not re.fullmatch(r"/[a-zA-Z0-9@._+/-]+", target):
             raise ValueError("公开下载来源无效")
     elif host not in _REDIRECTS[origin]:
-        raise ValueError("公开下载跳转无效")
-    elif host == _HF_XET:
-        if not re.fullmatch(r"/xet-bridge-us/[0-9a-f]{24}/[0-9a-f]{64}\?.+", target):
-            raise ValueError("模型附件路径无效")
+        raise _RedirectError("主机未授权", host)
+    elif host in _HF_XET:
+        if not re.fullmatch(r"/xet-bridge-(?:us|eu)/[0-9a-f]{24}/[0-9a-f]{64}\?.+", target):
+            raise _RedirectError("路径无效", host)
+    elif host in _HF_LFS:
+        if not re.fullmatch(r"/repos/[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{64}/[0-9a-f]{64}\?.+", target):
+            raise _RedirectError("路径无效", host)
     elif host == "huggingface.co":
         # resolve-cache 用 %2F 表示仓库内的目录分隔符；只检查路径，不改写签名参数。
         path = re.sub("%2f", "/", target.partition("?")[0], flags=re.I)
         if "%" in path or "//" in path or {"..", "."}.intersection(path.split("/")):
-            raise ValueError("模型跳转路径无效")
+            raise _RedirectError("路径无效", host)
     return host, target
 
 
@@ -85,8 +111,9 @@ class _Attempt:
         if isinstance(exc, _Retry):
             kind = "-"
         code = exc.errno if isinstance(exc, OSError) and type(exc.errno) is int else "-"
+        detail = exc.detail if isinstance(exc, _RedirectError) else ""
         return (f"阶段={self.stage} 主机={self.host} HTTP={self.status} 异常={kind} "
-                f"errno={code} 已收字节={self.size} 尝试={self.number}/3")
+                f"errno={code} 已收字节={self.size} 尝试={self.number}/3{detail}")
 
 
 @lru_cache(maxsize=1)
@@ -117,14 +144,16 @@ def _download(origin, target, attempt):
                     if response.status in (301, 302, 303, 307, 308):
                         attempt.stage = "跳转校验"
                         locations = response.headers.get_all("Location", [])
-                        if len(locations) != 1 or hop == 4 or host == _HF_XET:
-                            raise ValueError
+                        if len(locations) != 1:
+                            raise _RedirectError("响应头数量")
                         url = locations[0]
                         if url.startswith("/"):
                             url = "https://" + host + url
                         next_host, target = _target(url, origin)
-                        if next_host == _HF_XET and host != "huggingface.co":
-                            raise ValueError
+                        if hop == 4:
+                            raise _RedirectError("跳转次数", next_host)
+                        if host in _HF_ASSETS or (next_host in _HF_ASSETS and hop != 0):
+                            raise _RedirectError("禁止中继", next_host)
                         host = next_host
                         continue
                     # GitHub 的签名附件地址可能过期；只从原始锁地址重新取跳转，不复用签名。

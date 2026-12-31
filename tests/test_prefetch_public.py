@@ -212,6 +212,7 @@ with patch("http.client.HTTPSConnection") as connect:
                                  "--cache", self.cache], capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 1)
         self.assertIn("阶段=跳转校验 主机=github.com HTTP=302", result.stderr)
+        self.assertIn("原因=地址无效 目标主机=-", result.stderr)
         self.assertNotRegex(result.stderr + result.stdout, "private|secret|sig=|invalid.invalid|Traceback")
 
     def test_cli_huggingface_redirect_diagnostics(self):
@@ -234,16 +235,21 @@ redirect, final = MagicMock(), MagicMock()
 redirect.__enter__.return_value.status = 302
 redirect.__enter__.return_value.headers.get_all.return_value = [location]
 final.__enter__.return_value.status = int(status)
-final.__enter__.return_value.headers.get_all.return_value = []
+final.__enter__.return_value.headers.get_all.return_value = [location] if status == "302" else []
 final.__enter__.return_value.read.side_effect = [b"public", b""]
 with patch("runpy.run_path", load), patch("http.client.HTTPSConnection") as connect:
     connect.return_value.getresponse.side_effect = [redirect, final]
     run(sys.argv[0], run_name="__main__")
 """
-        host = "us.aws.cdn.hf.co"
+        host = "asia-southeast1.us.gcp.cdn.hf.co"
         signed = f"https://{host}/xet-bridge-us/{'a' * 24}/{'b' * 64}?X-Amz-Signature=secret"
+        lfs = f"https://cdn-lfs-eu-1.hf.co/repos/aa/bb/{'a' * 64}/{'b' * 64}?Signature=secret"
         for location, status, expected, diagnostic in (
-            (signed.replace(host, host + ".invalid"), 200, 1, "阶段=跳转校验 主机=huggingface.co HTTP=302"),
+            (signed.replace(host, host + ".invalid"), 200, 1, "原因=主机未授权 目标主机=-"),
+            (signed.replace(host, "private:secret@" + host), 200, 1, "原因=地址无效 目标主机=-"),
+            (signed.replace("https:", "http:"), 200, 1, f"原因=协议无效 目标主机={host}"),
+            (lfs.replace("/aa/", "/private/"), 200, 1, "原因=路径无效 目标主机=cdn-lfs-eu-1.hf.co"),
+            (lfs, 302, 1, "原因=禁止中继 目标主机=cdn-lfs-eu-1.hf.co"),
             (signed, 404, 1, f"阶段=HTTP状态 主机={host} HTTP=404"),
             (signed, 200, 0, "OK 档位=agent"),
         ):
@@ -254,7 +260,9 @@ with patch("runpy.run_path", load), patch("http.client.HTTPSConnection") as conn
                 self.assertEqual(result.returncode, expected, result.stderr)
                 self.assertIn(diagnostic, result.stderr if expected else result.stdout)
                 self.assertNotRegex(result.stdout + result.stderr,
-                                    "xet-bridge|a{24}|b{64}|Signature|secret|invalid|Traceback")
+                                    "xet-bridge|/repos|a{24}|b{64}|Signature|private|secret|invalid|Traceback")
+                if diagnostic.endswith("目标主机=-"):
+                    self.assertNotIn(host, result.stdout + result.stderr)
                 self.assertEqual((self.cache / "apps/model").exists(), expected == 0)
 
     def test_download_surfaces_only_safe_diagnostics(self):
