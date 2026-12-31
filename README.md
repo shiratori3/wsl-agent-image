@@ -22,10 +22,10 @@
 | 导入文件 | `files/debian13-agent.tar.gz` | `files/ubuntu2404-agent.tar.gz` |
 | 构建方式 | 按版本锁复现；另有滚动 APT 维护流程 | 仅按独立版本锁复现 |
 | 浏览器 | Lightpanda 无头自动化；Windows 浏览器和 F12 图形调试 | Lightpanda 无头自动化；Windows 浏览器和 F12 图形调试 |
-| 已验证 | 目标预检、合成归档封包与校验；锁定 Docker Core 构建、公开瘦种子发布与匿名回读；Colab 免 PAT 装配 Core、本机 WSL2 无 Docker 装配 Full；断网客体 Lightpanda 回环页与 CDP 验收 | 目标预检、合成归档封包与校验；另有[基础包构建和离线验收记录](BUILD.md#ubuntu-历史验证记录) |
+| 已验证 | 目标预检、合成归档封包与校验；锁定 Docker Core 构建、公开瘦种子发布与匿名回读；Colab 免 PAT 装配 Core、Agent 并预取 Full；本机 WSL2 无 Docker 装配 Full 和临时副本实测；断网客体 Lightpanda 回环页与 CDP 验收 | 目标预检、合成归档封包与校验；另有[基础包构建和离线验收记录](BUILD.md#ubuntu-历史验证记录) |
 | 预构建整包 | 不对外分发 | 不对外分发 |
 
-Colab 的 Core 实测使用旧预取入口，跨端严格比较仍有 7 处路径差异。WSL2 的 Full 实测复用了本机缓存。Agent 和新预取器的公网流程尚未实测，详见[实测记录与已知限制](docs/maintainers/PUBLIC-CORE.md#实测记录与已知限制)。
+在 Colab 上，Core 和 Agent 已完成归档装配与静态验收，Core 跨端比较仍有 7 处路径差异。Full 可从空缓存预取全部 946 件原件，但实测容器无法使用 Landlock。请在支持 Landlock ABI ≥ 6 的 Linux 或 WSL2 上生成运行层，详见[实测记录与已知限制](docs/maintainers/PUBLIC-CORE.md#实测记录与已知限制)。
 
 两个产品各有系统锁、缓存、升级基线和 Zed 便携包绑定，不能混用。
 Ubuntu 的 `just` 1.60.0 和 `dust` 1.2.8 使用独立的[静态工具锁](COMPONENTS.md#ubuntu-独立工具)，不由 APT 更新。
@@ -33,7 +33,7 @@ Ubuntu 的 `just` 1.60.0 和 `dust` 1.2.8 使用独立的[静态工具锁](COMPO
 两产品三档均按锁装配 Lightpanda。[断网 Core 客体](docs/maintainers/TESTING.md#断网-core-浏览器功能验收)已验证版本、回环页与 Playwright CDP，真实 WSL 环境尚未实测。母版不预装 GUI，图形调试请用 Windows Chrome 和 F12。旧实例不会自动移除已有浏览器。
 
 两种发行版均未完成当前 17 件完整包从零构建到部署的端到端验证。
-Windows 安装、WSL 导入、首次初始化、服务自启、Zed 连接、浏览器和输入法仍需[实机验收](docs/maintainers/TESTING.md#验收最终交付包)。
+Debian Full 临时副本已验证 OpenCode 2.6.7、端口避让和五款预装插件的按需启用。Windows PowerShell 5.1 向导、真实供应商账号登录及 Ubuntu 完整镜像实装仍未验证。每个最终交付包仍须分别做[实机验收](docs/maintainers/TESTING.md#验收最终交付包)，包括服务自启、Zed 连接、浏览器和输入法。
 [现有制品的试装限制](SOURCES.md#预构建制品的试装范围)不改变 [Apache-2.0 授予的源码权利](#许可边界)。
 
 ## 包含什么

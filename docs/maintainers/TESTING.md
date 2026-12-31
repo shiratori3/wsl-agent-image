@@ -16,7 +16,7 @@
 
 [源码附件](audit/debian-core-system.md#源码附件发布路径)与[公开种子上传](PUBLIC-CORE-MAINTAINER.md#公开包上传)均有离线检查，首次线上发布结果见[审核记录](audit/debian-core.md)。源码附件公开授权须在手动派发前取得；作业核对草稿后自动公开并匿名回读，公开后回读失败不能当作未公开。上传预检、正式授权、实际上传、登记及回读分别记录，任何一步都不代替其他步骤。
 
-历史 Core Colab 装配成功，但与本地清单严格比较未完全一致；历史审核记录中的差异放行表述不应视为本次比较通过。Agent 未实测；Full 在 WSL2、Landlock ABI 7 下复用原缓存装配通过，用时 351 秒，未导入 WSL。具体差异和限制以[实测范围](PUBLIC-CORE.md#实测记录与已知限制)为准，不能推定空缓存公网预取、运行或服务验收通过。
+Colab 已完成 Core 和 Agent 的公开装配与静态验收，Core 跨端清单严格比较仍未通过。Full 空缓存公网预取、技能裁剪和只读复验通过，但 `build-runtime` 因 Landlock 查询返回 `ENOSYS` 而安全停止。请区分[各版本实测范围](PUBLIC-CORE.md#实测记录与已知限制)：本机 WSL2 无 Docker 装配和临时副本验收不等于每版候选均已实装，也不覆盖 Windows PowerShell 5.1 实机、真实供应商账号登录或 Ubuntu 完整镜像实装。
 
 这些是静态检查，不执行 chroot 中 `just` 动态导航或 WSL，不能报告为 Docker 动态验收、WSL 服务或完整流程实机通过；普通账号输出须使用可信私有父目录。
 
