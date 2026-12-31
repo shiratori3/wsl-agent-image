@@ -30,6 +30,13 @@ GIT = "apps/" + "a" * 40 + ".bundle"
 NPM = f"apps/npm/_cacache/content-v2/sha512/{D512[:2]}/{D512[2:4]}/{D512[4:]}"
 REGISTRY = "https://registry.npmjs.org/@scope/pkg/-/pkg-1.0.0.tgz"
 GITHUB = "https://github.com/user/repo/releases/download/v1/pkg"
+HF_MODEL = "QuantumNous/astrlink-guard"
+HF_COMMIT = "a" * 40
+HF_URL = f"https://huggingface.co/{HF_MODEL}/resolve/{HF_COMMIT}/int8/tokenizer.json"
+HF_CACHE = f"/api/resolve-cache/models/{HF_MODEL}/{HF_COMMIT}/int8%2Ftokenizer.json?etag=x"
+XET_HOST = "us.aws.cdn.hf.co"
+XET_PATH = f"/xet-bridge-us/{'b' * 24}/{D256}"
+XET_URL = f"https://{XET_HOST}{XET_PATH}?X-Amz-Signature=secret&Policy=a%2Fb"
 
 
 class Response(BytesIO):
@@ -278,6 +285,72 @@ class PublicCacheTests(unittest.TestCase):
             self.assertNotIn("invalid", host)
             self.assertEqual(method, "GET")
             self.assertEqual(set(headers), {"User-Agent"})
+
+    def test_huggingface_redirects_preserve_request_target(self):
+        with Cache(self.root, False) as cache:
+            for status, location, host, target in (
+                (302, XET_URL, XET_HOST, XET_URL.removeprefix(f"https://{XET_HOST}")),
+                (307, HF_CACHE, "huggingface.co", HF_CACHE),
+            ):
+                with self.subTest(status=status):
+                    self.responses.extend([Response(status=status, Location=location), Response()])
+                    cache.fetch(str(status), HF_URL, D256)
+                    self.assertEqual(self.requests[-1][:3], (host, "GET", target))
+                    self.assertEqual(cache.read(str(status), D256, 100), DATA)
+        self.assertEqual(len(self.requests), 4)
+
+    def test_huggingface_xet_redirect_scope(self):
+        with Cache(self.root, False) as cache:
+            with self.assertRaises(ValueError):
+                cache.fetch("bad", XET_URL.partition("?")[0], D256)
+            self.connect.assert_not_called()
+            for origin, location in (
+                (GITHUB, XET_URL),
+                (HF_URL, XET_URL.replace(XET_HOST, XET_HOST + ".invalid")),
+                (HF_URL, XET_URL.replace(XET_HOST, "fake." + XET_HOST)),
+                (HF_URL, XET_URL.replace("https:", "http:")),
+                (HF_URL, XET_URL.replace("xet-bridge-us", "xet-bridge-eu")),
+                (HF_URL, XET_URL.replace("b" * 24, "b" * 23)),
+                (HF_URL, XET_URL.replace("b" * 24, "B" * 24)),
+                (HF_URL, XET_URL.replace(D256, D256 + "0")),
+                (HF_URL, XET_URL.replace(D256, D256.upper())),
+                (HF_URL, XET_URL.replace(XET_PATH, XET_PATH + "/extra")),
+                (HF_URL, XET_URL.partition("?")[0]),
+                (HF_URL, XET_URL.partition("?")[0] + "?"),
+            ):
+                with self.subTest(origin=origin, location=location):
+                    before = len(self.requests)
+                    self.responses.append(Response(status=302, Location=location))
+                    with self.assertRaisesRegex(MODULE["DownloadError"], "跳转校验") as error:
+                        cache.fetch("bad", origin, D256)
+                    self.assertEqual(len(self.requests), before + 1)
+                    self.assertNotRegex(str(error.exception), "secret|Signature|xet-bridge|invalid")
+
+            for first in ("https://cas-bridge.xethub.hf.co/file?sig=secret", XET_URL):
+                with self.subTest(first=first):
+                    before = len(self.requests)
+                    self.responses.extend([Response(status=302, Location=first),
+                                           Response(status=302, Location=XET_URL)])
+                    with self.assertRaisesRegex(MODULE["DownloadError"], "跳转校验"):
+                        cache.fetch("bad", HF_URL, D256)
+                    self.assertEqual(len(self.requests), before + 2)
+            self.assertEqual(cache.entries(), set())
+
+    def test_huggingface_rejects_relative_path_escape(self):
+        with Cache(self.root, False) as cache:
+            for location in ("//invalid.invalid/private", "/%2Finvalid.invalid/private",
+                             "/../private", "/api/./private",
+                             "/api/%2e%2E/private", "/api/.%2e/private", "/api/%2E/private",
+                             "/api/int8%2F..%2Fprivate", "/api/%2e%2e%2fprivate",
+                             "/api/%5cprivate", "/api/%zz/private"):
+                with self.subTest(location=location):
+                    before = len(self.requests)
+                    self.responses.append(Response(status=307, Location=location))
+                    with self.assertRaisesRegex(MODULE["DownloadError"], "跳转校验") as error:
+                        cache.fetch("bad", HF_URL, D256)
+                    self.assertEqual(len(self.requests), before + 1)
+                    self.assertNotRegex(str(error.exception), "private|invalid")
+            self.assertEqual(cache.entries(), set())
 
     def test_expired_github_asset_refreshes_only_from_origin(self):
         cdn = "https://release-assets.githubusercontent.com/private?sig="

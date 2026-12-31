@@ -214,6 +214,49 @@ with patch("http.client.HTTPSConnection") as connect:
         self.assertIn("阶段=跳转校验 主机=github.com HTTP=302", result.stderr)
         self.assertNotRegex(result.stderr + result.stdout, "private|secret|sig=|invalid.invalid|Traceback")
 
+    def test_cli_huggingface_redirect_diagnostics(self):
+        # 只替换清单和 HTTPS 响应，保留真实 CLI 的异常处理和输出。
+        code = """
+import hashlib, runpy, sys
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+location, status = sys.argv[1:3]
+sys.argv = sys.argv[3:]
+run = runpy.run_path
+def load(path, *args, **kwargs):
+    module = run(path, *args, **kwargs)
+    if Path(path).name == "public_inputs.py":
+        url = "https://huggingface.co/QuantumNous/astrlink-guard/resolve/main/int8/model.onnx"
+        module["inventory"] = lambda profile: {"apps/model": (url, hashlib.sha256(b"public").hexdigest())}
+        module["bundles"] = lambda: {}
+    return module
+redirect, final = MagicMock(), MagicMock()
+redirect.__enter__.return_value.status = 302
+redirect.__enter__.return_value.headers.get_all.return_value = [location]
+final.__enter__.return_value.status = int(status)
+final.__enter__.return_value.headers.get_all.return_value = []
+final.__enter__.return_value.read.side_effect = [b"public", b""]
+with patch("runpy.run_path", load), patch("http.client.HTTPSConnection") as connect:
+    connect.return_value.getresponse.side_effect = [redirect, final]
+    run(sys.argv[0], run_name="__main__")
+"""
+        host = "us.aws.cdn.hf.co"
+        signed = f"https://{host}/xet-bridge-us/{'a' * 24}/{'b' * 64}?X-Amz-Signature=secret"
+        for location, status, expected, diagnostic in (
+            (signed.replace(host, host + ".invalid"), 200, 1, "阶段=跳转校验 主机=huggingface.co HTTP=302"),
+            (signed, 404, 1, f"阶段=HTTP状态 主机={host} HTTP=404"),
+            (signed, 200, 0, "OK 档位=agent"),
+        ):
+            with self.subTest(location=location, status=status):
+                result = subprocess.run([sys.executable, "-IBS", "-c", code, location, str(status),
+                                         CLI, "--profile", "agent", "--cache", self.cache],
+                                        capture_output=True, text=True, timeout=20)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertIn(diagnostic, result.stderr if expected else result.stdout)
+                self.assertNotRegex(result.stdout + result.stderr,
+                                    "xet-bridge|a{24}|b{64}|Signature|secret|invalid|Traceback")
+                self.assertEqual((self.cache / "apps/model").exists(), expected == 0)
+
     def test_download_surfaces_only_safe_diagnostics(self):
         files = INPUTS["inventory"]("agent")
         name = "apps/bun-v1.4.2-linux-x64-baseline.zip"

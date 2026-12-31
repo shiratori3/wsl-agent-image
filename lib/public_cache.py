@@ -23,6 +23,7 @@ _MAX_SIZE = 2 << 30
 _BUNDLE_LIMIT = 128 << 20
 _BLOCK = 1 << 20
 _NPM = "registry.npmjs.org"
+_HF_XET = "us.aws.cdn.hf.co"
 _REDIRECTS = {
     "github.com": {"github.com", "codeload.github.com", "release-assets.githubusercontent.com",
                    "objects.githubusercontent.com"},
@@ -30,7 +31,7 @@ _REDIRECTS = {
     "raw.githubusercontent.com": {"raw.githubusercontent.com"},
     "nodejs.org": {"nodejs.org"},
     "huggingface.co": {"huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs.hf.co",
-                       "cdn-lfs-us-1.hf.co", "cas-bridge.xethub.hf.co"},
+                       "cdn-lfs-us-1.hf.co", "cas-bridge.xethub.hf.co", _HF_XET},
     _NPM: set(),
 }
 
@@ -48,6 +49,14 @@ def _target(url, origin=None):
             raise ValueError("公开下载来源无效")
     elif host not in _REDIRECTS[origin]:
         raise ValueError("公开下载跳转无效")
+    elif host == _HF_XET:
+        if not re.fullmatch(r"/xet-bridge-us/[0-9a-f]{24}/[0-9a-f]{64}\?.+", target):
+            raise ValueError("模型附件路径无效")
+    elif host == "huggingface.co":
+        # resolve-cache 用 %2F 表示仓库内的目录分隔符；只检查路径，不改写签名参数。
+        path = re.sub("%2f", "/", target.partition("?")[0], flags=re.I)
+        if "%" in path or "//" in path or {"..", "."}.intersection(path.split("/")):
+            raise ValueError("模型跳转路径无效")
     return host, target
 
 
@@ -108,12 +117,15 @@ def _download(origin, target, attempt):
                     if response.status in (301, 302, 303, 307, 308):
                         attempt.stage = "跳转校验"
                         locations = response.headers.get_all("Location", [])
-                        if len(locations) != 1 or hop == 4:
+                        if len(locations) != 1 or hop == 4 or host == _HF_XET:
                             raise ValueError
                         url = locations[0]
                         if url.startswith("/"):
                             url = "https://" + host + url
-                        host, target = _target(url, origin)
+                        next_host, target = _target(url, origin)
+                        if next_host == _HF_XET and host != "huggingface.co":
+                            raise ValueError
+                        host = next_host
                         continue
                     # GitHub 的签名附件地址可能过期；只从原始锁地址重新取跳转，不复用签名。
                     signed_asset = (host in {"release-assets.githubusercontent.com", "objects.githubusercontent.com"}
