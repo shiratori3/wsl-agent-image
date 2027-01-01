@@ -25,6 +25,18 @@ SHARED = {
     "lib/team.py": "9a93f2ddc106b1187fe6cdf3e85bc688642c5d153224156db2729d4382db14e3",
 }
 
+# 两个文件在 b86471a 与 f7d8df5 间未变。只接受已审的 Winc 挂载及交付文档改动。
+WINC_SOURCES = {
+    "lib/reproduce.sh": (
+        "5077961dac9dd4c8d23621f2bd9ee46598f0100ee0d303fa98813ad99970c606",
+        "a2297226f95cd5fe657ebca8a3df14bb47ea5f61651683894e9010b14b7ce9f2",
+    ),
+    "lib/delivery_docs.py": (
+        "96fe74bf51ce5b4099bf223ed3b6ffb609b23beab05a14cb2ffc93cab791382e",
+        "3c0bb25f8197960ac4a01cd5aed77863720b8a9043836a904bd361794d3fad0d",
+    ),
+}
+
 
 def _unique(pairs):
     result = dict(pairs)
@@ -45,23 +57,12 @@ def _check_components(digest):
         raise ValueError("历史 Core 组件锁不符")
 
 
-def _historical_baseline(baseline, sha, hashes):
-    """只逆转审定的 Ubuntu 冷解包分支，不改变新构建的基线身份。"""
-    current = "97504ecce7cacc6e856cf402ff8432b7bf9e0a6d9621eec21e30188ec70e0034"
+def _historical_baseline(baseline):
+    """按完整文件摘要依次逆转 Winc 帮助与注释、Ubuntu 冷解包，不改变新构建的基线身份。"""
+    history = runpy.run_path(str(LIB / "seed_history.py"))
+    raw = history["previous_manifest"]("debian-13", "0" * 64, baseline)
+    current = history["PREVIOUS_BUILD"]
     original = "ddc58a64e1449e6b3305d584893e68c785b65993b3f3bc5fdfbfae33e1c5741c"
-    if hashes(("build.sh",))["build.sh"] != current:
-        raise ValueError("build.sh 不匹配已审定的冷解包变更")
-    script = (LIB.parent / "build.sh").read_bytes()
-    branch = b"""      if [[ $AGENT_DISTRO == ubuntu-24.04 ]]; then
-        extract_rootfs "$workspace/base.tar" "$stage" --xattrs --xattrs-include=security.capability
-      else
-        extract_rootfs "$workspace/base.tar" "$stage"
-      fi
-"""
-    old = b'      extract_rootfs "$workspace/base.tar" "$stage"\n'
-    if script.count(branch) != 1 or sha(script.replace(branch, old, 1)) != original:
-        raise ValueError("无法精确还原 b86471a 的 build.sh")
-    raw = baseline["manifest"]("debian-13", "0" * 64)
     key = b'"build.sh": "' + current.encode() + b'"'
     if raw.count(key) != 1:
         raise ValueError("基线未绑定审定的 build.sh")
@@ -90,10 +91,14 @@ def verify(record, projection):
         "lib/upgrade_payload.py", "lib/system-cache.sh", "lib/native_inputs.py",
     )
     sources = hashes(files)
+    for name, (current, original) in WINC_SOURCES.items():
+        if sources.get(name) != current:
+            raise ValueError(f"{name} 不匹配已审定的 Winc 变更")
+        sources[name] = original
     _check_components(digest)
     core = digest({
         "backend": "docker-locked", "stage": "core", "distro": "debian-13", "architecture": "amd64",
-        "baseline": sha(_historical_baseline(baseline, sha, hashes)),
+        "baseline": sha(_historical_baseline(baseline)),
         "sources": sources | SHARED, "system": inputs["inventory"]("baseline"),
         "apps": inputs["inventory"]("core"), "bundles": inputs["bundles"](),
     })

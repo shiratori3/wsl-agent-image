@@ -17,8 +17,8 @@ usage() {
     '复现输出目录可含 {product}，按目标展开为 debian13-agent 或 ubuntu2404-agent。'
   printf '%s\n' '复现发行版：bash build.sh --reproduce <不存在的输出目录>（需要本地 Linux amd64 Docker 和网络）'
   printf '%s\n' '复现含 Windows 附件的完整包：bash build.sh [--distro 目标] --reproduce-full <不存在的输出目录> [--windows-offline]' \
-    '按 files/packages.json 获取 6 件官方附件；配套 Zed 便携 ZIP 另备到 .tmp/debian13-agent-reproduce-windows/（root 入口为 .tmp/debian13-agent-reproduce-root-windows/）。' \
-    'Ubuntu 仅供内部试装，使用独立缓存 .tmp/ubuntu2404-agent-reproduce-windows/ 和已审核的 -ubuntu2404-agent.zip，不自动重组。' \
+    '按 files/packages.json 获取 5 件官方附件，含 Winc 便携 ZIP。Debian 缓存为 .tmp/debian13-agent-reproduce-windows/（root 入口为 .tmp/debian13-agent-reproduce-root-windows/）。' \
+    'Ubuntu 仅供内部试装，共用同一份 Winc 制品，使用独立缓存 .tmp/ubuntu2404-agent-reproduce-windows/。' \
     '--windows-offline 仅从缓存离线准备 Windows 附件；RootFS 构建和 Docker 镜像拉取仍可能需要网络。'
   printf '%s\n' '用法: sudo bash build.sh [--base <Debian 13 amd64 WSL .tar/.tar.gz/.wsl> --base-sha256 <hex>] [--system-cache <目录> [--system-cache-mode auto|only|refresh]] --inputs <本地制品目录> --rootfs <不存在的目录>' \
     "省略两个基础镜像参数时只读使用仓库根目录下的 $DEFAULT_BASE，不下载基础镜像。" \

@@ -173,7 +173,7 @@ Assert-Preview -Answers @('9','','','2','999','','3','4','3','8','-1','6','y',''
     '确认执行','自动使用已选的离线包','安装后复查','[模拟] 启动 vmcompute','[wsl2]','processors=4','memory=8GB','swap=6GB','START 校验 Dashboard 便携包',
     '添加实例 → 本地 RootFS','D:\WSL\debian13-agent','不要选安装包所在的 files 目录','已确认 Dashboard 窗口在前台','将模拟在 Dashboard 中手动导入',
     'WSL 安装完成','按回车返回菜单，或输入 Q 退出','已手动导入 debian13-agent','部署向导',
-    '请选择打开方式','已请求 Zed','保留原实例','已有 WSL，未修改配置','已退出 Debian 终端（退出码=0）。'
+    '请选择打开方式','已请求 Winc','保留原实例','已有 WSL，未修改配置','已退出 Debian 终端（退出码=0）。'
 ) -Absent @('未找到 debian13-agent','-Scenario Imported','重新选择 files','2147483647','应用组')
 Assert-Preview -Answers @('2','','','','2147483648','4','y','q') -Expected @(
     'Swap 大小（GiB）','请输入 0 禁用','Swap 大小（GiB）','swap=4GB'
@@ -302,7 +302,7 @@ Assert-Preview -Scenario Imported -Answers @('3','','3','0','q') -Expected @(
 ) -Absent @('请输入 0、1、2 或 3','[模拟] 首次绑定','已请求','按回车返回菜单','EOF')
 Assert-Preview -Scenario Imported -Answers @('3','0','3','1','','3','2','','3','3','q') -Expected @(
     '请选择打开方式','部署向导','[模拟] 首次绑定','已退出 Debian 终端（退出码=0）。','[模拟] 复查五个','已请求 Windows Terminal',
-    'START 准备便携 Zed','[模拟] 复查五个','请打开 Zed 内置终端','已请求 Zed'
+    'START 准备便携 Winc','[模拟] 复查五个','请打开 Winc 内置终端','[模拟] 启动前复查 Winc','已请求 Winc'
 )
 Assert-Preview -Fail Uac -Answers @('2','q') -Code 2 -Expected @('已取消 UAC 授权','暂不能判断') -Absent @('选择 WSL 安装来源')
 Assert-Preview -Fail Restart -Answers @('2','','','','','y','q') -Code 3010 -Expected @(
@@ -328,24 +328,24 @@ foreach ($failure in 'Uac','Restart','Dashboard') {
         '将模拟在 Dashboard 中手动导入','已手动导入','请选择打开方式'
     )
 }
-Assert-Preview -Fail Zed -Scenario Imported -Answers @('3','3','q') -Code 1 -Expected @('Zed 启动失败')
+Assert-Preview -Fail Winc -Scenario Imported -Answers @('3','3','q') -Code 1 -Expected @('Winc 启动失败')
 
 # 单独准备程序不产生实例或安装服务端。再次走正常部署和启动路径时复用同一目录。
 $dashboardVersion = $packages.dashboard.version
 $dashboardExe = "C:\Preview\Dashboard-$dashboardVersion\WSLDashboard.$dashboardVersion.Portable.x64.exe"
-$zedRoot = 'C:\Preview\' + [IO.Path]::GetFileNameWithoutExtension($packages.zed.portable.fileName)
+$wincRoot = 'C:\Preview\' + [IO.Path]::GetFileNameWithoutExtension($packages.winc.fileName)
 $noLaunch = @('START 检查 debian13-agent','Windows 互操作入口','[模拟] UAC','部署前检查','START 打开 WSL Dashboard',
-    '添加实例 → 本地 RootFS','已手动导入','已请求 Zed','已补齐 Zed 服务端','[wsl2]','AppData\Local')
+    '添加实例 → 本地 RootFS','已手动导入','已请求 Winc','启动前复查 Winc','--launcher','[wsl2]','AppData\Local')
 Assert-Preview -Answers @('4','9','1','','4','2','','4','1','q') -Expected @(
-    '部署 WSL 工具','WSL Dashboard','Zed','请输入','[模拟] 解压 Dashboard',$dashboardExe,
-    '按回车返回菜单','[模拟] 解压 Zed',"$zedRoot\Start-Zed.cmd",'[模拟] 复用 Dashboard',$dashboardExe
+    '部署 WSL 工具','WSL Dashboard','Winc','请输入','[模拟] 解压 Dashboard',$dashboardExe,
+    '按回车返回菜单','[模拟] 解压 Winc',"$wincRoot\winc.exe",'[模拟] 复用 Dashboard',$dashboardExe
 ) -Absent $noLaunch
 Assert-Preview -Scenario Ready -Answers @('4','1','','4','2','','2','','3','3','q') -Expected @(
-    '[模拟] 解压 Dashboard','[模拟] 解压 Zed','部署前检查','[模拟] 复用 Dashboard',$dashboardExe,
-    'START 打开 WSL Dashboard','已手动导入','[模拟] 复用 Zed','已补齐 Zed 服务端',"$zedRoot\bin\zed.exe",'已请求 Zed'
+    '[模拟] 解压 Dashboard','[模拟] 解压 Winc','部署前检查','[模拟] 复用 Dashboard',$dashboardExe,
+    'START 打开 WSL Dashboard','已手动导入','[模拟] 复用 Winc',"$wincRoot\winc.exe --launcher --wsl debian13-agent /home/agent/",'已请求 Winc'
 )
 Assert-Preview -Fail Dashboard -Answers @('4','1','q') -Code 1 -Expected @('模拟 Dashboard ZIP 校验失败') -Absent $noLaunch
-Assert-Preview -Fail Zed -Answers @('4','2','q') -Code 1 -Expected @('模拟便携 Zed 校验失败') -Absent $noLaunch
+Assert-Preview -Fail Winc -Answers @('4','2','q') -Code 1 -Expected @('模拟便携 Winc 校验失败') -Absent $noLaunch
 Assert-Preview -Answers @('4','0','4','','0') -Expected @('部署 WSL 工具','部署向导','部署向导') -Absent (
     $noLaunch + @('[模拟] 解压','按回车返回菜单','EOF')
 )

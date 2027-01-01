@@ -2,7 +2,7 @@ function Read-WslTool {
     Write-Host "`n部署 WSL 工具"
     Write-Host '选择后将校验便携包，解压到脚本旁或校验复用已有程序。不覆盖、不启动。'
     Write-Host '  1  WSL Dashboard'
-    Write-Host '  2  Zed'
+    Write-Host '  2  Winc'
     Write-Host '  0  返回主菜单'
     do {
         $tool = Read-WslLine '请选择 [0 或回车返回主菜单，Q 取消并退出]' -TerminalOnly
@@ -23,10 +23,10 @@ function Invoke-WslTool([hashtable]$Workspace) {
             $entry = Open-WslDashboard $package -PrepareOnly -Workspace $Workspace
             $guide = 'WSL Dashboard 已就绪，可双击打开'
         } else {
-            Write-Host 'START 校验并准备便携 Zed'
-            $root = Get-WslPortableZed $locks $Workspace -PrepareOnly
-            $entry = [IO.Path]::Combine($root, 'Start-Zed.cmd')
-            $guide = 'Zed 已就绪，可双击连接已导入的 debian13-agent 实例'
+            Write-Host 'START 校验并准备便携 Winc'
+            $root = (Get-WslPortableWinc $locks $Workspace).Root
+            $entry = [IO.Path]::Combine($root, 'winc.exe')
+            $guide = 'Winc 已就绪，连接 debian13-agent 请回主菜单选 3 → 3。程序'
         }
         Write-Host 'OK 便携工具校验通过，未启动。'
         return @{ Code = 0; Message = "${guide}：$(Format-WslDetail $entry)" }
@@ -74,22 +74,13 @@ function Get-WslClientPackage($Spec, [string]$Pattern) {
     return $path
 }
 
-function Show-WslManualInstaller([string]$Client) {
+function Show-WslManualInstaller {
     try {
-        if ($Client -eq '2') {
-            $spec = (Get-WslPackages).Terminal
-            $pattern = '\AMicrosoft\.WindowsTerminal_[0-9]+(?:\.[0-9]+){3}_8wekyb3d8bbwe\.msixbundle\z'
-        } else {
-            $spec = (Get-WslPackages).Zed
-            $pattern = '\Azed#[0-9]+\.[0-9]+\.[0-9]+#[0-9a-fA-F]+\.exe\z'
-        }
+        $spec = (Get-WslPackages).Terminal
+        $pattern = '\AMicrosoft\.WindowsTerminal_[0-9]+(?:\.[0-9]+){3}_8wekyb3d8bbwe\.msixbundle\z'
         $path = Get-WslClientPackage $spec $pattern
         if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $spec.sha256) { throw 'SHA-256 不符。' }
         Write-Host "  可选安装包 SHA-256 校验通过：$(Format-WslDetail $path)"
-        if ($Client -eq '2') { Write-Host '  可手动双击安装 Windows Terminal，再回到启动菜单选 2。' }
-        else { Write-Host '  若希望使用安装版，可手动双击安装 Zed；已有安装版则跳过。' }
+        Write-Host '  可手动双击安装 Windows Terminal，再回到启动菜单选 2。'
     } catch { Write-Host "  未提供可核验的安装包，请勿运行未核验附件。$(Format-WslDetail $_.Exception.Message)" }
-    if ($Client -eq '3') {
-        Write-Host '  安装版请手动选择 Remote Projects → Add WSL Distro → debian13-agent → /home/agent，再打开内置终端。'
-    }
 }

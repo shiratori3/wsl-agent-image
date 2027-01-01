@@ -21,6 +21,12 @@ MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 PREFIX = "application/vnd.wsl-agent."
 EMPTY = b"{}"
 LIMITS = (65536, 2 << 30, 2 << 30)
+LOCAL_REVISION = "af74d0bf0eecdf30222e6a6e0a60042f62bfcbae"
+# 从该提交的 baseline.manifest(distro, "0" * 64) 计算，不取自私有制品。
+LOCAL_RECIPES = {
+    "debian-13": "8d5617c3d4c21ebd5ec7ec5b34026b1100bd57acd5965094adcd6ac43740cd16",
+    "ubuntu-24.04": "5222427fa29b504e6b358cda2c68691691e8bd955a88835465f4f9a48b78ddfa",
+}
 
 
 def sha(data):
@@ -56,9 +62,13 @@ def descriptor(kind, digest, size, name=None):
 
 
 def encode(distro, revision, hashes, sizes, *, local=False):
-    base_sha, system_sha, core_sha = hashes
+    _, system_sha, _ = hashes
     expected = BASE["manifest"](distro, require_hash(system_sha))
-    if sha(expected) != base_sha or len(expected) != sizes[0]:
+    return _canonical(distro, revision, hashes, sizes, local, expected, recipe(distro))
+
+
+def _canonical(distro, revision, hashes, sizes, local, expected, recipe_sha):
+    if sha(expected) != hashes[0] or len(expected) != sizes[0]:
         raise ValueError("基线清单与锁、配方或系统归档摘要不匹配")
     names = ("baseline.json", "system.tar.gz", core_name(distro))
     kinds = ("baseline.v1+json", "system.v1.tar+gzip", "core.v1.tar+gzip")
@@ -74,7 +84,7 @@ def encode(distro, revision, hashes, sizes, *, local=False):
         # 不用 GHCR 的自动关联标签；包访问控制独立配置，不继承公开仓库权限。
         "annotations": {
             "io.wsl-agent.source": SOURCE, "io.wsl-agent.package": PACKAGE,
-            "io.wsl-agent.target": distro + "/amd64/core", "io.wsl-agent.recipe": recipe(distro),
+            "io.wsl-agent.target": distro + "/amd64/core", "io.wsl-agent.recipe": recipe_sha,
             "org.opencontainers.image.revision": require_hash(revision, 40),
         },
     }
@@ -97,7 +107,17 @@ def decode(raw, distro, revision, digest, baseline_sha, core_sha=None):
         sizes = [item["size"] for item in layers]
         # 只有持独立 Core 摘要的拉取允许本机来源；CI 复用基线仍只认原工作流。
         local = core_sha is not None and "io.wsl-agent.publisher" in doc["annotations"]
-        canonical = encode(distro, revision, hashes, sizes, local=local)
+        old = LOCAL_RECIPES.get(distro)
+        if (local and revision == LOCAL_REVISION and old is not None
+                and doc["annotations"]["io.wsl-agent.publisher"] == "local"
+                and doc["annotations"]["io.wsl-agent.recipe"] == old):
+            previous = runpy.run_path(str(LIB / "seed_history.py"))["previous_manifest"]
+            if sha(previous(distro, "0" * 64, BASE)) != old:
+                raise ValueError("本机历史种子的系统配方不符")
+            expected = previous(distro, hashes[1], BASE)
+            canonical = _canonical(distro, revision, hashes, sizes, True, expected, old)
+        else:
+            canonical = encode(distro, revision, hashes, sizes, local=local)
     except (TypeError, KeyError, RecursionError) as exc:
         raise ValueError("无效的 OCI 种子结构") from exc
     # 字节级比对同时拒绝重复键、路径/角色替换、外置 URL、未知字段和跨来源重放。

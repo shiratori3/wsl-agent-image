@@ -21,11 +21,11 @@
 切换窗口前另留 5 秒，已有输入提示不倒计时。选项 4 仅在当前终端提醒，不启动通知进程。
 首次安装可选 files/packages.json 指定的离线包或微软联网安装，不自动切换来源。
 请在 Dashboard 中手动导入，不要从那里首次启动。回向导选 3 完成绑定并启动。
-选项 3 先确认 WSL 和 debian13-agent，再列出 PowerShell、Windows Terminal 和便携 Zed
+选项 3 先确认 WSL 和 debian13-agent，再列出 PowerShell、Windows Terminal 和便携 Winc
 的启动方式。选择后复核实例，首次绑定或复查五个 Windows 互操作入口，再打开 /home/agent。
 旧版项目镜像没有绑定工具时保留原入口。请按此固定名称导入，不覆盖已有实例。
 找不到时不会启动其他发行版。菜单只显示附件状态，启动时才校验便携包。
-选项 4 单独部署 WSL Dashboard 或 Zed 到脚本旁，不检查 WSL、不启动程序。
+选项 4 单独部署 WSL Dashboard 或 Winc 到脚本旁，不检查 WSL、不启动程序。
 选项 5 离线升级已有实例的受管命令与官方配置。从列表按编号选择一个实例。
 只读检查可能启动所选实例；确认前不写入，回车默认取消，不请求 UAC。
 使用隔离的离线 Git Bundle 核对模板版本，对指定 chezmoi 来源和活动文件分层三方合并。
@@ -33,10 +33,9 @@
 仅清单中的 13 个项目专属系统组件直接覆盖。实例内 chezmoi 使用 latest 保存官方快照，
 以 stable 为默认工作分支，保留已有 main、用户历史、工作修改和暂存区。
 无仓库或确认是安全空仓时，按可信旧版官方模板离线建立本地配置历史，不提交个人内容。
-选项 2、3 也使用同一份便携程序，复用时校验程序文件并保留 Zed 的 data。
-选 3 → 3 时，有离线附件则以 agent 身份补齐匹配的 Linux 服务端，不覆盖冲突文件。
-缺少服务端附件时仍可启动 Zed，由客户端自行联网下载。
-向导不自动安装 Windows Terminal 或 Zed；可按提示手动安装校验通过的附件。
+选项 2、3 也使用同一份便携程序，复用时校验程序文件并保留 Winc 的 data。
+首次准备 Winc 时创建空的 data/config.json，避免自动导入宿主设置。已有配置不覆盖。
+向导不自动安装 Windows Terminal；可按提示手动安装校验通过的附件。
 每次操作后按回车返回菜单，输入 Q 退出并保留最后一次操作的退出码。
 自动化使用 -Check、-Configure 或 -Install。后两者可指定 -Processors、-MemoryGB 和 -SwapGB，
 仅在当前用户没有 .wslconfig 时创建配置。新建至少分配 4 个逻辑处理器和 4 GiB 内存，不能超过主机容量。
@@ -140,7 +139,7 @@ function Get-WslFilesDirectory {
 }
 
 function Get-WslPackages {
-    $expectedPackagesHash = 'fca3d3a6185f17e10cc3f74e90602fa374f5aba68684950c6d0c11de5edd2193'
+    $expectedPackagesHash = '009cbfcc7b3ca599f05cb8aaffbd32d66913d0a677c17a3eaef56deca0787107'
     $bytes = [IO.File]::ReadAllBytes([IO.Path]::Combine((Get-WslFilesDirectory), 'packages.json'))
     ConvertFrom-WslPackages $bytes $expectedPackagesHash
 }
@@ -182,7 +181,7 @@ function ConvertFrom-WslPackages([byte[]]$Bytes, [string]$ExpectedHash) {
     }
     if (!$default) { throw 'packages.json 缺少默认 WSL 版本。' }
     # 可选附件只在选中对应启动方式时校验，不影响 WSL 安装与 Dashboard。
-    return @{ Wsl = @($default) + $others.ToArray(); Dashboard = $dashboard; Zed = $data.zed; Terminal = $data.terminal }
+    return @{ Wsl = @($default) + $others.ToArray(); Dashboard = $dashboard; Winc = $data.winc; Terminal = $data.terminal }
 }
 
 function Get-WslMsiDefinition([string]$Source) {
@@ -1322,7 +1321,7 @@ function Read-WslTool {
     Write-Host "`n部署 WSL 工具"
     Write-Host '选择后将校验便携包，解压到脚本旁或校验复用已有程序。不覆盖、不启动。'
     Write-Host '  1  WSL Dashboard'
-    Write-Host '  2  Zed'
+    Write-Host '  2  Winc'
     Write-Host '  0  返回主菜单'
     do {
         $tool = Read-WslLine '请选择 [0 或回车返回主菜单，Q 取消并退出]' -TerminalOnly
@@ -1343,10 +1342,10 @@ function Invoke-WslTool([hashtable]$Workspace) {
             $entry = Open-WslDashboard $package -PrepareOnly -Workspace $Workspace
             $guide = 'WSL Dashboard 已就绪，可双击打开'
         } else {
-            Write-Host 'START 校验并准备便携 Zed'
-            $root = Get-WslPortableZed $locks $Workspace -PrepareOnly
-            $entry = [IO.Path]::Combine($root, 'Start-Zed.cmd')
-            $guide = 'Zed 已就绪，可双击连接已导入的 debian13-agent 实例'
+            Write-Host 'START 校验并准备便携 Winc'
+            $root = (Get-WslPortableWinc $locks $Workspace).Root
+            $entry = [IO.Path]::Combine($root, 'winc.exe')
+            $guide = 'Winc 已就绪，连接 debian13-agent 请回主菜单选 3 → 3。程序'
         }
         Write-Host 'OK 便携工具校验通过，未启动。'
         return @{ Code = 0; Message = "${guide}：$(Format-WslDetail $entry)" }
@@ -1394,75 +1393,99 @@ function Get-WslClientPackage($Spec, [string]$Pattern) {
     return $path
 }
 
-function Show-WslManualInstaller([string]$Client) {
+function Show-WslManualInstaller {
     try {
-        if ($Client -eq '2') {
-            $spec = (Get-WslPackages).Terminal
-            $pattern = '\AMicrosoft\.WindowsTerminal_[0-9]+(?:\.[0-9]+){3}_8wekyb3d8bbwe\.msixbundle\z'
-        } else {
-            $spec = (Get-WslPackages).Zed
-            $pattern = '\Azed#[0-9]+\.[0-9]+\.[0-9]+#[0-9a-fA-F]+\.exe\z'
-        }
+        $spec = (Get-WslPackages).Terminal
+        $pattern = '\AMicrosoft\.WindowsTerminal_[0-9]+(?:\.[0-9]+){3}_8wekyb3d8bbwe\.msixbundle\z'
         $path = Get-WslClientPackage $spec $pattern
         if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $spec.sha256) { throw 'SHA-256 不符。' }
         Write-Host "  可选安装包 SHA-256 校验通过：$(Format-WslDetail $path)"
-        if ($Client -eq '2') { Write-Host '  可手动双击安装 Windows Terminal，再回到启动菜单选 2。' }
-        else { Write-Host '  若希望使用安装版，可手动双击安装 Zed；已有安装版则跳过。' }
+        Write-Host '  可手动双击安装 Windows Terminal，再回到启动菜单选 2。'
     } catch { Write-Host "  未提供可核验的安装包，请勿运行未核验附件。$(Format-WslDetail $_.Exception.Message)" }
-    if ($Client -eq '3') {
-        Write-Host '  安装版请手动选择 Remote Projects → Add WSL Distro → debian13-agent → /home/agent，再打开内置终端。'
-    }
 }
 
-function Assert-WslZedPath([string]$Relative) {
+function Assert-WslWincPath([string]$Relative) {
     foreach ($part in $Relative.Split('/')) {
         if (!$part -or $part -match '[\\:*?"<>|\p{Cc}]|[. ]$|^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)') {
-            throw '便携 Zed 包含非法相对路径。'
+            throw '便携 Winc 包含非法相对路径。'
         }
     }
 }
 
-function Assert-WslZedTree([string]$Root, [hashtable]$Files, $Locks) {
-    # 不跟随重解析点，也不遍历或修改用户的 data 内容。不可变区域不接受额外文件。
+function Assert-WslWincData([string]$Root, [switch]$Initialize) {
+    # 没有 data 会改用宿主目录；没有配置时可能从宿主导入。启动前再次检查。
+    $data = [IO.Path]::Combine($Root, 'data')
+    foreach ($path in $Root, $data) {
+        $dir = [IO.DirectoryInfo]::new($path)
+        if (!$dir.Exists -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw 'Winc 便携目录或 data 缺失或为重解析点，拒绝使用。'
+        }
+    }
+    $config = [IO.Path]::Combine($data, 'config.json')
+    $attributes = [IO.FileInfo]::new($config).Attributes
+    if ([int]$attributes -eq -1 -and $Initialize) {
+        $stream = [IO.File]::Open($config, 'CreateNew', 'Write', 'None')
+        try { $stream.Write([Text.Encoding]::UTF8.GetBytes('{}'), 0, 2) }
+        finally { $stream.Dispose() }
+    } elseif ([int]$attributes -eq -1 -or ($attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        ($attributes -band [IO.FileAttributes]::Directory)) {
+        throw 'Winc data/config.json 缺失或不是普通文件，拒绝使用。'
+    }
+}
+
+function Assert-WslWincTree([string]$Root, [hashtable]$Files, $Locks, [switch]$Initialize) {
+    # data 内只核对随包说明，不枚举用户文件。不可变区域不接受额外文件。
     $pending = [Collections.Generic.Stack[string]]::new()
     $pending.Push($Root)
-    $count = 0
+    $remaining = $Files.Clone()
     while ($pending.Count) {
         $dir = [IO.DirectoryInfo]::new($pending.Pop())
-        if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Zed 目录含重解析点。' }
-        foreach ($entry in $dir.GetFileSystemInfos()) {
-            if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Zed 文件含重解析点。' }
+        if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Winc 目录含重解析点。' }
+        $pattern = if ($dir.FullName -eq [IO.Path]::Combine($Root, 'data')) { 'README.txt' } else { '*' }
+        foreach ($entry in $dir.GetFileSystemInfos($pattern)) {
+            if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Winc 文件含重解析点。' }
             $relative = $entry.FullName.Substring($Root.Length + 1).Replace('\','/')
             if ($entry -is [IO.DirectoryInfo]) {
-                if ($relative -ne 'data') { $pending.Push($entry.FullName) }
+                if ($Files.ContainsKey($relative)) { throw "Winc 文件被目录替代：$relative" }
+                $pending.Push($entry.FullName)
                 continue
             }
-            if (!$Files.ContainsKey($relative)) { throw "Zed 含清单外文件：$relative" }
+            if (!$remaining.ContainsKey($relative)) { throw "Winc 含清单外或重复文件：$relative" }
             $stream = [IO.File]::OpenRead($entry.FullName)
             try {
                 if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne $Files[$relative]) {
-                    throw "Zed 程序文件不符：$relative"
+                    throw "Winc 程序文件不符：$relative"
                 }
                 # 已发布目录中的不可变程序一直以只读方式锁定到启动，不能在阅读提示时被换包。
                 if ($null -ne $Locks) { $Locks.Add($stream); $stream = $null }
             } finally { if ($stream) { $stream.Dispose() } }
-            $count++
+            $remaining.Remove($relative)
         }
     }
-    if ($count -ne $Files.Count) { throw 'Zed 程序文件缺失。' }
+    if ($remaining.Count) { throw 'Winc 程序文件缺失。' }
+    Assert-WslWincData $Root -Initialize:$Initialize
 }
 
-function Expand-WslZed($Archive, [string]$Root, [hashtable]$Files, [hashtable]$Workspace) {
+function Expand-WslWinc($Archive, [string]$Root, [hashtable]$Files, [hashtable]$Workspace) {
     $stage = $Root + '.tmp-' + [guid]::NewGuid().ToString('N')
     [void][IO.Directory]::CreateDirectory($stage)
     $Workspace.Status = "待清理：$(Format-WslDetail $stage)"
     try {
         foreach ($entry in $Archive.Entries) {
-            $relative = $entry.FullName -replace '/$', ''
-            Assert-WslZedPath $relative
+            $relative = $entry.FullName
+            if ($relative.EndsWith('/')) { throw 'Winc ZIP 不接受目录项。' }
+            # 旧版 .NET Framework 可能没有此属性；始终只按清单新建普通文件，不还原 ZIP 属性。
+            if ($entry.PSObject.Properties['ExternalAttributes']) {
+                $attributes = $entry.ExternalAttributes
+                $unixType = ($attributes -shr 16) -band 0xF000
+                if ($unixType -notin 0,0x8000 -or ($attributes -band [IO.FileAttributes]::Directory) -or
+                    ($attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                    throw 'Winc ZIP 包含非普通文件属性。'
+                }
+            }
+            Assert-WslWincPath $relative
+            if (!$Files.ContainsKey($relative)) { throw 'Winc ZIP 含清单外文件。' }
             $path = [IO.Path]::Combine($stage, $relative.Replace('/', [IO.Path]::DirectorySeparatorChar))
-            if ($entry.FullName.EndsWith('/')) { [void][IO.Directory]::CreateDirectory($path); continue }
-            if ($relative -notlike 'data/*' -and !$Files.ContainsKey($relative)) { throw 'Zed ZIP 含清单外文件。' }
             [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
             $stream = [IO.File]::Open($path, 'CreateNew', 'Write', 'None')
             try {
@@ -1470,7 +1493,7 @@ function Expand-WslZed($Archive, [string]$Root, [hashtable]$Files, [hashtable]$W
                 try { $reader.CopyTo($stream) } finally { $reader.Dispose() }
             } finally { $stream.Dispose() }
         }
-        Assert-WslZedTree $stage $Files
+        Assert-WslWincTree $stage $Files -Initialize
         [IO.Directory]::Move($stage, $Root)
         $stage = $null
     } finally {
@@ -1479,179 +1502,53 @@ function Expand-WslZed($Archive, [string]$Root, [hashtable]$Files, [hashtable]$W
     }
 }
 
-function Get-WslZedLocation {
-    $spec = (Get-WslPackages).Zed.portable
-    if ($null -eq $spec) { throw '本发行版尚无已核验的便携 Zed 启动器，请使用 PowerShell 或 Windows Terminal。' }
-    $zip = Get-WslClientPackage $spec '\AZed-[0-9]+\.[0-9]+\.[0-9]+-Portable-x64\.zip\z'
+function Get-WslWincLocation {
+    $spec = (Get-WslPackages).Winc
+    if ($null -eq $spec) { throw '本发行版尚无已核验的便携 Winc 启动器，请使用 PowerShell 或 Windows Terminal。' }
+    $zip = Get-WslClientPackage $spec '\AWinc-[0-9]+\.[0-9]+\.[0-9]+-windows-x64-portable\.zip\z'
     $root = Get-WslToolDirectory ([IO.Path]::GetFileNameWithoutExtension($zip))
     return @{ Spec = $spec; Zip = $zip; Root = $root }
 }
 
-function Get-WslPortableZed($Locks, [hashtable]$Workspace, [switch]$PrepareOnly) {
-    $location = Get-WslZedLocation
+function Get-WslPortableWinc($Locks, [hashtable]$Workspace) {
+    $location = Get-WslWincLocation
     $spec = $location.Spec
     $zip = $location.Zip
     $root = $location.Root
-    if ($spec.files -isnot [pscustomobject]) { throw '缺少便携 Zed 文件清单。' }
+    if ($spec.files -isnot [pscustomobject]) { throw '缺少便携 Winc 文件清单。' }
     $files = @{}
     foreach ($prop in $spec.files.PSObject.Properties) {
-        Assert-WslZedPath $prop.Name
-        if ($prop.Name -like 'data/*' -or $prop.Value -isnot [string] -or $prop.Value -cnotmatch '\A[0-9a-fA-F]{64}\z') {
-            throw '便携 Zed 文件清单无效。'
+        Assert-WslWincPath $prop.Name
+        if (($prop.Name -like 'data/*' -and $prop.Name -cne 'data/README.txt') -or
+            $prop.Value -isnot [string] -or $prop.Value -cnotmatch '\A[0-9a-fA-F]{64}\z') {
+            throw '便携 Winc 文件清单无效。'
         }
         $files.Add($prop.Name, $prop.Value)
     }
-    if (!$files['Zed.exe'] -or !$files['bin/zed.exe']) { throw '便携 Zed 清单缺少程序入口。' }
-    if ($PrepareOnly -and !$files['Start-Zed.cmd']) { throw '便携 Zed 清单缺少 Start-Zed.cmd。' }
+    if (!$files['winc.exe'] -or !$files['winc-server-Linux-x86_64'] -or !$files['data/README.txt']) {
+        throw '便携 Winc 清单缺少程序、内置服务端或便携目录说明。'
+    }
     $file = [IO.File]::OpenRead($zip)
     try {
-        if ((Get-FileHash -InputStream $file -Algorithm SHA256).Hash -ne $spec.sha256) { throw 'Zed ZIP SHA-256 不符。' }
-        if (![IO.Directory]::Exists($root)) {
+        if ((Get-FileHash -InputStream $file -Algorithm SHA256).Hash -ne $spec.sha256) { throw 'Winc ZIP SHA-256 不符。' }
+        $reuse = [IO.Directory]::Exists($root)
+        if (!$reuse) {
             Add-Type -AssemblyName System.IO.Compression
             $file.Position = 0
             $archive = [IO.Compression.ZipArchive]::new($file, [IO.Compression.ZipArchiveMode]::Read)
-            try { Expand-WslZed $archive $root $files $Workspace } finally { $archive.Dispose() }
+            try { Expand-WslWinc $archive $root $files $Workspace } finally { $archive.Dispose() }
         }
-        Assert-WslZedTree $root $files $Locks
+        Assert-WslWincTree $root $files $Locks -Initialize:$reuse
     } finally { $file.Dispose() }
-    return $root
+    return @{ Root = $root; Files = $files }
 }
 
 function Start-WslClientProcess($Info) {
     return [Diagnostics.Process]::Start($Info)
 }
 
-function Get-WslZedServerScript {
-    # 不经过登录脚本或 shell。所有文件操作都相对已打开的目录，拒绝跟随链接。
-    return @'
-import gzip, hashlib, os, pwd, secrets, shutil, stat, sys
-
-mode, version, digest = sys.argv[1:]
-if os.geteuid() == 0 or pwd.getpwuid(os.geteuid()).pw_name != "agent":
-    sys.exit("expected agent")
-target = "zed-remote-server-stable-" + version
-directory = os.O_DIRECTORY | os.O_NOFOLLOW
-
-def verify(folder, name):
-    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
-    with os.fdopen(fd, "rb") as binary:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            sys.exit("not a regular file: " + name)
-        header = binary.read(20)
-        if header[:6] != b"\x7fELF\x02\x01" or header[16:18] not in (b"\x02\x00", b"\x03\x00") or header[18:20] != b"\x3e\x00":
-            sys.exit("not an x86_64 ELF executable: " + name)
-        binary.seek(0)
-        if hashlib.file_digest(binary, "sha256").hexdigest() != digest:
-            sys.exit("SHA-256 mismatch: " + name)
-        if not os.access(name, os.X_OK, dir_fd=folder, follow_symlinks=False):
-            sys.exit("not executable: " + name)
-
-def prepare():
-    home = os.open("/home/agent", directory)
-    if mode == "install":
-        try:
-            os.mkdir(".zed_server", 0o700, dir_fd=home)
-        except FileExistsError:
-            pass
-    try:
-        folder = os.open(".zed_server", directory, dir_fd=home)
-    except FileNotFoundError:
-        return "Absent"
-    try:
-        verify(folder, target)
-        return "Ready"
-    except FileNotFoundError:
-        if mode == "check":
-            return "Absent"
-    temp = ".server-" + secrets.token_hex(16)
-    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=folder)
-    try:
-        # Windows PowerShell 5.1 创建标准输入流时可能先写入 UTF-8 前导字节。
-        stream = sys.stdin.buffer
-        if stream.peek(3).startswith(b"\xef\xbb\xbf"):
-            stream.read(3)
-        with os.fdopen(fd, "wb") as out, gzip.GzipFile(fileobj=stream, mode="rb") as archive:
-            shutil.copyfileobj(archive, out, 1024 * 1024)
-            out.flush()
-            os.fchmod(fd, 0o700)
-        verify(folder, temp)
-        # 硬链接发布不替换任何已有目录项；并发发布时也要核实最终文件。
-        try:
-            os.link(temp, target, src_dir_fd=folder, dst_dir_fd=folder, follow_symlinks=False)
-            result = "Installed"
-        except FileExistsError:
-            result = "Ready"
-        verify(folder, target)
-        return result
-    finally:
-        os.unlink(temp, dir_fd=folder)
-
-print("ZED_SERVER:" + prepare())
-'@
-}
-
-function Invoke-WslZedServer($Spec, [IO.Stream]$Archive) {
-    $mode = if ($Archive) { 'install' } else { 'check' }
-    $script = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((Get-WslZedServerScript)))
-    $command = '-d debian13-agent -u agent --cd /home/agent --exec /usr/bin/python3 -I -S -B -c "import base64,sys;exec(base64.b64decode(sys.argv.pop(1)))"'
-    $wsl = Get-WslSystemPath
-    $info = [Diagnostics.ProcessStartInfo]::new($wsl, "$command $script $mode $($Spec.version) $($Spec.binarySha256)")
-    $info.WorkingDirectory = [IO.Path]::GetDirectoryName($wsl)
-    $info.UseShellExecute = $false
-    $info.CreateNoWindow = $true
-    $info.RedirectStandardInput = $info.RedirectStandardOutput = $info.RedirectStandardError = $true
-    $info.StandardOutputEncoding = $info.StandardErrorEncoding = [Text.Encoding]::UTF8
-    $process = Start-WslClientProcess $info
-    try {
-        # 同时排空两路输出。直接写底层管道，避免文本编码或换行破坏 gzip。
-        $stdout = $process.StandardOutput.ReadToEndAsync()
-        $stderr = $process.StandardError.ReadToEndAsync()
-        $pipe = $process.StandardInput.BaseStream
-        $writeError = $null
-        try { if ($Archive) { $Archive.CopyTo($pipe) } }
-        catch { $writeError = $_.Exception.Message }
-        finally { $pipe.Close() }
-        $process.WaitForExit()
-        $text = $stdout.GetAwaiter().GetResult().Trim()
-        $errorText = $stderr.GetAwaiter().GetResult().Trim()
-        if ($process.ExitCode -ne 0 -or $text -cnotmatch '\AZED_SERVER:(Ready|Installed|Absent)\z') {
-            $detail = Format-WslDetail "$errorText $text $writeError"
-            throw "Zed 服务端 $mode 失败（退出码=$($process.ExitCode)）：$detail"
-        }
-        # 并发安装已完成时，接收端可能在写完前关闭管道；只接受已复核的 Ready。
-        if ($writeError -and $Matches[1] -ne 'Ready') { throw "Zed 服务端传输失败：$writeError" }
-        return $Matches[1]
-    } finally { $process.Dispose() }
-}
-
-function Install-WslZedServer {
-    $zed = (Get-WslPackages).Zed
-    $spec = $zed.server
-    if ($null -eq $spec) { return 'Missing' }
-    if ($spec -isnot [pscustomobject] -or $spec.fileName -cne 'zed-remote-server-linux-x86_64.gz' -or
-        $spec.version -isnot [string] -or $spec.version -cnotmatch '\A([0-9]+\.[0-9]+\.[0-9]+)\+stable\.[0-9]+\.[0-9a-f]{40}\z' -or
-        $zed.portable.fileName -cne "Zed-$($Matches[1])-Portable-x64.zip" -or
-        $spec.binarySha256 -isnot [string] -or $spec.binarySha256 -cnotmatch '\A[0-9a-f]{64}\z' -or
-        $spec.sha256 -isnot [string] -or $spec.sha256 -cnotmatch '\A[0-9a-f]{64}\z') {
-        throw 'Zed 服务端附件定义无效或与便携版版本不符。'
-    }
-    if (![IO.Directory]::GetFileSystemEntries((Get-WslFilesDirectory), $spec.fileName).Length) { return 'Missing' }
-    $path = Get-WslClientPackage $spec '\Azed-remote-server-linux-x86_64\.gz\z'
-    $archive = [IO.File]::OpenRead($path)
-    try {
-        if ((Get-FileHash -InputStream $archive -Algorithm SHA256).Hash -ne $spec.sha256) { throw 'Zed 服务端附件 SHA-256 不符。' }
-        $state = Invoke-WslZedServer $spec
-        if ($state -eq 'Ready') { return $state }
-        if ($state -ne 'Absent') { throw '无法确认 Zed 服务端状态。' }
-        $archive.Position = 0
-        $state = Invoke-WslZedServer $spec $archive
-        if ($state -notin 'Ready','Installed') { throw '未能补齐 Zed 服务端。' }
-        return $state
-    } finally { $archive.Dispose() }
-}
-
 function Get-WslNativeClientPath([string]$Path) {
-    # Sysnative 仅对 32 位宿主有效，64 位 Terminal 和 Zed 需要原生系统目录。
+    # Sysnative 仅对 32 位宿主有效，64 位 Terminal 和 Winc 需要原生系统目录。
     return $Path -replace '\\Sysnative\\wsl\.exe$', '\System32\wsl.exe'
 }
 
@@ -1731,14 +1628,14 @@ function Invoke-WslClientMenu([hashtable]$Workspace) {
     # 只查看入口和附件是否存在，不校验或解压 ZIP，也不阻塞其他启动方式。
     try { $terminal = Get-WslTerminalPath } catch { $terminal = $null }
     $wtStatus = if ($terminal) { '可用' } else { '未找到' }
-    $zedStatus = try { $null = Get-WslZedLocation; '便携版' } catch { '缺包' }
+    $wincStatus = try { $null = Get-WslWincLocation; '便携版' } catch { '缺包' }
     Write-Host 'OK 请选择打开方式（/home/agent）'
     Write-Host '  启动前用实例内 root 首次绑定或复查 Windows 命令，不自动改绑。'
     Write-Host '  1  PowerShell（当前窗口）  推荐首次使用，直接进入 Debian'
     Write-Host "  2  Windows Terminal（$wtStatus）  在新窗口打开终端"
-    Write-Host "  3  Zed（$zedStatus）  打开编辑器，在内置终端继续设置"
+    Write-Host "  3  Winc（$wincStatus）  打开编辑器，在内置终端继续设置"
     Write-Host '  0  返回主菜单'
-    if (!$terminal -or $zedStatus -eq '缺包') { Write-Host '  选择缺少的应用可查看安装指引。' }
+    if (!$terminal -or $wincStatus -eq '缺包') { Write-Host '  缺少 Terminal 可选 2 查看安装指引；缺少 Winc 请补齐便携包。' }
     while ($true) {
         $client = Read-WslLine '请选择 [0 或回车返回主菜单，Q 取消并退出]' '启动条件检查完成，请返回向导选择打开方式。'
         if ($client -eq 'q') { return @{ Cancelled = $true; Code = 0; Message = '已取消启动。' } }
@@ -1746,12 +1643,11 @@ function Invoke-WslClientMenu([hashtable]$Workspace) {
         if ($client -in '1','2','3') { break }
         Write-Host '请输入 0、1、2 或 3。'
     }
-    $label = @{'1'='PowerShell'; '2'='Windows Terminal'; '3'='Zed'}[$client]
+    $label = @{'1'='PowerShell'; '2'='Windows Terminal'; '3'='Winc'}[$client]
     $confirmed = Get-WslClientTarget $target.Path
     if ($confirmed.Code) { return $confirmed }
     $wsl = $confirmed.Path
     $info = $null
-    $root = $null
     $locks = [Collections.Generic.List[IO.FileStream]]::new()
     try {
         $nativeWsl = Get-WslNativeClientPath $wsl
@@ -1761,25 +1657,21 @@ function Invoke-WslClientMenu([hashtable]$Workspace) {
         if ($client -eq '2') {
             $exe = Get-WslTerminalPath
             if (!$exe) {
-                Show-WslManualInstaller $client
+                Show-WslManualInstaller
                 return @{ Code = 2; Message = '未找到 Windows Terminal 启动别名。也可在启动菜单选 1。' }
             }
             $arguments = "-w new new-tab `"$nativeWsl`" $arguments"
         } elseif ($client -eq '3') {
-            Write-Host 'START 准备便携 Zed，按需补齐 ~/.zed_server'
-            $root = Get-WslPortableZed $locks $Workspace
+            Write-Host 'START 准备便携 Winc'
+            $winc = Get-WslPortableWinc $locks $Workspace
+            $root = $winc.Root
         }
         $failure = Invoke-WslWindowsBinding $wsl
         if ($failure) { return $failure }
         if ($client -eq '3') {
-            $server = Install-WslZedServer
-            if ($server -eq 'Missing') { Write-Host 'OK 便携 Zed 已就绪。缺少服务端附件，Zed 可能联网下载。' }
-            elseif ($server -eq 'Installed') { Write-Host 'OK 已补齐 Zed 服务端。' }
-            else { Write-Host 'OK Zed 已就绪。' }
-            $exe = [IO.Path]::Combine($root, 'bin', 'zed.exe')
-            $data = [IO.Path]::Combine($root, 'data')
-            $arguments = "--user-data-dir `"$data`" --wsl debian13-agent /home/agent"
-            $guide = "请打开 Zed 内置终端。$guide"
+            $exe = [IO.Path]::Combine($root, 'winc.exe')
+            $arguments = '--launcher --wsl debian13-agent /home/agent/'
+            $guide = "请打开 Winc 内置终端。$guide"
         }
         $info = [Diagnostics.ProcessStartInfo]::new($exe, $arguments)
         $info.UseShellExecute = $false
@@ -1793,6 +1685,8 @@ function Invoke-WslClientMenu([hashtable]$Workspace) {
         } else {
             Wait-WslWindowNotice -Client $guide "将打开 $label。" '启动准备完成'
         }
+        # 原锁一直保留；绑定和阅读等待期间可能新增文件，启动前按原清单只读复查。
+        if ($client -eq '3') { Assert-WslWincTree $root $winc.Files }
         $process = Start-WslClientProcess $info
         try {
             if ($client -eq '1') {
@@ -1809,7 +1703,7 @@ function Invoke-WslClientMenu([hashtable]$Workspace) {
     } catch {
         $detail = Format-WslDetail $_.Exception.Message
         if ($client -ne '1') {
-            if ($client -eq '2' -or !$root) { Show-WslManualInstaller $client }
+            if ($client -eq '2') { Show-WslManualInstaller }
             $detail += ' 也可在启动菜单选 1 使用 PowerShell。'
         }
         return @{ Code = 1; Message = "$label 启动失败：$detail" }

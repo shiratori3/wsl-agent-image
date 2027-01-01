@@ -66,7 +66,7 @@ function ConvertFrom-WslPackages([byte[]]$Bytes, [string]$ExpectedHash) {
     }
     if (!$default) { throw 'packages.json 缺少默认 WSL 版本。' }
     # 可选附件只在选中对应启动方式时校验，不影响 WSL 安装与 Dashboard。
-    return @{ Wsl = @($default) + $others.ToArray(); Dashboard = $dashboard; Zed = $data.zed; Terminal = $data.terminal }
+    return @{ Wsl = @($default) + $others.ToArray(); Dashboard = $dashboard; Winc = $data.winc; Terminal = $data.terminal }
 }
 
 function Get-WslMsiDefinition([string]$Source) {

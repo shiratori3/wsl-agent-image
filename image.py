@@ -668,17 +668,8 @@ def delivery_files():
     check(script.count(pin) == 1, "准备脚本与安装包清单不匹配")
     data = json.loads(raw)
     if DISTRO == "ubuntu-24.04":
-        # 共享官方附件，但绝不能让向导信任会连接另一个产品的便携启动器。
-        windows = runpy.run_path(str(HERE / "lib/windows_assets.py"))
-        # 基础包不要求恰好两个 MSI 或必须提供 Terminal；完整包另由 manifest 校验。
-        data["zed"]["portable"] = windows["ubuntu_portable"](data["zed"])
-        raw = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode()
-        script = TEAM["runtime"](script).replace(pin, f"$expectedPackagesHash = '{hashlib.sha256(raw).hexdigest()}'".encode())
-        # 向导既检查 ZIP 文件名，又用它与服务端完整构建号配对。两处都只接受本产品。
-        for suffix in (rb"\.zip\z", b'.zip"'):
-            old_name = b"-Portable-x64" + suffix
-            check(script.count(old_name) == 1, "便携 Zed 文件名模板不匹配")
-            script = script.replace(old_name, f"-Portable-x64-{SLUG}".encode() + suffix)
+        # 附件逐字节共用，发行版由向导在启动 Winc 时指定。
+        script = TEAM["runtime"](script)
         # 两个产品都用独立审阅的摘要，绝不从待封入的附件反向生成信任值。
         old = UPGRADE["sha"](UPGRADE["bound"]((HERE / WINDOWS_SETUP).read_bytes()))
         script = script.replace(old.encode(), b"bd927852251e0badd672c3c1bf3bef8d491d77b31d0c7b82b4513de43f38633a")

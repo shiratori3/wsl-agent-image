@@ -3,8 +3,8 @@
 
 import argparse
 import errno
-import gzip
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -27,15 +27,15 @@ ROOTFS = UPGRADE["target"]("debian-13")["archive"]
 UBUNTU = UPGRADE["target"]("ubuntu-24.04")
 PIN = re.compile(rb"(?m)^([ \t]*\$expectedPackagesHash = ')[0-9a-f]{64}(')\r?$")
 VERSION = r"([0-9]+\.[0-9]+\.[0-9]+)"
-ZED_SERVER = "zed-remote-server-linux-x86_64.gz"
+WINC_NAME = rf"Winc-{VERSION}-windows-x64-portable\.zip"
+WINC_FILES = {"LICENSE", "NOTICE", "OpenConsole.exe", "bin/winc", "bin/winc.cmd", "conpty.dll",
+              "data/README.txt", "winc-pty.exe", "winc-server-Linux-x86_64", "winc.exe", "winc.ico"}
 TERMINAL_NAME = r"Microsoft\.WindowsTerminal_(\d+\.\d+\.\d+\.\d+)_8wekyb3d8bbwe\.msixbundle"
-ZED_NAME = rf"zed#{VERSION}#[0-9a-fA-F]+\.exe"
 WSL_NAME = rf"wsl\.{VERSION}\.0\.x64\.msi"
 DASHBOARD_NAME = rf"WSLDashboard\.{VERSION}\.Portable\.x64\.zip"
-SETTINGS = "data/config/settings.json"
 
 
-def upstream(name, server_version=None):
+def upstream(name):
     """换包预检和锁定下载共用上游仓库、标签及资产名，不从文件名推断摘要。"""
     if match := re.fullmatch(WSL_NAME, name):
         return "microsoft/WSL", match[1], name
@@ -43,10 +43,8 @@ def upstream(name, server_version=None):
         return "owu/wsl-dashboard", "v" + match[1], name
     if match := re.fullmatch(TERMINAL_NAME, name):
         return "microsoft/terminal", "v" + match[1], name
-    if match := re.fullmatch(ZED_NAME, name):
-        return "zed-industries/zed", "v" + match[1], "Zed-x86_64.exe"
-    if name == ZED_SERVER and re.fullmatch(VERSION, server_version or ""):
-        return "zed-industries/zed", "v" + server_version, name
+    if match := re.fullmatch(WINC_NAME, name):
+        return "DEEIX-AI/Winc", "v" + match[1], name
     raise ValueError(f"没有对应的官方发布资产：{name}")
 
 
@@ -79,34 +77,9 @@ def file_digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def verify_upstream(path, digest, server_version=None):
-    repo, tag, asset = upstream(path.name, server_version)
+def verify_upstream(path, digest):
+    repo, tag, asset = upstream(path.name)
     return verify_asset(path, repo, tag, digest, asset_name=asset)
-
-
-def zed_version(portable, server, *, distro="debian-13"):
-    # WSL 服务端文件名含 Windows 客户端的完整构建标识，不能用 GitHub 标签代替。
-    if not portable or not server or server.get("fileName") != ZED_SERVER:
-        raise ValueError("缺少与 Zed 服务端匹配的便携版或源码清单")
-    match = re.fullmatch(rf"{VERSION}\+stable\.[0-9]+\.[0-9a-f]{{40}}", server["version"])
-    slug = UPGRADE["target"](distro)["slug"]
-    suffix = "" if distro == "debian-13" else "-" + slug
-    if not match or portable["fileName"] != f"Zed-{match[1]}-Portable-x64{suffix}.zip":
-        raise ValueError("Zed 服务端与便携版版本不匹配")
-    return match[1]
-
-
-def verify_zed_server(path, portable, server, *, online=True, distro="debian-13"):
-    version = zed_version(portable, server, distro=distro)
-    digest = file_digest(path)
-    if digest != server["sha256"]:
-        raise ValueError("Zed 服务端压缩包 SHA-256 不符")
-    if online:
-        verify_upstream(path, digest, version)
-    with gzip.open(path, "rb") as stream:
-        if hashlib.file_digest(stream, "sha256").hexdigest() != server["binarySha256"]:
-            raise ValueError("Zed 服务端解压后 SHA-256 不符")
-    return server
 
 
 def dashboard_exe_hash(path):
@@ -124,30 +97,40 @@ def check_windows_entry(info):
         raise ValueError(f"Windows 向导不支持此压缩或加密方式：{info.filename}")
 
 
-def verify_portable(path, portable, project):
-    """候选 ZIP 与已锁定 ZIP 使用同一份成员清单，不采信归档自带的声明。"""
-    members = portable["files"]
-    if not members or SETTINGS in members:
-        raise ValueError("Zed 便携版文件清单无效")
-    expected = {**members, SETTINGS: file_digest(project / "assets/zed/settings.json")}
-    with zipfile.ZipFile(path) as archive:
-        if sorted(archive.namelist()) != sorted(expected):
-            raise ValueError("Zed 便携版 ZIP 结构或成员不匹配")
+def validate_winc(spec):
+    if (not isinstance(spec, dict) or set(spec) != {"fileName", "sha256", "files"}
+            or not re.fullmatch(WINC_NAME, spec["fileName"])
+            or not isinstance(spec["files"], dict) or spec["files"].keys() != WINC_FILES
+            or not all(re.fullmatch("[0-9a-f]{64}", h) for h in (spec["sha256"], *spec["files"].values()))):
+        raise ValueError("Winc 便携版清单无效")
+
+
+def inspect_winc(path, digest, *, online=False):
+    # 对同一份快照核验整包、官方摘要及成员，避免换包期间被替换后签收其他内容。
+    raw = read(path)
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError("Winc ZIP 与可信 SHA-256 不匹配")
+    if online and verify_upstream(path, digest):
+        raise ValueError("Winc 仅接受正式版")
+    files = {}
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        if sorted(archive.namelist()) != sorted(WINC_FILES):
+            raise ValueError("Winc ZIP 结构或成员不匹配")
         for info in archive.infolist():
             check_windows_entry(info)
-            name = info.filename
-            if (info.is_dir() or stat.S_IFMT(info.external_attr >> 16) not in (0, stat.S_IFREG)
-                    or "\\" in name or ":" in name or set(name.split("/")) & {"", ".", ".."}):
-                raise ValueError("Zed 便携版成员路径无效")
+            if (info.orig_filename != info.filename
+                    or info.external_attr & (stat.FILE_ATTRIBUTE_DIRECTORY | stat.FILE_ATTRIBUTE_REPARSE_POINT)
+                    or stat.S_IFMT(info.external_attr >> 16) not in (0, stat.S_IFREG)):
+                raise ValueError(f"Winc 成员不是普通文件：{info.filename}")
             with archive.open(info) as stream:
-                if hashlib.file_digest(stream, "sha256").hexdigest() != expected[name]:
-                    raise ValueError(f"Zed 便携版内部 SHA-256 不匹配：{name}")
+                files[info.filename] = hashlib.file_digest(stream, "sha256").hexdigest()
+    return dict(fileName=path.name, sha256=digest, files=dict(sorted(files.items())))
 
 
-def scan(directory, default, trusted_portable=None, trusted_server=None):
+def scan(directory, default, trusted_winc=None, winc_sha256=None):
     packages = []
     dashboards = []
-    zed = {}
+    winc = None
     terminal = None
     for path in sorted(directory.iterdir()):
         if path.name.lower().startswith("microsoft.windowsterminal_") and path.suffix.lower() == ".msixbundle":
@@ -159,22 +142,17 @@ def scan(directory, default, trusted_portable=None, trusted_server=None):
                 print("注意：Windows Terminal 为预览版。")
             terminal = dict(fileName=path.name, sha256=digest)
             continue
-        if path.name.lower().startswith("zed-") and path.suffix.lower() == ".zip":
-            # 便携版是本地制品，不能把交付目录中发现的程序自动纳入可信清单。
-            if (not trusted_portable or path.name != trusted_portable["fileName"] or
-                    file_digest(path) != trusted_portable["sha256"]):
-                raise ValueError(f"Zed 便携包与源码清单不符：{path.name}")
-            zed["portable"] = trusted_portable
-            continue
-        if path.name.lower().startswith("zed#") and path.suffix.lower() == ".exe":
-            # Scoop 缓存名的末段不是文件摘要，仍需对照官方 x64 资产。
-            match = re.fullmatch(ZED_NAME, path.name)
-            if not match or "fileName" in zed:
-                raise ValueError("请只保留一个普通的 zed#版本#标识.exe 安装包")
-            digest = file_digest(path)
-            if verify_upstream(path, digest):
-                print("注意：Zed 为预览版。")
-            zed = dict(fileName=path.name, sha256=digest, **zed)
+        if path.name.lower().startswith("winc-") and path.suffix.lower() == ".zip":
+            if not re.fullmatch(WINC_NAME, path.name) or winc:
+                raise ValueError("请只保留一个命名正确的 Winc Windows x64 便携 ZIP")
+            if winc_sha256 is None:
+                if not trusted_winc or trusted_winc["fileName"] != path.name:
+                    raise ValueError("更新 Winc 请显式指定 --winc-sha256")
+                winc = inspect_winc(path, trusted_winc["sha256"], online=True)
+                if winc != trusted_winc:
+                    raise ValueError("Winc 成员与源码清单不符")
+            else:
+                winc = inspect_winc(path, winc_sha256, online=True)
             continue
         msi = re.fullmatch(WSL_NAME, path.name)
         dashboard = re.fullmatch(DASHBOARD_NAME, path.name)
@@ -209,10 +187,10 @@ def scan(directory, default, trusted_portable=None, trusted_server=None):
         print("注意：Dashboard 为预览版。")
     exe_hash = dashboard_exe_hash(path)
     data = dict(wsl=packages, dashboard=dict(version=version, zipSha256=digest, exeSha256=exe_hash))
-    if os.path.lexists(directory / ZED_SERVER):
-        zed["server"] = verify_zed_server(directory / ZED_SERVER, zed.get("portable"), trusted_server)
-    if zed:
-        data["zed"] = zed
+    if winc_sha256 is not None and not winc:
+        raise ValueError("指定 --winc-sha256 时必须提供 Winc ZIP")
+    if winc or trusted_winc:
+        data["winc"] = winc or trusted_winc
     if terminal:
         data["terminal"] = terminal
     return data
@@ -221,8 +199,7 @@ def scan(directory, default, trusted_portable=None, trusted_server=None):
 def assets(directory):
     return {p.name: (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
             for p in directory.iterdir()
-            if p.name in (Path(ROOTFS).name, ZED_SERVER) or p.suffix.lower() in (".msi", ".zip", ".msixbundle")
-            or (p.name.lower().startswith("zed#") and p.suffix.lower() == ".exe")
+            if p.name == Path(ROOTFS).name or p.suffix.lower() in (".msi", ".zip", ".msixbundle")
             for s in (p.lstat(),)}
 
 
@@ -307,14 +284,34 @@ def replace_files(changes, check_assets):
                 tmp.rmdir()
 
 
-def update(directory, default=None, apply=False, rootfs_sha256=None, portable_sha256=None):
+def winc_document_changes(directory, source, data):
+    # 只从源码渲染前后版本，不采信交付目录里的清单、模板或脚本。
+    render = runpy.run_path(str(Path(__file__).resolve().parent / "lib/delivery_docs.py"))["render"]
+    before = render(HERE, "debian-13", source)
+    after = render(HERE, "debian-13", data)
+    changes = {}
+    for name, original in before.items():
+        path = directory / name
+        if not path.is_file() or path.is_symlink() or read(path) != original:
+            raise ValueError(f"Winc 换版要求原说明齐全且与源码旧渲染一致，未覆盖：{name}")
+        changes[path] = (original, after[name])
+    return changes
+
+
+def update(directory, default=None, apply=False, rootfs_sha256=None, winc_sha256=None):
     if directory.is_symlink() or not directory.is_dir() or directory.samefile(HERE):
         raise ValueError("请指定独立的现有交付目录")
     files = directory / "files"
     if files.is_symlink() or not files.is_dir() or files.samefile(HERE / "files"):
         raise ValueError("请指定含独立 files/ 子目录的交付根目录")
-    if os.path.lexists(directory / UBUNTU["archive"]) or UBUNTU["slug"].encode() in read(directory / SCRIPT):
+    current = read(directory / SCRIPT)
+    if os.path.lexists(directory / UBUNTU["archive"]) or UBUNTU["slug"].encode() in current:
         raise ValueError("当前换包工具仅适用于 Debian 13，拒绝 Ubuntu 或混合交付目录")
+    slug = UPGRADE["target"]("debian-13")["slug"]
+    for profile in ("core", "agent"):
+        if (f"{slug}-v1-{profile}".encode() in current
+                or UPGRADE["lean_hash"]("debian-13", profile).encode() in current):
+            raise ValueError(f"换包仅支持 Debian 13 Full，拒绝 {profile} 精简档")
     print(f"模式：{'更新' if apply else '预检'}；交付目录：{directory}")
     print("START 1/2 核对现有交付物和 GitHub 发布记录")
     old = read(HERE / MANIFEST)
@@ -339,7 +336,6 @@ def update(directory, default=None, apply=False, rootfs_sha256=None, portable_sh
         raise ValueError("RootFS 与指定的可信摘要不符")
     print(f"RootFS SHA-256（沿用原交付值）：{root_hash}")
     first = f"{root_hash}  {ROOTFS}\n".encode()
-    current = read(directory / SCRIPT)
     target = directory / MANIFEST
     previous = read(target) if os.path.lexists(target) else None
     launcher = directory / BAT
@@ -364,23 +360,16 @@ def update(directory, default=None, apply=False, rootfs_sha256=None, portable_sh
     if sums != expected:
         raise ValueError("原交付清单与归档、脚本或配置不符，未重新签收")
     source = json.loads(old)
+    if previous is not None:
+        # 候选清单只用于拒绝错位，不能据此决定可信版本或重渲染旧说明。
+        candidate = json.loads(previous)
+        registered = candidate.get("winc", {}) if isinstance(candidate, dict) else None
+        if not isinstance(registered, dict) or registered.get("fileName") != source.get("winc", {}).get("fileName"):
+            raise ValueError("候选与源码的 Winc 起始版本不一致，请使用同版候选副本")
     prior = next(p["version"] for p in source["wsl"] if p["default"])
-    zed = source.get("zed", {})
-    if portable_sha256 is not None:
-        # 仅接受同版重新封装，不能连带切换成员、服务端或其他附件。
-        portable = zed["portable"]
-        zed_version(portable, zed.get("server"))
-        if not re.fullmatch(r"[0-9a-f]{64}", portable_sha256):
-            raise ValueError("--portable-sha256 需要已独立审核的 64 位小写十六进制摘要")
-        candidate = files / portable["fileName"]
-        if file_digest(candidate) != portable_sha256:
-            raise ValueError("Zed 便携包与指定的可信摘要不符")
-        verify_portable(candidate, portable, HERE)
-        portable["sha256"] = portable_sha256
-        print(f"已核验同版 Zed 便携包成员；候选 SHA-256={portable_sha256}")
-    data = scan(files, default or prior, zed.get("portable"), zed.get("server"))
-    if portable_sha256 is not None and data != source:
-        raise ValueError("--portable-sha256 只允许变更同版 ZIP 摘要，请保留其他全部附件及原默认项")
+    if winc_sha256 is not None and not re.fullmatch("[0-9a-f]{64}", winc_sha256):
+        raise ValueError("--winc-sha256 需要已独立审核的 64 位小写十六进制摘要")
+    data = scan(files, default or prior, source.get("winc"), winc_sha256)
     selected = data["wsl"][0]["version"]
     if default is not None and selected != default:
         raise ValueError("--default 指定的版本不存在")
@@ -399,6 +388,8 @@ def update(directory, default=None, apply=False, rootfs_sha256=None, portable_sh
         directory / SUMS: (sums, first + checksum(updated, SCRIPT) + checksum(manifest, MANIFEST)
                            + checksum(payload, PAYLOAD) + checksum(bat, BAT)),
     }
+    if winc_sha256 is not None and data["winc"]["fileName"] != source.get("winc", {}).get("fileName"):
+        changes.update(winc_document_changes(directory, source, data))
     for path, (before, after) in changes.items():
         if before != after:
             print(f"待更新：{path}")
@@ -417,11 +408,11 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     parser.add_argument("--default", help="指定默认 WSL 版本，例如 2.7.14")
     parser.add_argument("--rootfs-sha256", help="通过独立可信渠道取得的 RootFS 摘要")
-    parser.add_argument("--portable-sha256", help="仅重封同版 Zed：指定独立复核的新 ZIP 摘要，仍核对全部原成员和初始设置")
+    parser.add_argument("--winc-sha256", help="更新 Winc：指定独立复核的官方 Windows x64 便携 ZIP 摘要")
     parser.add_argument("--apply", action="store_true", help="更新源码和交付目录，默认只预检")
     args = parser.parse_args()
     try:
-        update(args.directory.absolute(), args.default, args.apply, args.rootfs_sha256, args.portable_sha256)
+        update(args.directory.absolute(), args.default, args.apply, args.rootfs_sha256, args.winc_sha256)
     except Exception as exc:
         parser.exit(1, f"RESULT 失败：{exc}；请复查输出和临时目录。\n")
     print("RESULT 成功；无遗留临时目录。")

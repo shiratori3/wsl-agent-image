@@ -21,8 +21,8 @@ LINUX = (*PLUGIN, "components.lock.json", "prepare_components.py", "prepare_skil
          "assets/apps/magpie-skills.lock.json", "lib/reproduce.py", "lib/targets.py", "lib/noble_tools.py",
          "lib/system.lock", "lib/system.ubuntu-24.04.lock",
          *(f"lib/app-locks/{app}/{file}" for app in ("dsh", "paseo") for file in ("package.json", "package-lock.json")))
-WINDOWS = ("Prepare-WSL.ps1", "update_packages.py", "files/packages.json", "files/zed.ubuntu-24.04.json",
-           "assets/zed/settings.json", "assets/setup/managed.py", "assets/apps/magpie-skills.lock.json",
+WINDOWS = ("Prepare-WSL.ps1", "update_packages.py", "files/packages.json",
+           "assets/setup/managed.py", "assets/apps/magpie-skills.lock.json",
            "lib/windows_assets.py", "lib/delivery_docs.py", "lib/upgrade_payload.py", "lib/targets.py",
            "lib/team.py", "lib/official_history.py")
 SPEC = importlib.util.spec_from_file_location("reproduce", PROJECT / "lib/reproduce.py")
@@ -433,12 +433,12 @@ main "$@"
 
     def test_ubuntu_complete_reproduction(self):
         args = ["--distro", "ubuntu-24.04", "--reproduce-full", self.root / "{product}", "--windows-offline"]
-        lock = self.project / "files/zed.ubuntu-24.04.json"
+        lock = self.project / "files/packages.json"
         original = lock.read_bytes()
-        lock.write_bytes(original.replace(b"ubuntu2404-agent", b"debian13-agent"))
+        lock.write_bytes(original.replace(b"windows-x64-portable", b"windows-arm64-portable"))
         rejected = self.pipeline(args=args)
         self.assertNotEqual(rejected.returncode, 0)
-        self.assertIn("审核记录摘要不符", rejected.stderr)
+        self.assertIn("未绑定当前 packages.json", rejected.stderr)
         self.assertFalse((self.root / "log").exists())
         lock.write_bytes(original)
         result = self.pipeline(args=args)

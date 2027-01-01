@@ -16,9 +16,9 @@ $first = @{ version = '7.8.9'; default = $true; prerelease = $false; sha256 = 'a
 $second = @{ version = '8.9.0'; default = $false; prerelease = $true; sha256 = 'b' * 64 }
 $third = @{ version = '9.0.1'; default = $false; prerelease = $false; sha256 = 'c' * 64 }
 $mockDashboard = @{ version = '1.2.3'; zipSha256 = 'd' * 64; exeSha256 = 'e' * 64 }
-function Read-TestPackages($Entries, [switch]$Tamper, $Zed, $Terminal) {
+function Read-TestPackages($Entries, [switch]$Tamper, $Winc, $Terminal) {
     $data = @{ wsl = $Entries; dashboard = $mockDashboard }
-    if ($PSBoundParameters.ContainsKey('Zed')) { $data.zed = $Zed }
+    if ($PSBoundParameters.ContainsKey('Winc')) { $data.winc = $Winc }
     if ($PSBoundParameters.ContainsKey('Terminal')) { $data.terminal = $Terminal }
     $json = ConvertTo-Json -InputObject $data -Depth 5
     $bytes = [Text.Encoding]::UTF8.GetBytes($json)
@@ -292,37 +292,36 @@ function Assert-Case(
     if (!$Options.Preview -and $Answers.Count -and $Answers[0] -eq '5') { $expectedChecks = 1 }
     if (!$Options.Preview -and $Answers.Count -and $Answers[0] -eq '4') {
         $expectedChecks = 0
-        if ($calls.Count -or $log -notmatch '(?s)4  部署 WSL 工具.*解压到脚本旁.*不覆盖、不启动.*1  WSL Dashboard.*2  Zed.*0  返回主菜单.*请选择 \[0 或回车返回主菜单，Q 取消并退出\]' -or
-            $log -match 'UAC 提示|硬件与虚拟化|打开 WSL Dashboard|检查配置|RootFS|\.zed_server') {
+        if ($calls.Count -or $log -notmatch '(?s)4  部署 WSL 工具.*解压到脚本旁.*不覆盖、不启动.*1  WSL Dashboard.*2  Winc.*0  返回主菜单.*请选择 \[0 或回车返回主菜单，Q 取消并退出\]' -or
+            $log -match 'UAC 提示|硬件与虚拟化|打开 WSL Dashboard|检查配置|RootFS|--launcher') {
             throw "工具部署越过操作边界：$log"
         }
     }
-    if ($NoClientMenu -and $log -match '请选择 \[0 或回车返回主菜单|1  PowerShell|2  Windows Terminal|3  Zed|复核 debian13-agent') {
+    if ($NoClientMenu -and $log -match '请选择 \[0 或回车返回主菜单|1  PowerShell|2  Windows Terminal|3  Winc|复核 debian13-agent') {
         throw "未就绪却要求选择启动方式：$log"
     }
     if (!$Options.Preview -and $Answers.Count -and $Answers[0] -eq '3' -and
-        ((!$NoClientMenu -and $log -notmatch '(?s)OK 请选择打开方式.*1  PowerShell（当前窗口）.*2  Windows Terminal（(?:可用|未找到)）.*3  Zed（(?:便携版|缺包)）.*0  返回主菜单') -or
-         ($Expected -eq 0 -and $log -match '复核 debian13-agent|程序：|SHA-256|双击|Remote Projects|已确认连接|已连接|启动时校验|已确认实例|Local App Data') -or
+        ((!$NoClientMenu -and $log -notmatch '(?s)OK 请选择打开方式.*1  PowerShell（当前窗口）.*2  Windows Terminal（(?:可用|未找到)）.*3  Winc（(?:便携版|缺包)）.*0  返回主菜单') -or
+         ($Expected -eq 0 -and $log -match '复核 debian13-agent|程序：|SHA-256|双击|已确认连接|已连接|启动时校验|已确认实例|Local App Data') -or
          $log -match 'UAC 提示|检查配置|安装来源|硬件与虚拟化|打开 WSL Dashboard' -or
          ($log.Contains('双击') -ne $log.Contains('可选安装包 SHA-256 校验通过')) -or
          ($Expected -ne 0 -and $log -match '已请求 .*打开 debian13-agent'))) {
         throw "启动菜单顺序或执行边界错误：$log"
     }
-    $expectedChecks += @($calls -like 'server:*').Count
     if ($reads.Count -ne $Answers.Count -or ($Answers.Count -and $dispatch.Count -ne $expectedChecks) -or
         @($output | Where-Object { "$_" -match '^结论：' }).Count -ne $Rounds -or
         @($output | Where-Object { "$_" -match '^按回车返回菜单' }).Count -ne $Rounds -or
-        $log -match '[\x1b\u202e]|Install=(True|False)|Processors=；|  3  安装|  2  配置已有|输入 D 打开|(?<!双击连接)已导入' -or
+        $log -match '[\x1b\u202e]|Install=(True|False)|Processors=；|  3  安装|  2  配置已有|输入 D 打开|已导入' -or
         ($Expected -ne 0 -and $Rounds -le 1 -and $log.Contains('已确认 Dashboard 在前台')) -or $log.Contains("输入失败`r`n")) {
         throw "第 $($MyInvocation.ScriptLineNumber) 行：读取 $($reads.Count) 次，执行 $($dispatch.Count) 次`n$log"
     }
     $expectedTrace = $Trace.Replace('UAC:', 'wait,UAC:')
     $workspaceState = if ($Staged) { '已清理' } else { '未创建' }
-    $delays = @([regex]::Matches($log, '(\d+) 秒后将(?:弹出 UAC 提示|打开 (?:Windows Terminal|Zed))') | ForEach-Object { "wait:$($_.Groups[1].Value)" })
+    $delays = @([regex]::Matches($log, '(\d+) 秒后将(?:弹出 UAC 提示|打开 (?:Windows Terminal|Winc))') | ForEach-Object { "wait:$($_.Groups[1].Value)" })
     if ($output[-1] -ne $Expected -or (($calls -join ',') -replace 'wait:\d+', 'wait') -cne $expectedTrace -or
         ($delays -join ',') -ne (($calls -like 'wait:*') -join ',') -or
         ($delays -notmatch '^wait:(?:[1-9]|1\d|20)$') -or
-        $log -match '(?<!\d)(?:[4-9]|\d{2,}) 秒后将打开 (?:Windows Terminal|Zed)|(?<!\d)[1-3] 秒后将弹出 UAC 提示' -or
+        $log -match '(?<!\d)(?:[4-9]|\d{2,}) 秒后将打开 (?:Windows Terminal|Winc)|(?<!\d)[1-3] 秒后将弹出 UAC 提示' -or
         @($output | Where-Object { "$_" -match '^RESULT ' }).Count -ne 1 -or
         $log.Contains("RESULT 退出码=$Expected； 临时工作区") -or
         $log -notmatch "RESULT 退出码=$Expected；.*临时工作区：$workspaceState" -or !$log.Contains($Contains)) {
@@ -1244,14 +1243,12 @@ $ConsoleAvailable = $true
     $listBytes = [Text.Encoding]::Unicode.GetBytes("Other`r`ndebian13-agent`r`n")
     $listCode = $exitCode = 0
     $hash = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
-    $zed = @{ fileName = 'zed#1.2.3#Abc12345.exe'; sha256 = $hash }
     $terminal = @{ fileName = 'Microsoft.WindowsTerminal_1.2.3.4_8wekyb3d8bbwe.msixbundle'; sha256 = $hash }
-    $zedPath = [IO.Path]::Combine($clientFiles, $zed.fileName)
     $bundle = [IO.Path]::Combine($clientFiles, $terminal.fileName)
-    $packageName = 'Zed-1.2.3-Portable-x64'
+    $packageName = 'Winc-1.2.3-windows-x64-portable'
     $zip = [IO.Path]::Combine($clientFiles, "$packageName.zip")
     $root = [IO.Path]::Combine($parent, $packageName)
-    $cli = [IO.Path]::Combine($root, 'bin', 'zed.exe')
+    $cli = [IO.Path]::Combine($root, 'winc.exe')
     $data = [IO.Path]::Combine($root, 'data')
     $wt = [IO.Path]::Combine($localRoot, 'Microsoft', 'WindowsApps', 'wt.exe')
     function Get-WslFilesDirectory { return $clientFiles }
@@ -1422,41 +1419,6 @@ $ConsoleAvailable = $true
         if ($hasTerminal) { return $wt }
     }
     function Start-WslClientProcess($Info) {
-        if ($Info.RedirectStandardInput) {
-            if ($Info.FileName -ne '/system/wsl.exe' -or $Info.UseShellExecute -or $Info.Verb -or !$Info.CreateNoWindow -or
-                !$Info.RedirectStandardOutput -or !$Info.RedirectStandardError -or $locks.Count -ne 4 -or !$locks[0].CanRead -or
-                $Info.Arguments -cnotmatch '\A-d debian13-agent -u agent --cd /home/agent --exec /usr/bin/python3 -I -S -B -c "import base64,sys;exec\(base64.b64decode\(sys.argv.pop\(1\)\)\)" ([a-zA-Z0-9+/=]+) (check|install) (\S+) ([0-9a-f]{64})\z') {
-                throw '服务端命令或客户端锁定错误'
-            }
-            $mode = $Matches[2]
-            if ($Matches[3] -cne $serverSpec.version -or $Matches[4] -cne $serverSpec.binarySha256 -or
-                [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Matches[1])) -cne (Get-WslZedServerScript)) {
-                throw '服务端清单或代码错误'
-            }
-            $calls.Add("server:$mode")
-            $reply = if ($mode -eq 'check') { $probeReply } else { $installReply }
-            $fake = [pscustomobject]@{
-                ExitCode = [int]($reply -eq 'Failed')
-                StandardInput = @{ BaseStream = [IO.MemoryStream]::new() }
-                StandardOutput = [IO.StringReader]::new("ZED_SERVER:$reply`n")
-                StandardError = [IO.StringReader]::new("模拟诊断`n")
-                Mode = $mode
-            }
-            $fake | Add-Member ScriptMethod WaitForExit {
-                $bytes = $this.StandardInput.BaseStream.ToArray()
-                if ($this.StandardInput.BaseStream.CanWrite -or
-                    ($this.Mode -eq 'check' -and $bytes.Length) -or
-                    ($this.Mode -eq 'install' -and [Convert]::ToBase64String($bytes) -cne [Convert]::ToBase64String($serverBytes))) {
-                    throw '服务端二进制传输或关闭管道错误'
-                }
-            }
-            $fake | Add-Member ScriptMethod Dispose {
-                $this.StandardOutput.Dispose()
-                $this.StandardError.Dispose()
-                $calls.Add('closed')
-            }
-            return $fake
-        }
         if ($Info.UseShellExecute -or $Info.Verb -or $Info.RedirectStandardInput -or $Info.RedirectStandardOutput -or
             $Info.RedirectStandardError -or $Info.WorkingDirectory -ne [IO.Path]::GetDirectoryName($Info.FileName) -or
             !$Info.EnvironmentVariables['PATH'].StartsWith([IO.Path]::GetDirectoryName('/system/wsl.exe') + ';')) { throw '启动参数或标准流错误' }
@@ -1470,9 +1432,9 @@ $ConsoleAvailable = $true
                 'wt'
             }
             $cli {
-                if ($Info.Arguments -cne "--user-data-dir `"$data`" --wsl debian13-agent /home/agent" -or
-                    $locks.Count -ne 4 -or $locks[0].CanRead -ne $true) { throw 'Zed 参数或锁定错误' }
-                'zed'
+                if ($Info.Arguments -cne '--launcher --wsl debian13-agent /home/agent/' -or
+                    $locks.Count -ne 4 -or $locks[0].CanRead -ne $true) { throw 'Winc 参数或锁定错误' }
+                'winc'
             }
             default { throw '未知启动程序' }
         }
@@ -1486,21 +1448,26 @@ $ConsoleAvailable = $true
         $fake | Add-Member ScriptMethod Dispose { $calls.Add('dispose') }
         return $fake
     }
-    function New-TestZed([string]$Extra) {
+    function New-TestWinc([string]$Extra, [int]$ExternalAttributes) {
         $stream = [IO.File]::Create($zip)
         try {
             $archive = [IO.Compression.ZipArchive]::new($stream, 'Create')
             try {
-                foreach ($entry in 'Zed.exe','bin/zed.exe','conpty.dll','Start-Zed.cmd','data/config/settings.json',$Extra) {
+                foreach ($entry in 'winc.exe','winc-server-Linux-x86_64','conpty.dll','data/README.txt',$Extra) {
                     if (!$entry) { continue }
-                    $out = $archive.CreateEntry($entry).Open()
+                    $member = $archive.CreateEntry($entry)
+                    if ($entry -eq 'winc.exe' -and $PSBoundParameters.ContainsKey('ExternalAttributes')) {
+                        $member.ExternalAttributes = $ExternalAttributes
+                    }
+                    if ($entry.EndsWith('/')) { continue }
+                    $out = $member.Open()
                     try { $out.Write([Text.Encoding]::ASCII.GetBytes('abc'),0,3) } finally { $out.Dispose() }
                 }
             } finally { $archive.Dispose() }
         } finally { $stream.Dispose() }
-        $zed.portable = @{ fileName = "$packageName.zip"; sha256 = (Get-FileHash -LiteralPath $zip).Hash
-            files = @{ 'Zed.exe' = $hash; 'bin/zed.exe' = $hash; 'conpty.dll' = $hash; 'Start-Zed.cmd' = $hash } }
-        Read-TestPackages @($first) -Zed $zed -Terminal $terminal
+        $winc = @{ fileName = "$packageName.zip"; sha256 = (Get-FileHash -LiteralPath $zip).Hash
+            files = @{ 'winc.exe' = $hash; 'winc-server-Linux-x86_64' = $hash; 'conpty.dll' = $hash; 'data/README.txt' = $hash } }
+        Read-TestPackages @($first) -Winc $winc -Terminal $terminal
     }
     try {
         $verified = '--list --quiet,--list --quiet'
@@ -1585,7 +1552,7 @@ $ConsoleAvailable = $true
             [IO.File]::Delete($attachment)
         }
         Assert-Case 0 '--list --quiet' -CancelClient -Rounds 0 -Answers @('3','q') -Contains 'Windows Terminal（未找到）'
-        Assert-Case 0 '--list --quiet' -CancelClient -Rounds 0 -Answers @('3','0','0') -Contains '选择缺少的应用可查看安装指引'
+        Assert-Case 0 '--list --quiet' -CancelClient -Rounds 0 -Answers @('3','0','0') -Contains '缺少 Winc 请补齐便携包'
         Assert-Case 0 '--list --quiet' -CancelClient -Rounds 0 -Answers @('3','','q') -Contains '请选择 [0 或回车返回主菜单，Q 取消并退出]'
         Assert-Case 1 '--list --quiet' -CancelClient -Rounds 0 -Answers @('3','<EOF>') -Contains '输入已断开'
         $Service = $null
@@ -1619,7 +1586,7 @@ $ConsoleAvailable = $true
         Assert-Case 17 "$bound,ps,interactive,dispose,--list --quiet" -CancelClient -Answers @('3','1','','3','0','0')
         $exitCode = 0
         Assert-Case 0 "$bound,ps,interactive,dispose" -Answers @('3','1','','0') -Contains '设置 root 和 agent'
-        $mockPackages = Read-TestPackages @($first) -Zed $zed -Terminal $terminal
+        $mockPackages = Read-TestPackages @($first) -Terminal $terminal
         Assert-Case 2 $verified -Answers @('3','2','q') -Contains '缺少普通附件'
         [IO.File]::WriteAllText($bundle, 'abc')
         Assert-Case 2 $verified -Answers @('3','2','q') -Contains '手动双击安装 Windows Terminal'
@@ -1634,85 +1601,88 @@ $ConsoleAvailable = $true
         $exitCode = 3
         Assert-Case 1 "$bound,wait,wt,gui:750,dispose" -Answers @('3','2','q') -Contains '启动进程退出码=3'
         $exitCode = 0
-        [IO.File]::WriteAllText($zedPath, 'abc')
-        Assert-Case 1 $verified -Answers @('3','3','q') -Contains '可手动双击安装 Zed'
+        Assert-Case 1 $verified -Answers @('3','3','q') -Contains '尚无已核验的便携 Winc'
         Add-Type -AssemblyName System.IO.Compression
-        foreach ($bad in '../outside','data/../../escape','C:/outside','bin\bad','extra.dll') {
-            $mockPackages = New-TestZed $bad
-            Assert-Case 1 $verified -Staged -Answers @('3','3','q') -Contains 'Zed 启动失败'
+        foreach ($bad in '../outside','data/../../escape','C:/outside','bin\bad','extra.dll','data/config.json') {
+            $mockPackages = New-TestWinc $bad
+            Assert-Case 1 $verified -Staged -Answers @('3','3','q') -Contains 'Winc 启动失败'
             if ([IO.Directory]::GetFileSystemEntries($parent).Length -ne 1) { throw 'ZIP 越界或临时目录残留' }
         }
-        $mockPackages = New-TestZed
+        $mockPackages = New-TestWinc 'extra/'
+        Assert-Case 1 $verified -Staged -Answers @('3','3','q') -Contains '不接受目录项'
+        if ([IO.Compression.ZipArchiveEntry].GetProperty('ExternalAttributes')) {
+            # 清单内文件内容不变，只替换 Unix 类型或 Windows 属性。
+            foreach ($attr in (0xA000 -shl 16), (0x4000 -shl 16), [IO.FileAttributes]::Directory, [IO.FileAttributes]::ReparsePoint) {
+                $mockPackages = New-TestWinc -ExternalAttributes $attr
+                Assert-Case 1 $verified -Staged -Answers @('3','3','q') -Contains '非普通文件属性'
+            }
+        }
+        if ([IO.Directory]::GetFileSystemEntries($parent).Length -ne 1) { throw '非法 ZIP 成员被发布或未清理' }
+        $mockPackages = New-TestWinc
         [IO.File]::AppendAllText($zip, 'tamper')
-        Assert-Case 0 '--list --quiet' -CancelClient -Rounds 0 -Answers @('3','q') -Contains 'Zed（便携版）'
+        Assert-Case 0 '--list --quiet' -CancelClient -Rounds 0 -Answers @('3','q') -Contains 'Winc（便携版）'
         Assert-Case 1 $verified -Answers @('3','3','q') -Contains 'ZIP SHA-256 不符'
-        $mockPackages = New-TestZed
+        $mockPackages = New-TestWinc
         Assert-Case 2 $verified -TargetRemoved -Answers @('3','3','q') -Contains '未找到 debian13-agent'
-        if ([IO.Directory]::Exists($root)) { throw '实例已移除却仍然解压了 Zed' }
-        $mockPackages.Zed.portable.files.'bin/zed.exe' = '0' * 64
+        if ([IO.Directory]::Exists($root)) { throw '实例已移除却仍然解压了 Winc' }
+        $mockPackages.Winc.files.'winc-server-Linux-x86_64' = '0' * 64
         Assert-Case 1 $verified -Staged -Answers @('3','3','q') -Contains '程序文件不符'
         if ([IO.Directory]::GetFileSystemEntries($parent).Length -ne 1) { throw '核验失败后不应发布或遗留程序目录' }
-        $mockPackages.Zed.portable.files.'bin/zed.exe' = $hash
-        $zedTrace = "$bound,wait,zed,gui:750,dispose"
-        $launcher = [IO.Path]::Combine($root, 'Start-Zed.cmd')
+        $mockPackages.Winc.files.'winc-server-Linux-x86_64' = $hash
+        $wincTrace = "$bound,wait,winc,gui:750,dispose"
         $Service = $null
         if ($IsLinux) {
             [void][IO.Directory]::CreateSymbolicLink($root, $clientFiles)
             Assert-Case 1 -Answers @('4','2','q') -Contains '目标不是普通目录'
             [IO.Directory]::Delete($root)
         }
-        Assert-Case 0 -Staged -Answers @('4','2','q') -Contains "双击连接已导入的 debian13-agent 实例：$launcher"
+        Assert-Case 0 -Staged -Answers @('4','2','q') -Contains "回主菜单选 3 → 3。程序：$cli"
+        $settings = [IO.Path]::Combine($data, 'config.json')
+        if ([IO.File]::ReadAllText($settings) -cne '{}') { throw '未初始化 Winc 空配置' }
         $Service = 'Manual'
-        Assert-Case 0 $zedTrace -Answers @('3','3','q') -Contains '已请求 Zed'
-        $settings = [IO.Path]::Combine($data, 'config', 'settings.json')
+        Assert-Case 0 $wincTrace -Answers @('3','3','q') -Contains '已请求 Winc'
         [IO.File]::WriteAllText($settings, 'personal')
-        Assert-Case 0 -Answers @('4','2','q') -Contains $launcher
-        [IO.File]::WriteAllText($zedPath, 'bad')
-        Assert-Case 0 '--list --quiet' -CancelClient -Rounds 0 -Answers @('3','q') -Contains 'Zed（便携版）'
-        Assert-Case 0 $zedTrace -Answers @('3','3','q') -Contains '缺少服务端附件'
-        if ([IO.File]::ReadAllText($settings) -ne 'personal') { throw '复用时覆盖了 Zed 用户数据' }
-        $serverBytes = [byte[]]@(31,139,8,0,13,10,255,0,128)
-        $serverFile = [IO.Path]::Combine($clientFiles, 'zed-remote-server-linux-x86_64.gz')
-        $serverSpec = [pscustomobject]@{
-            fileName = [IO.Path]::GetFileName($serverFile)
-            version = '1.2.3+stable.395.' + ('a' * 40)
-            sha256 = $hash
-            binarySha256 = $hash
+        Assert-Case 0 -Answers @('4','2','q') -Contains $cli
+        Assert-Case 0 '--list --quiet' -CancelClient -Rounds 0 -Answers @('3','q') -Contains 'Winc（便携版）'
+        Assert-Case 0 $wincTrace -Answers @('3','3','q') -Contains '已请求 Winc'
+        if ([IO.File]::ReadAllText($settings) -ne 'personal') { throw '复用时覆盖了 Winc 用户数据' }
+        & {
+            $extra = [IO.Path]::Combine($root, 'extra.dll')
+            function Start-Sleep([int]$Seconds) {
+                $calls.Add("wait:$Seconds")
+                [IO.File]::WriteAllText($extra, 'unexpected')
+            }
+            Assert-Case 1 "$bound,wait" -Answers @('3','3','q') -Contains '清单外或重复文件：extra.dll'
+            [IO.File]::Delete($extra)
         }
-        $mockPackages.Zed | Add-Member NoteProperty server $serverSpec
-        Assert-Case 0 $zedTrace -Answers @('3','3','q') -Contains '缺少服务端附件'
-        [IO.File]::WriteAllBytes($serverFile, $serverBytes)
+        & {
+            function Start-Sleep([int]$Seconds) {
+                $calls.Add("wait:$Seconds")
+                [IO.File]::Delete($settings)
+            }
+            Assert-Case 1 "$bound,wait" -Answers @('3','3','q') -Contains 'data/config.json 缺失'
+            if ([IO.File]::Exists($settings)) { throw '启动前复查不应重新创建已删除的配置' }
+        }
+        if ($IsLinux) {
+            [void][IO.File]::CreateSymbolicLink($settings, $bundle)
+            Assert-Case 1 $verified -Answers @('3','3','q') -Contains '不是普通文件'
+            [IO.File]::Delete($settings)
+            if ([IO.File]::ReadAllText($bundle) -ne 'bad') { throw '覆盖了链接目标' }
+            $saved = [IO.Path]::Combine($parent, 'data.saved')
+            [IO.Directory]::Move($data, $saved)
+            Assert-Case 1 $verified -Answers @('3','3','q') -Contains '程序文件缺失'
+            [void][IO.Directory]::CreateSymbolicLink($data, $saved)
+            Assert-Case 1 -Answers @('4','2','q') -Contains '重解析点'
+            [IO.Directory]::Delete($data)
+            [IO.Directory]::Move($saved, $data)
+        }
+        Assert-Case 0 $wincTrace -Answers @('3','3','q') -Contains '已请求 Winc'
+        if ([IO.File]::ReadAllText($settings) -cne '{}') { throw '未补齐 Winc 空配置' }
         $bindCode = 8
         Assert-Case 8 $bound -Answers @('3','3','q') -Contains '--rebind'
         $bindCode = 0
-        Assert-Case 1 $bound -Answers @('3','3','q') -Contains '服务端附件 SHA-256 不符'
-        $serverSpec.sha256 = (Get-FileHash -LiteralPath $serverFile).Hash.ToLowerInvariant()
-        foreach ($field in 'version','fileName','binarySha256') {
-            $original = $serverSpec.$field
-            $serverSpec.$field += ' ../bad'
-            Assert-Case 1 $bound -Answers @('3','3','q') -Contains '附件定义无效'
-            $serverSpec.$field = $original
-        }
-        $serverSpec.version = $serverSpec.version.Replace('1.2.3','1.2.4')
-        Assert-Case 1 $bound -Answers @('3','3','q') -Contains '便携版版本不符'
-        Assert-Case 0 "$bound,ps,interactive,dispose" -Answers @('3','1','q')
-        Assert-Case 0 "$bound,wait,wt,gui:750,dispose" -Answers @('3','2','q')
-        $serverSpec.version = $serverSpec.version.Replace('1.2.4','1.2.3')
-        $probe = "$bound,server:check,closed"
-        $transfer = "$probe,server:install,closed"
-        $probeReply = 'Absent'
-        $installReply = 'Installed'
-        Assert-Case 0 "$transfer,wait,zed,gui:750,dispose" -Answers @('3','3','q') -Contains '已补齐 Zed 服务端'
-        $installReply = 'Failed'
-        Assert-Case 1 $transfer -Answers @('3','3','q') -Contains '模拟诊断'
-        $probeReply = 'Failed'
-        Assert-Case 1 $probe -Answers @('3','3','q') -Contains '模拟诊断'
-        $probeReply = 'Unknown'
-        Assert-Case 1 $probe -Answers @('3','3','q') -Contains '退出码=0'
-        $probeReply = 'Ready'
-        Assert-Case 0 "$probe,wait,zed,gui:750,dispose" -Answers @('3','3','q') -Contains '已请求 Zed'
         $startFails = $true
-        Assert-Case 1 "$probe,wait,zed" -Answers @('3','3','q') -Contains '模拟启动失败'
+        Assert-Case 1 "$bound,wait,winc" -Answers @('3','3','q') -Contains '模拟启动失败'
         [IO.File]::WriteAllText($cli, 'tampered')
         Assert-Case 1 -Answers @('4','2','q') -Contains '程序文件不符'
         Assert-Case 1 $verified -Answers @('3','3','q') -Contains '程序文件不符'

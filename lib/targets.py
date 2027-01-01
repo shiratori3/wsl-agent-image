@@ -96,7 +96,7 @@ def blockers(distro, *, full=False):
         missing.append(str(exc))
     if full:
         try:
-            # 静态检查单独的产品绑定；实际七件原件留给 prepare / attach 逐件验收。
+            # 此处只检查清单绑定；实际附件由 prepare / attach 逐件验收。
             windows = runpy.run_path(str(PROJECT / "lib/windows_assets.py"))
             windows["manifest"](distro)
         except (ValueError, OSError, KeyError, TypeError) as exc:

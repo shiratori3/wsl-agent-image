@@ -200,18 +200,19 @@ sys.exit(image.main())
         notice = next(line for line in detail.splitlines() if line.startswith(">"))
         spec = image.TARGETS["target"](self.distro)
         other = "ubuntu" if self.distro == "debian-13" else "debian"
-        portable = json.loads((root / "files/packages.json").read_bytes())["zed"]["portable"]["fileName"]
+        portable = json.loads((root / "files/packages.json").read_bytes())["winc"]["fileName"]
         self.assertIn(portable, detail)
-        self.assertIn(portable.removesuffix(".zip") + r"\Start-Zed.cmd", docs[root / "files/快速开始.md"])
+        self.assertIn(portable.removesuffix(".zip") + r"\winc.exe", docs[root / "files/快速开始.md"])
         win_archive = rf"files\{archive}"
         self.assertIn(rf"Get-FileHash .\{win_archive} | Format-List Path, Hash",
                       docs[root / "files/快速开始.md"].splitlines())
         if self.distro == "ubuntu-24.04":
             self.assertIn("仅供本人内部试装", notice)
             self.assertIn("未做 Windows 或 WSL 实机验证", notice)
-            for text in ("http://localhost:5173/",
-                         "未接入部署向导", "旧说明", "当前向导已支持该包"):
+            for text in ("http://localhost:5173/", "校验并打开 Winc", "只准备 Windows 程序",
+                         "自动部署内置服务端", "尚未实机验证"):
                 self.assertIn(text, detail)
+            self.assertNotIn("未接入部署向导", detail)
         for text in ("Windows", "F12", "WSLg", "Lightpanda"):
             self.assertIn(text, detail)
         self.assertNotIn("just -g config run chromium", detail)
@@ -251,31 +252,30 @@ sys.exit(image.main())
             self.assertIn("Lightpanda 文件类型、属主或权限不符", self.pack().stderr)
             path.chmod(mode)
 
-    def test_document_templates_and_optional_zed(self):
+    def test_document_templates_and_optional_winc(self):
         docs = self.base / "docs"
         (docs / "common").mkdir(parents=True)
         (docs / "distributions").mkdir()
         for name in image.DOCS["COMMON"]:
-            (docs / "common" / Path(name).name).write_text("{{notice}}\n{{title}} {{archive}} {{prefix}} {{zed_dir}}")
+            (docs / "common" / Path(name).name).write_text("{{notice}}\n{{title}} {{archive}} {{prefix}} {{winc_dir}}")
         detail = docs / "distributions/debian-13.md"
         detail.write_text("> {{slug}}\n> 第二行")
         render = image.DOCS["render"]
         result = render(self.base, "debian-13", {})
         self.assertEqual(result["请先阅读.md"].decode(),
-                         "> debian13-agent\nDebian 13 Agent files/debian13-agent.tar.gz debian13 Zed-<版本>-Portable-x64")
-        data = {"zed": {"portable": {"fileName": "Zed-9.9.9-Portable-x64.zip"}}}
-        self.assertTrue(render(self.base, "debian-13", data)["请先阅读.md"].endswith(b"Zed-9.9.9-Portable-x64"))
-        for distro, suffix in (("debian-13", ""), ("ubuntu-24.04", "-ubuntu2404-agent")):
-            stem = "Zed-9.9.9-Portable-x64" + suffix
+                         "> debian13-agent\nDebian 13 Agent files/debian13-agent.tar.gz debian13 Winc-<版本>-windows-x64-portable")
+        stem = "Winc-9.9.9-windows-x64-portable"
+        data = {"winc": {"fileName": stem + ".zip"}}
+        for distro in ("debian-13", "ubuntu-24.04"):
             (docs / "distributions" / f"{distro}.md").write_text("> {{slug}}\n{{archive}}\n{{win_archive}}")
-            data = {"zed": {"portable": {"fileName": stem + ".zip"}}}
+            self.assertTrue(render(self.base, distro, data)["请先阅读.md"].endswith(stem.encode()))
             detail_text = render(self.base, distro, data)["files/发行版说明.md"].decode()
             slug = image.TARGETS["target"](distro)["slug"]
             self.assertEqual(detail_text.splitlines(), [f"> {slug}", f"files/{slug}.tar.gz", rf"files\{slug}.tar.gz"])
-            wrong = "Zed-9.9.9-Portable-x64" + ("" if suffix else "-ubuntu2404-agent")
+            wrong = stem.replace("x64", "arm64")
             for bad in (wrong, "../" + stem, "tools\\" + stem, stem + "`", stem + "\n", stem.replace(".", "x")):
                 with self.subTest(distro=distro, bad=bad), self.assertRaisesRegex(ValueError, "ZIP 文件名"):
-                    render(self.base, distro, {"zed": {"portable": {"fileName": bad + ".zip"}}})
+                    render(self.base, distro, {"winc": {"fileName": bad + ".zip"}})
         for bad in ("{{unknown}}", "{{title.upper}}", "ubuntu2404-agent"):
             (docs / "common/请先阅读.md").write_text("{{notice}}\n" + bad)
             with self.assertRaises(ValueError):
@@ -313,8 +313,7 @@ sys.exit(image.main())
         wizard = (self.out / ubuntu.WINDOWS_SETUP).read_text(encoding="utf-8-sig")
         self.assertIn("ubuntu2404-agent", wizard)
         self.assertNotIn("debian13-agent", wizard)
-        portable = json.loads((self.out / "files/packages.json").read_bytes())["zed"]["portable"]
-        self.assertEqual(portable["sha256"], "91701640e6603428af992931a34707c341e7e49c3c7ce069c3915e51871db795")
+        self.assertEqual((self.out / "files/packages.json").read_bytes(), (IMAGE.parent / "files/packages.json").read_bytes())
         other = self.base / "reused"
         entry = self.out / "请先阅读.md"
         expected_entry = entry.read_bytes()
@@ -359,12 +358,12 @@ sys.exit(image.main())
         with patch.dict(ubuntu["delivery_files"].__globals__, HERE=project):
             result = json.loads(ubuntu["delivery_files"]()["files/packages.json"])
         self.assertEqual(result["wsl"], data["wsl"])
-        self.assertIn("ubuntu2404-agent", result["zed"]["portable"]["fileName"])
+        self.assertEqual(result["winc"], data["winc"])
         windows = runpy.run_path(str(project / "lib/windows_assets.py"))
         with self.assertRaisesRegex(ValueError, "恰好两个"):
             windows["manifest"]("ubuntu-24.04")
 
-    def test_ubuntu_base_requires_reviewed_portable(self):
+    def test_ubuntu_base_rejects_malformed_portable(self):
         project = self.base / "project"
         shutil.copytree(IMAGE.parent, project, ignore=shutil.ignore_patterns(".tmp", ".git", "__pycache__"))
         manifest = project / "files/packages.json"
@@ -373,15 +372,12 @@ sys.exit(image.main())
         pin = image.digest(manifest).encode()
         data = json.loads(manifest.read_bytes())
         ubuntu = runpy.run_path(str(IMAGE), init_globals={"DISTRO": "ubuntu-24.04"})
-        for remove in (True, False):
-            if remove:
-                del data["zed"]["portable"]
-            else:
-                data["zed"]["portable"] = None
+        for invalid in (None, {"fileName": "../winc.zip"}):
+            data["winc"] = invalid
             manifest.write_text(json.dumps(data))
             wizard.write_bytes(original.replace(pin, image.digest(manifest).encode()))
             with patch.dict(ubuntu["delivery_files"].__globals__, HERE=project):
-                with self.assertRaisesRegex(ValueError, "Ubuntu 需要已审核的便携 Zed 共享清单"):
+                with self.assertRaisesRegex(ValueError, "Winc 便携 ZIP 文件名无效"):
                     ubuntu["delivery_files"]()
 
     def test_ubuntu_tool_and_license_pins(self):

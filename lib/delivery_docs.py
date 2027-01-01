@@ -7,7 +7,6 @@ import runpy
 
 PACKAGES = runpy.run_path(str(Path(__file__).resolve().parents[1] / "update_packages.py"))
 target = PACKAGES["UPGRADE"]["target"]
-VERSION = PACKAGES["VERSION"]
 COMMON = ("请先阅读.md", "files/快速开始.md", "files/常见问题与排障.md")
 DISTRIBUTION = "files/发行版说明.md"
 DOCUMENTS = (*COMMON, DISTRIBUTION)
@@ -46,20 +45,19 @@ def render(project, distro, packages, profile="full"):
     other = target("ubuntu-24.04" if distro == "debian-13" else "debian-13")
     slug = spec["slug"]
     # 换包后的基础清单可以不含便携附件，沿用版本示例，不伪造固定版本。
-    if not isinstance(packages, dict) or not isinstance(packages.get("zed") or {}, dict):
+    if not isinstance(packages, dict):
         raise ValueError("安装包清单格式不符")
-    portable = (packages.get("zed") or {}).get("portable")
-    suffix = "" if distro == "debian-13" else "-" + slug
-    if portable is None and distro == "debian-13":
-        zed_dir = "Zed-<版本>-Portable-x64"
+    if "winc" not in packages:
+        winc_dir = "Winc-<版本>-windows-x64-portable"
     else:
+        portable = packages["winc"]
         name = portable.get("fileName") if isinstance(portable, dict) else None
-        if not isinstance(name, str) or not re.fullmatch(rf"Zed-{VERSION}-Portable-x64{re.escape(suffix)}\.zip", name):
-            raise ValueError("便携 Zed ZIP 文件名与目标发行版不匹配")
-        zed_dir = name.removesuffix(".zip")
+        if not isinstance(name, str) or not re.fullmatch(PACKAGES["WINC_NAME"], name):
+            raise ValueError("Winc 便携 ZIP 文件名无效")
+        winc_dir = name.removesuffix(".zip")
     values = dict(title=spec["title"], slug=slug, archive=spec["archive"],
                   win_archive=spec["archive"].replace("/", "\\"),
-                  prefix=slug.removesuffix("-agent"), zed_dir=zed_dir)
+                  prefix=slug.removesuffix("-agent"), winc_dir=winc_dir)
 
     def expand(path):
         if path.is_symlink() or not path.is_file():

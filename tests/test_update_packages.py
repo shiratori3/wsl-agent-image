@@ -2,12 +2,12 @@
 
 from contextlib import redirect_stdout
 import errno
-import gzip
 import hashlib
 import importlib.util
 import io
 import json
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -80,6 +80,19 @@ class UpdateTests(unittest.TestCase):
             tool.update(self.out, apply=True)
         self.assertEqual((self.out / tool.ROOTFS).read_bytes(), b"root")
 
+    def test_lean_delivery_is_rejected_before_release_lookup(self):
+        for profile in ("core", "agent"):
+            with self.subTest(profile=profile):
+                image = runpy.run_path(str(PROJECT / "image.py"), init_globals={"PROFILE": profile})
+                image["write_delivery"](self.out)
+                before = self.snapshot()
+                with patch.object(tool, "release") as release:
+                    for apply in (False, True):
+                        with self.assertRaisesRegex(ValueError, f"拒绝 {profile} 精简档"):
+                            tool.update(self.out, apply=apply)
+                    release.assert_not_called()
+                self.assertEqual(before, self.snapshot())
+
     def test_preview_migration_and_repeat(self):
         before = self.snapshot()
         tool.update(self.out)
@@ -87,7 +100,7 @@ class UpdateTests(unittest.TestCase):
         tool.update(self.out, apply=True)
         raw = (self.out / tool.MANIFEST).read_bytes()
         data = json.loads(raw)
-        self.assertNotIn("zed", data)
+        self.assertEqual(data["winc"], json.loads((PROJECT / tool.MANIFEST).read_bytes())["winc"])
         self.assertEqual(data["wsl"][0]["version"], "6.10.0")
         self.assertTrue(data["wsl"][1]["prerelease"])
         self.assertEqual(data["dashboard"]["exeSha256"], hashlib.sha256(b"exe").hexdigest())
@@ -204,70 +217,129 @@ class UpdateTests(unittest.TestCase):
                 tool.publish_new(self.src / tool.BAT, bat)
             self.assertEqual(bat.read_bytes(), b"unmanaged")
 
-    def test_optional_zed_uses_official_x64_digest(self):
-        zed = self.out / "files/zed#1.29.3#4d93508.exe"
-        zed.write_bytes(b"test setup")
-        digest = hashlib.sha256(zed.read_bytes()).hexdigest()
-        self.records["zed-industries/zed", "v1.29.3"] = dict(
-            tag_name="v1.29.3", draft=False, prerelease=False,
-            assets=[dict(name="Zed-x86_64.exe", digest="sha256:" + digest)])
-        tool.update(self.out, apply=True)
-        self.assertEqual(json.loads((self.out / tool.MANIFEST).read_bytes())["zed"],
-                         {"fileName": zed.name, "sha256": digest})
-        baseline = tool.assets(zed.parent)
-        zed.write_bytes(b"tampered")
-        self.assertNotEqual(baseline, tool.assets(zed.parent))
+    def make_winc(self, extra=False):
+        path = self.out / "files/Winc-0.4.409-windows-x64-portable.zip"
+        with ZipFile(path, "w") as archive:
+            for name in tool.WINC_FILES:
+                archive.writestr(name, name.encode())
+            if extra:
+                archive.writestr("extra.dll", b"bad")
+        digest = tool.file_digest(path)
+        self.records["DEEIX-AI/Winc", "v0.4.409"] = dict(
+            tag_name="v0.4.409", draft=False, prerelease=False,
+            assets=[dict(name=path.name, digest="sha256:" + digest)])
+        return path, digest
+
+    def full_candidate(self):
+        shutil.copytree(PROJECT / "docs", self.src / "docs")
+        image = runpy.run_path(str(PROJECT / "image.py"))
+        image["write_delivery"](self.out)
+        name = json.loads((self.src / tool.MANIFEST).read_bytes())["terminal"]["fileName"]
+        terminal = self.out / "files" / name
+        terminal.write_bytes(b"terminal")
+        tag = "v" + name.split("_")[1]
+        self.records["microsoft/terminal", tag] = dict(
+            tag_name=tag, draft=False, prerelease=False,
+            assets=[dict(name=name, digest="sha256:" + tool.file_digest(terminal))])
+        return self.make_winc()
+
+    def test_winc_requires_explicit_and_official_digest(self):
+        path, digest = self.full_candidate()
+        before = self.snapshot()
+        for pin in (None, "0" * 64, "invalid"):
+            with self.assertRaises(ValueError):
+                tool.update(self.out, apply=True, winc_sha256=pin)
+            self.assertEqual(before, self.snapshot())
+        tool.update(self.out, winc_sha256=digest)
+        self.assertEqual(before, self.snapshot())
+        tool.update(self.out, apply=True, winc_sha256=digest)
+        expected = {name: hashlib.sha256(name.encode()).hexdigest() for name in tool.WINC_FILES}
+        self.assertEqual(json.loads((self.out / tool.MANIFEST).read_bytes())["winc"],
+                         dict(fileName=path.name, sha256=digest, files=expected))
+        verify = runpy.run_path(str(PROJECT / "lib/windows_assets.py"))["verify"]
+        with patch.dict(verify.__globals__, PROJECT=self.src):
+            verify(self.out)
+        tool.update(self.out)
+        path.write_bytes(b"tampered")
         before = self.snapshot()
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             tool.update(self.out, apply=True)
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            tool.update(self.out, apply=True, winc_sha256=tool.file_digest(path))
         self.assertEqual(before, self.snapshot())
 
-    def test_terminal_and_portable_use_different_trust_sources(self):
+    def test_second_candidate_cannot_skip_winc_document_upgrade(self):
+        _, digest = self.full_candidate()
+        first = self.out.with_name("first")
+        shutil.copytree(self.out, first)
+        tool.update(first, apply=True, winc_sha256=digest)
+        before = self.snapshot()
+        with patch.object(tool, "release") as release:
+            for apply in (False, True):
+                for pin in (None, digest):
+                    with self.assertRaisesRegex(ValueError, "Winc 起始版本不一致"):
+                        tool.update(self.out, apply=apply, winc_sha256=pin)
+                    self.assertEqual(before, self.snapshot())
+            release.assert_not_called()
+
+    def test_winc_version_change_requires_all_original_documents(self):
+        _, digest = self.full_candidate()
+        for name in ("请先阅读.md", "files/快速开始.md", "files/发行版说明.md", "files/常见问题与排障.md"):
+            path = self.out / name
+            original = path.read_bytes()
+            path.unlink()
+            for missing in (True, False):
+                if not missing:
+                    path.write_bytes(original + b"personal")
+                before = self.snapshot()
+                for apply in (False, True):
+                    with self.assertRaisesRegex(ValueError, "原说明"):
+                        tool.update(self.out, apply=apply, winc_sha256=digest)
+                    self.assertEqual(before, self.snapshot())
+            path.write_bytes(original)
+
+    def test_winc_document_write_failure_rolls_back_entire_update(self):
+        _, digest = self.full_candidate()
+        before = self.snapshot()
+        replace = Path.replace
+
+        def fail_last_document(path, target):
+            if target == self.out / "files/发行版说明.md" and path.name == "new":
+                raise PermissionError("busy")
+            return replace(path, target)
+
+        with patch.object(Path, "replace", fail_last_document), self.assertRaises(PermissionError):
+            tool.update(self.out, apply=True, winc_sha256=digest)
+        self.assertEqual(before, self.snapshot())
+
+    def test_winc_rejects_missing_unexpected_or_preview(self):
+        with self.assertRaisesRegex(ValueError, "必须提供"):
+            tool.update(self.out, apply=True, winc_sha256="0" * 64)
+        path, digest = self.make_winc(extra=True)
+        with self.assertRaisesRegex(ValueError, "ZIP 结构"):
+            tool.update(self.out, apply=True, winc_sha256=digest)
+        path, digest = self.make_winc()
+        self.records["DEEIX-AI/Winc", "v0.4.409"]["prerelease"] = True
+        with self.assertRaisesRegex(ValueError, "正式版"):
+            tool.update(self.out, apply=True, winc_sha256=digest)
+        path.rename(path.with_name(path.name.replace("x64", "arm64")))
+        with self.assertRaisesRegex(ValueError, "命名正确"):
+            tool.update(self.out, apply=True, winc_sha256=digest)
+
+    def test_terminal_uses_official_digest(self):
         terminal = self.out / "files/Microsoft.WindowsTerminal_1.25.3131.0_8wekyb3d8bbwe.msixbundle"
         terminal.write_bytes(b"terminal")
         digest = tool.file_digest(terminal)
         self.records["microsoft/terminal", "v1.25.3131.0"] = dict(
             tag_name="v1.25.3131.0", draft=False, prerelease=False,
             assets=[dict(name=terminal.name, digest="sha256:" + digest)])
-        portable = self.out / "files/Zed-1.29.3-Portable-x64.zip"
-        portable.write_bytes(b"local zip")
-        before = self.snapshot()
-        with self.assertRaisesRegex(ValueError, "便携包"):
-            tool.update(self.out, apply=True)
-        self.assertEqual(before, self.snapshot())
-        trusted = dict(fileName=portable.name, sha256=tool.file_digest(portable), files={"Zed.exe": "a" * 64})
-        data = tool.scan(terminal.parent, None, trusted)
-        self.assertEqual(data["zed"]["portable"], trusted)
+        data = tool.scan(terminal.parent, None)
         self.assertEqual(data["terminal"], dict(fileName=terminal.name, sha256=digest))
         baseline = tool.assets(terminal.parent)
         terminal.write_bytes(b"not terminal")
         self.assertNotEqual(baseline, tool.assets(terminal.parent))
         with self.assertRaisesRegex(ValueError, "SHA-256"):
-            tool.scan(terminal.parent, None, trusted)
-
-    def test_zed_server_requires_matching_build_and_both_digests(self):
-        directory = self.out / "files"
-        archive = directory / "Zed-1.29.3-Portable-x64.zip"
-        archive.write_bytes(b"portable")
-        portable = dict(fileName=archive.name, sha256=tool.file_digest(archive))
-        server = directory / tool.ZED_SERVER
-        server.write_bytes(gzip.compress(b"server"))
-        spec = dict(fileName=server.name, sha256=tool.file_digest(server),
-                    version="1.29.3+stable.395." + "d" * 40,
-                    binarySha256=hashlib.sha256(b"server").hexdigest())
-        self.records["zed-industries/zed", "v1.29.3"] = dict(
-            tag_name="v1.29.3", draft=False, prerelease=False,
-            assets=[dict(name=server.name, digest="sha256:" + spec["sha256"])])
-        self.assertEqual(tool.scan(directory, None, portable, spec)["zed"]["server"], spec)
-        for invalid in (None, dict(spec, version="1.29.3"), dict(spec, version="1.29.4+stable.395." + "d" * 40),
-                        dict(spec, binarySha256="0" * 64)):
-            with self.assertRaises(ValueError):
-                tool.scan(directory, None, portable, invalid)
-        before = tool.assets(directory)
-        server.write_bytes(b"bad")
-        self.assertNotEqual(before, tool.assets(directory))
-        with self.assertRaisesRegex(ValueError, "SHA-256"):
-            tool.scan(directory, None, portable, spec)
+            tool.scan(terminal.parent, None)
 
     def test_reject_mismatch(self):
         for path in (self.msi, self.zip, self.out / tool.ROOTFS, self.out / tool.SCRIPT):

@@ -31,23 +31,6 @@ def directory(path):
     require(not path.is_symlink() and path.is_dir(), f"需要普通目录：{path}")
 
 
-def ubuntu_portable(zed):
-    # 只允许两份文本与整包不同。锁住共享程序、许可、安装包及服务端，
-    # 但 Debian 仅重新压缩而改变整包摘要时，不影响 Ubuntu。
-    raw = read(PROJECT / "files/zed.ubuntu-24.04.json")
-    require(hashlib.sha256(raw).hexdigest() == "f399a1cebb515953d6ca617dd1ded82cacc31a320ca335c595185d4272b96fea",
-            "Ubuntu Zed 审核记录摘要不符")
-    lock = json.loads(raw)
-    require(isinstance(zed.get("portable"), dict), "Ubuntu 需要已审核的便携 Zed 共享清单")
-    base = zed["portable"]
-    shared = {**zed, "portable": {k: v for k, v in base.items() if k != "sha256"}}
-    canonical = json.dumps(shared, sort_keys=True, separators=(",", ":")).encode()
-    require(hashlib.sha256(canonical).hexdigest() == lock["sourceZedSha256"]
-            and sha(PROJECT / "assets/zed/settings.json") == lock["settingsSha256"],
-            "Zed 共享输入已变更，请独立复审 Ubuntu 便携版")
-    return dict(fileName=lock["fileName"], sha256=lock["sha256"], files={**base["files"], **lock["files"]})
-
-
 def manifest(distro="debian-13"):
     raw = read(PROJECT / PACKAGES["MANIFEST"])
     script = read(PROJECT / PACKAGES["SCRIPT"])
@@ -55,45 +38,31 @@ def manifest(distro="debian-13"):
     require(len(pins) == 1 and hashlib.sha256(raw).hexdigest().encode() in pins[0][0],
             "向导未绑定当前 packages.json")
     data = json.loads(raw)
-    wsl, dashboard, zed, terminal = (data[key] for key in ("wsl", "dashboard", "zed", "terminal"))
-    if distro == "ubuntu-24.04":
-        zed["portable"] = ubuntu_portable(zed)
+    wsl, dashboard, winc, terminal = (data[key] for key in ("wsl", "dashboard", "winc", "terminal"))
     require(len(wsl) == 2 and all(type(p["default"]) is bool and type(p["prerelease"]) is bool
                                   for p in wsl) and sum(p["default"] for p in wsl) == 1,
             "完整模式需要恰好两个 WSL 版本及唯一默认项")
-    portable, server = zed["portable"], zed["server"]
-    version = PACKAGES["zed_version"](portable, server, distro=distro)
-    match = re.fullmatch(PACKAGES["ZED_NAME"], zed["fileName"])
-    require(match and match[1] == version, "Zed 安装包与便携版、服务端版本不匹配")
+    PACKAGES["validate_winc"](winc)
     require(re.fullmatch(PACKAGES["TERMINAL_NAME"], terminal["fileName"]), "Terminal 文件名或版本无效")
     # 先检查全部名称和摘要再接触缓存。上游映射与换包预检一致，不接受任意下载地址。
     assets = {}
     items = [(f"wsl.{p['version']}.0.x64.msi", p["sha256"]) for p in wsl]
     items.append((f"WSLDashboard.{dashboard['version']}.Portable.x64.zip", dashboard["zipSha256"]))
-    items.extend((s["fileName"], s["sha256"]) for s in (terminal, zed, server, portable))
+    items.extend((s["fileName"], s["sha256"]) for s in (terminal, winc))
     for name, digest in items:
         require(name not in assets and re.fullmatch("[0-9a-f]{64}", digest), "重复的附件名或无效摘要")
-        url = None
-        if name != portable["fileName"]:
-            repo, tag, upstream = PACKAGES["upstream"](name, version)
-            url = f"https://github.com/{repo}/releases/download/{tag}/{upstream}"
+        repo, tag, upstream = PACKAGES["upstream"](name)
+        url = f"https://github.com/{repo}/releases/download/{tag}/{upstream}"
         assets[name] = digest, url
     return data, assets
 
 
-def verify_portable(path, portable):
-    PACKAGES["verify_portable"](path, portable, PROJECT)
-
-
 def check(path, digest, data, distro="debian-13"):
-    zed = data["zed"]
-    if path.name == PACKAGES["ZED_SERVER"]:
-        PACKAGES["verify_zed_server"](path, zed["portable"], zed["server"], online=False, distro=distro)
+    if path.name == data["winc"]["fileName"]:
+        require(PACKAGES["inspect_winc"](path, digest) == data["winc"], "Winc 内部 SHA-256 不匹配")
         return
     require(sha(path) == digest, f"附件 SHA-256 不匹配：{path.name}")
-    if path.name == zed["portable"]["fileName"]:
-        verify_portable(path, zed["portable"])
-    elif path.name.startswith("WSLDashboard."):
+    if path.name.startswith("WSLDashboard."):
         require(PACKAGES["dashboard_exe_hash"](path) == data["dashboard"]["exeSha256"],
                 "Dashboard 内部 EXE SHA-256 不匹配")
 
@@ -115,19 +84,14 @@ def prepare(cache, output, offline=False, *, distro="debian-13"):
     cache.mkdir(mode=0o700, parents=True, exist_ok=True)
     directory(cache)
     missing = [name for name in assets if not os.path.lexists(cache / name)]
-    portable = data["zed"]["portable"]["fileName"]
-    hint = (f"请将已授权且与清单一致的 {portable} 放入 {cache}；"
-            "没有官方便携 ZIP。自行制作请先阅读 BUILD.md，使用 scripts/make_zed_portable.py，"
-            "新摘要须按对应发行版独立复审和绑定。")
     if offline and missing:
-        raise ValueError("离线缓存缺少附件：" + "、".join(missing) + ("。" + hint if portable in missing else ""))
+        raise ValueError("离线缓存缺少附件：" + "、".join(missing))
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".windows-") as temp:
         stage = Path(temp) / "windows"
         stage.mkdir()
         for name, (digest, url) in assets.items():
             cached = cache / name
             if name in missing:
-                require(url, hint)
                 print(f"下载 {name}：{url}", flush=True)
                 with tempfile.TemporaryDirectory(dir=cache, prefix=".download-") as tmp:
                     part = Path(tmp) / name

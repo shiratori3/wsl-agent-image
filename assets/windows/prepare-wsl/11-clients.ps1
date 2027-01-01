@@ -1,5 +1,5 @@
 function Get-WslNativeClientPath([string]$Path) {
-    # Sysnative 仅对 32 位宿主有效，64 位 Terminal 和 Zed 需要原生系统目录。
+    # Sysnative 仅对 32 位宿主有效，64 位 Terminal 和 Winc 需要原生系统目录。
     return $Path -replace '\\Sysnative\\wsl\.exe$', '\System32\wsl.exe'
 }
 
@@ -79,14 +79,14 @@ function Invoke-WslClientMenu([hashtable]$Workspace) {
     # 只查看入口和附件是否存在，不校验或解压 ZIP，也不阻塞其他启动方式。
     try { $terminal = Get-WslTerminalPath } catch { $terminal = $null }
     $wtStatus = if ($terminal) { '可用' } else { '未找到' }
-    $zedStatus = try { $null = Get-WslZedLocation; '便携版' } catch { '缺包' }
+    $wincStatus = try { $null = Get-WslWincLocation; '便携版' } catch { '缺包' }
     Write-Host 'OK 请选择打开方式（/home/agent）'
     Write-Host '  启动前用实例内 root 首次绑定或复查 Windows 命令，不自动改绑。'
     Write-Host '  1  PowerShell（当前窗口）  推荐首次使用，直接进入 Debian'
     Write-Host "  2  Windows Terminal（$wtStatus）  在新窗口打开终端"
-    Write-Host "  3  Zed（$zedStatus）  打开编辑器，在内置终端继续设置"
+    Write-Host "  3  Winc（$wincStatus）  打开编辑器，在内置终端继续设置"
     Write-Host '  0  返回主菜单'
-    if (!$terminal -or $zedStatus -eq '缺包') { Write-Host '  选择缺少的应用可查看安装指引。' }
+    if (!$terminal -or $wincStatus -eq '缺包') { Write-Host '  缺少 Terminal 可选 2 查看安装指引；缺少 Winc 请补齐便携包。' }
     while ($true) {
         $client = Read-WslLine '请选择 [0 或回车返回主菜单，Q 取消并退出]' '启动条件检查完成，请返回向导选择打开方式。'
         if ($client -eq 'q') { return @{ Cancelled = $true; Code = 0; Message = '已取消启动。' } }
@@ -94,12 +94,11 @@ function Invoke-WslClientMenu([hashtable]$Workspace) {
         if ($client -in '1','2','3') { break }
         Write-Host '请输入 0、1、2 或 3。'
     }
-    $label = @{'1'='PowerShell'; '2'='Windows Terminal'; '3'='Zed'}[$client]
+    $label = @{'1'='PowerShell'; '2'='Windows Terminal'; '3'='Winc'}[$client]
     $confirmed = Get-WslClientTarget $target.Path
     if ($confirmed.Code) { return $confirmed }
     $wsl = $confirmed.Path
     $info = $null
-    $root = $null
     $locks = [Collections.Generic.List[IO.FileStream]]::new()
     try {
         $nativeWsl = Get-WslNativeClientPath $wsl
@@ -109,25 +108,21 @@ function Invoke-WslClientMenu([hashtable]$Workspace) {
         if ($client -eq '2') {
             $exe = Get-WslTerminalPath
             if (!$exe) {
-                Show-WslManualInstaller $client
+                Show-WslManualInstaller
                 return @{ Code = 2; Message = '未找到 Windows Terminal 启动别名。也可在启动菜单选 1。' }
             }
             $arguments = "-w new new-tab `"$nativeWsl`" $arguments"
         } elseif ($client -eq '3') {
-            Write-Host 'START 准备便携 Zed，按需补齐 ~/.zed_server'
-            $root = Get-WslPortableZed $locks $Workspace
+            Write-Host 'START 准备便携 Winc'
+            $winc = Get-WslPortableWinc $locks $Workspace
+            $root = $winc.Root
         }
         $failure = Invoke-WslWindowsBinding $wsl
         if ($failure) { return $failure }
         if ($client -eq '3') {
-            $server = Install-WslZedServer
-            if ($server -eq 'Missing') { Write-Host 'OK 便携 Zed 已就绪。缺少服务端附件，Zed 可能联网下载。' }
-            elseif ($server -eq 'Installed') { Write-Host 'OK 已补齐 Zed 服务端。' }
-            else { Write-Host 'OK Zed 已就绪。' }
-            $exe = [IO.Path]::Combine($root, 'bin', 'zed.exe')
-            $data = [IO.Path]::Combine($root, 'data')
-            $arguments = "--user-data-dir `"$data`" --wsl debian13-agent /home/agent"
-            $guide = "请打开 Zed 内置终端。$guide"
+            $exe = [IO.Path]::Combine($root, 'winc.exe')
+            $arguments = '--launcher --wsl debian13-agent /home/agent/'
+            $guide = "请打开 Winc 内置终端。$guide"
         }
         $info = [Diagnostics.ProcessStartInfo]::new($exe, $arguments)
         $info.UseShellExecute = $false
@@ -141,6 +136,8 @@ function Invoke-WslClientMenu([hashtable]$Workspace) {
         } else {
             Wait-WslWindowNotice -Client $guide "将打开 $label。" '启动准备完成'
         }
+        # 原锁一直保留；绑定和阅读等待期间可能新增文件，启动前按原清单只读复查。
+        if ($client -eq '3') { Assert-WslWincTree $root $winc.Files }
         $process = Start-WslClientProcess $info
         try {
             if ($client -eq '1') {
@@ -157,7 +154,7 @@ function Invoke-WslClientMenu([hashtable]$Workspace) {
     } catch {
         $detail = Format-WslDetail $_.Exception.Message
         if ($client -ne '1') {
-            if ($client -eq '2' -or !$root) { Show-WslManualInstaller $client }
+            if ($client -eq '2') { Show-WslManualInstaller }
             $detail += ' 也可在启动菜单选 1 使用 PowerShell。'
         }
         return @{ Code = 1; Message = "$label 启动失败：$detail" }

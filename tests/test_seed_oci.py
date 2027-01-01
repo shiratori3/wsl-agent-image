@@ -118,6 +118,52 @@ class SeedTests(unittest.TestCase):
             self.assertEqual((self.work / distro / S["core_name"](distro)).read_bytes(), self.core)
             self.registry.reset_mock()
 
+    def test_pre_winc_only_reviewed_local_core(self):
+        revision = "af74d0bf0eecdf30222e6a6e0a60042f62bfcbae"
+        current = S["BASE"]["manifest"]
+        script = SHA((ROOT / "build.sh").read_bytes()).encode()
+        targets = SHA((ROOT / "lib/targets.py").read_bytes()).encode()
+
+        def before(distro, system):
+            data = current(distro, system).replace(
+                script, b"97504ecce7cacc6e856cf402ff8432b7bf9e0a6d9621eec21e30188ec70e0034")
+            return data.replace(targets, b"504f29490eac8874631228807d3e6ca95d5a6df6c855b5a16fa1d41eb44e7f4b")
+
+        for distro in (DISTRO, "ubuntu-24.04"):
+            with patch.dict(S["BASE"], manifest=before):
+                self.setup_seed(distro)
+                raw = S["encode"](distro, revision, self.hashes, self.sizes, local=True)
+                workflow = S["encode"](distro, revision, self.hashes, self.sizes)
+                other = S["encode"](distro, REV, self.hashes, self.sizes, local=True)
+
+            def decode(data, rev=revision, baseline=self.hashes[0], core=self.hashes[2]):
+                return S["decode"](data, distro, rev, "sha256:" + SHA(data), baseline, core)
+
+            self.assertEqual(decode(raw), json.loads(raw)["layers"])
+            with self.assertRaises(ValueError):
+                S["encode"](distro, revision, self.hashes, self.sizes, local=True)
+            old_recipe = S["LOCAL_RECIPES"][distro].encode()
+            other_distro = "ubuntu-24.04" if distro == DISTRO else DISTRO
+            for data, kwargs in (
+                (workflow, {}), (other, {"rev": REV}), (raw, {"core": None}),
+                (raw, {"core": "1" * 64}), (raw, {"baseline": "2" * 64}),
+                (raw.replace(b'"local"', b'"remote"'), {}),
+                (raw.replace(b'"local"', b'"local","io.wsl-agent.workflow":"fake"'), {}),
+                (raw.replace(self.hashes[1].encode(), b"3" * 64), {}),
+                (raw.replace(b"/amd64/core", b"/arm64/core"), {}),
+                (raw.replace(old_recipe, S["LOCAL_RECIPES"][other_distro].encode()), {}),
+                (raw.replace(old_recipe, S["recipe"](distro).encode()), {}),
+            ):
+                with self.subTest(distro=distro, kwargs=kwargs), self.assertRaises(ValueError):
+                    self.assertNotEqual((data, kwargs), (raw, {}))
+                    decode(data, **kwargs)
+            with patch.dict(S["BASE"], manifest=lambda d, h: current(d, h) + b"\n"):
+                with self.assertRaisesRegex(ValueError, "系统配方"):
+                    decode(raw)
+            with patch.dict(S["BASE"], manifest=lambda d, h: current(d, h).replace(targets, b"4" * 64)):
+                with self.assertRaisesRegex(ValueError, "lib/targets.py"):
+                    decode(raw)
+
     def test_no_output_on_corruption_or_failed_lock(self):
         for content in (b"corrupted", self.core):
             self.registry.download.side_effect = lambda digest, size, path: path.write_bytes(content)

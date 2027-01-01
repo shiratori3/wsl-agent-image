@@ -203,22 +203,18 @@ if ((Get-WslClientTarget 'mock').Code -ne 2) { throw '误选其它实例' }
 $list += "`nubuntu2404-agent"
 if ((Get-WslClientTarget 'mock').Code -ne 0) { throw '找不到 Ubuntu 实例' }
 if (!(Get-WslUpgradePayload).Bytes) { throw '附件未绑定' }
-$spec = (Get-WslPackages).Zed
-$expected = 'Zed-1.29.3-Portable-x64-ubuntu2404-agent.zip'
-if ($spec.portable.fileName -cne $expected) { throw '未绑定 Ubuntu 便携包' }
-New-Item -Type File -Path ./files/Zed-1.29.3-Portable-x64.zip | Out-Null
-try { Get-WslZedLocation; throw '误用 Debian 便携包' }
+$spec = (Get-WslPackages).Winc
+$expected = 'Winc-0.4.408-windows-x64-portable.zip'
+if ($spec.fileName -cne $expected) { throw '未绑定共享便携包' }
+try { Get-WslWincLocation; throw '未拒绝缺少的便携包' }
 catch { if ($_.Exception.Message -notmatch '缺少普通附件') { throw } }
 New-Item -Type File -Path "./files/$expected" | Out-Null
-$location = Get-WslZedLocation
-if ($location.Root -cnotlike '*-ubuntu2404-agent') { throw '错误的便携目录' }
-if ((Install-WslZedServer) -ne 'Missing') { throw '应先校验版本，再提示缺少服务端' }
-function Get-WslPackages { @{Zed=$spec} }
-$spec.portable.fileName = 'Zed-1.29.3-Portable-x64.zip'
-try { Get-WslZedLocation; throw '未拒绝 Debian 文件名' }
+$location = Get-WslWincLocation
+if ((Split-Path -Leaf $location.Root) -cne [IO.Path]::GetFileNameWithoutExtension($expected)) { throw '错误的便携目录' }
+function Get-WslPackages { @{Winc=$spec} }
+$spec.fileName = $expected.Replace('x64', 'arm64')
+try { Get-WslWincLocation; throw '未拒绝错误架构' }
 catch { if ($_.Exception.Message -notmatch '附件定义缺失或无效') { throw } }
-try { Install-WslZedServer; throw '未拒绝 Debian 组合' }
-catch { if ($_.Exception.Message -notmatch '服务端附件定义无效') { throw } }
 Write-Output 'OK Ubuntu'
 """
         result = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", script], cwd=self.root,

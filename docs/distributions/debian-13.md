@@ -4,8 +4,8 @@
 
 本版基于 Debian 官方的 WSL amd64 镜像（Debian 13，trixie），可使用 Windows 浏览器调试实例内的网页服务。
 
-- 导入文件：`{{win_archive}}`。向导和便携 Zed 固定连接 `{{slug}}`。
-- 便携包：`{{zed_dir}}.zip`，由本产品清单校验。离线连接还需要配套的 Linux 服务端。若清单未登记便携包，上述名称仅为示例，不能使用便携入口。
+- 导入文件：`{{win_archive}}`。向导和便携 Winc 固定连接 `{{slug}}`。
+- 便携包：`{{winc_dir}}.zip`，由共享清单校验。Winc 默认自动部署内置服务端，无需预装；尚未实机验证。
 - `just` 和 `dust` 来自发行版的 APT 软件包 `just`、`du-dust`。中文输入法另行联网选装。母版不预装 GUI 或 Chromium，保留 WSLg；旧包可能仍含旧浏览器。
 - 各档按锁装配 Lightpanda 1.0.11（AGPL-3.0）用于自动化，不放入公开瘦种子；它是有兼容性限制的无头 CDP/Playwright 浏览器，不是图形浏览器，在真实 WSL 环境尚未实测。
 

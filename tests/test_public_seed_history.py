@@ -125,6 +125,7 @@ class HistoricalSeedTests(unittest.TestCase):
     def test_live_inputs_remain_bound(self):
         for name, extra in (
             (REVIEW, b"\n"), ("lib/system.lock", b"\n"), ("assets/lean/help.txt", b"\n"),
+            ("lib/targets.py", b"\n"),
             ("lib/public_projection.py", b"\n"), ("lib/native_plan.py", b"\n"),
             ("assets/docker-notices/docker-ce/NOTICE", b"\n"),
             ("lib/public_seed_b86471a.py", b'\nSHARED["image.py"] = "0" * 64\n'),

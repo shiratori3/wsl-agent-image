@@ -160,8 +160,8 @@ reproduce() {
     assets/apps/magpie-skills.lock.json lib/{reproduce.py,targets.py,noble_tools.py,system.lock,system.ubuntu-24.04.lock} \
     lib/app-locks/{dsh,paseo}/{package.json,package-lock.json}
   if [[ $mode == --reproduce-full ]]; then
-    source_mounts windows_sources "$project" Prepare-WSL.ps1 update_packages.py files/{packages,zed.ubuntu-24.04}.json \
-      assets/{zed/settings.json,setup/managed.py,apps/magpie-skills.lock.json} \
+    source_mounts windows_sources "$project" Prepare-WSL.ps1 update_packages.py files/packages.json \
+      assets/{setup/managed.py,apps/magpie-skills.lock.json} \
       lib/{windows_assets,delivery_docs,upgrade_payload,targets,team,official_history}.py
   fi
   local -a proxy=()

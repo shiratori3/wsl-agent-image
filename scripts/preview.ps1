@@ -25,7 +25,7 @@ param(
         'PrefixCollision', 'SlowProbe', 'Init', 'InitResume', 'InitCleanupOnly')]
     [string]$Scenario = 'Fresh',
     [ValidateSet('Uac', 'Restart', 'Vmcompute', 'VmcomputeDisabled', 'VmcomputeUnknown',
-        'VmcomputeDenied', 'Dashboard', 'Zed', 'Conflict', 'LongConflict', 'Changed', 'Rollback', 'Cleanup', 'Unsupported',
+        'VmcomputeDenied', 'Dashboard', 'Winc', 'Conflict', 'LongConflict', 'Changed', 'Rollback', 'Cleanup', 'Unsupported',
         'Baseline', 'Dependency', 'Merge', 'Zshrc', 'ZshrcSource', 'Aliases', 'Pending', 'Branch', 'Unknown', 'Failed',
         'Source', 'Repository', 'Missing')]
     [string]$Fail,
@@ -52,7 +52,6 @@ $simulation = @{
     UpgradeState = @{}
     Pending = $false
     Config = $null
-    Server = $false
     Tools = @{}
 }
 if ($Scenario -eq 'SlowProbe') {
@@ -117,9 +116,7 @@ function Get-PreviewWizard {
     $code = $code.Replace('Test-Path -LiteralPath $path -PathType Leaf', 'Test-PreviewLauncher $path')
     $code = $code.Replace('[IO.Path]::Combine($env:USERPROFILE, ''.wslconfig'')', "'C:\Users\Preview\.wslconfig'")
     $code = $code.Replace('$env:USERPROFILE', "'C:\Users\Preview'")
-    $code = $code.Replace('[IO.Path]::Combine($root, ''bin'', ''zed.exe'')', '"$root\bin\zed.exe"')
-    $code = $code.Replace('[IO.Path]::Combine($root, ''data'')', '"$root\data"')
-    $code = $code.Replace('[IO.Path]::Combine($root, ''Start-Zed.cmd'')', '"$root\Start-Zed.cmd"')
+    $code = $code.Replace('[IO.Path]::Combine($root, ''winc.exe'')', '"$root\winc.exe"')
     $code = $code.Replace('Start-Sleep -Seconds $delaySeconds', 'Write-Host "  [模拟] 跳过等待。"')
     $code = $code.Replace('!(Test-WslConsole)', '$false')
     $code = $code.Replace('[Diagnostics.Stopwatch]::StartNew()', '$simulation.Timer')
@@ -133,7 +130,7 @@ function Get-PreviewWizard {
     $sha = [Security.Cryptography.SHA256]::Create()
     try { $digest = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($code))).Replace('-', '') }
     finally { $sha.Dispose() }
-    if ($digest -ne '00E0A4D7D37B84F11BFDDFA043F2A12CB16BECDA6A89E59EAFBA3E04D5A91433') {
+    if ($digest -ne '2CC51E0272F265664659D42C1AE052E37E2FB4DCCF699C7D1FDC4C7721FBFC93') {
         throw "向导函数与已审核版本不符，拒绝执行。请复核模拟边界。SHA-256=$digest"
     }
     return [scriptblock]::Create($code)
@@ -341,21 +338,17 @@ function Invoke-WslWindowsBinding($Path) {
         $simulation.Bound = $true
     }
 }
-function Get-WslZedLocation {
-    $folder = [IO.Path]::GetFileNameWithoutExtension((Get-WslPackages).Zed.portable.fileName)
+function Get-WslWincLocation {
+    $folder = [IO.Path]::GetFileNameWithoutExtension((Get-WslPackages).Winc.fileName)
     return "C:\Preview\$folder"
 }
-function Get-WslPortableZed($Locks, [hashtable]$Workspace, [switch]$PrepareOnly) {
-    if ($Fail -eq 'Zed') { throw '模拟便携 Zed 校验失败。' }
-    Set-PreviewTool 'Zed'
-    return Get-WslZedLocation
+function Get-WslPortableWinc($Locks, [hashtable]$Workspace) {
+    if ($Fail -eq 'Winc') { throw '模拟便携 Winc 校验失败。' }
+    Set-PreviewTool 'Winc'
+    return @{ Root = Get-WslWincLocation; Files = @{} }
 }
-function Show-WslManualInstaller { Write-Host '  [模拟] 可手动安装 Zed，也可选择 PowerShell。' }
-function Install-WslZedServer {
-    if ($simulation.Server) { return 'Ready' }
-    $simulation.Server = $true
-    return 'Installed'
-}
+function Show-WslManualInstaller { Write-Host '  [模拟] 可手动安装 Windows Terminal，也可选择 PowerShell。' }
+function Assert-WslWincTree { Write-Host '  [模拟] 启动前复查 Winc 程序和便携数据。' }
 function Start-WslClientProcess($Info) {
     Write-Host "[模拟] $($Info.FileName) $($Info.Arguments)"
     $client = [pscustomobject]@{ ExitCode = 0 }

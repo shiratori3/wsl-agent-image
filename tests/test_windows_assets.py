@@ -1,7 +1,6 @@
 """只用内存制品和隔离缓存验证 Windows 附件准备及完整交付。"""
 
 from contextlib import redirect_stdout
-import gzip
 import hashlib
 import importlib.util
 import io
@@ -22,7 +21,6 @@ SCRIPT = "Prepare-WSL.ps1"
 SUMS = "files/SHA256SUMS.txt"
 ORDERED = ("files/debian13-agent.tar.gz", SCRIPT, MANIFEST, "files/upgrade-commands.py", "Prepare-WSL.bat")
 DOCS = ("请先阅读.md", "files/快速开始.md", "files/常见问题与排障.md", "files/发行版说明.md")
-SETTINGS = "data/config/settings.json"
 
 
 def load(name):
@@ -91,7 +89,7 @@ class DeliveryLayoutTests(unittest.TestCase):
                         (source / name).write_bytes(b"attachment")
                     with patch.object(assets, "check"):
                         assets.attach(source, root, **selection)
-                        self.assertEqual(len(snapshot(root)), 17)
+                        self.assertEqual(len(snapshot(root)), 15)
                         with self.assertRaises(ValueError):
                             assets.verify(root, distro=distro)
 
@@ -108,7 +106,7 @@ class DeliveryLayoutTests(unittest.TestCase):
                 other = "ubuntu-24.04" if distro == "debian-13" else "debian-13"
                 foreign = assets.DOCS["render"](PROJECT, other, assets.manifest(other)[0])
                 expected = {archive, *ORDERED[1:], *DOCS, SUMS}
-                for complete, count in ((False, 10), (True, 17)):
+                for complete, count in ((False, 10), (True, 15)):
                     if complete:
                         source = Path(folder) / "assets"
                         source.mkdir()
@@ -142,30 +140,15 @@ class DeliveryLayoutTests(unittest.TestCase):
                         extra.unlink()
 
 
-class UbuntuAssetsTests(unittest.TestCase):
-    def test_portable_is_the_only_target_specific_attachment(self):
-        deb, old = assets.manifest()
-        ubuntu, new = assets.manifest("ubuntu-24.04")
-        before = deb["zed"].pop("portable")
-        after = ubuntu["zed"].pop("portable")
-        self.assertEqual(deb, ubuntu)
-        self.assertEqual(old.pop(before["fileName"]), (before["sha256"], None))
-        self.assertEqual(new.pop(after["fileName"]), (after["sha256"], None))
-        self.assertEqual(old, new)
-        self.assertEqual(len(new), 6)
-        self.assertNotEqual(before["sha256"], after["sha256"])
-        self.assertEqual(before["files"].keys(), after["files"].keys())
-        self.assertEqual({n for n, h in before["files"].items() if after["files"][n] != h},
-                         {"Start-Zed.cmd", "README.md"})
-        for distro, wrong in (("debian-13", after), ("ubuntu-24.04", before)):
-            with self.assertRaisesRegex(ValueError, "版本不匹配"):
-                assets.PACKAGES["zed_version"](wrong, deb["zed"]["server"], distro=distro)
-
-    def test_ubuntu_does_not_resign_new_shared_inputs(self):
-        zed = assets.manifest()[0]["zed"]
-        zed["portable"]["files"]["licenses/Zed-Terms.rtf"] = "0" * 64
-        with self.assertRaisesRegex(ValueError, "共享输入"):
-            assets.ubuntu_portable(zed)
+class SharedAssetsTests(unittest.TestCase):
+    def test_both_products_use_the_same_five_official_assets(self):
+        data, downloads = assets.manifest()
+        self.assertEqual((data, downloads), assets.manifest("ubuntu-24.04"))
+        self.assertEqual(len(downloads), 5)
+        name = data["winc"]["fileName"]
+        version = name.split("-")[1]
+        url = f"https://github.com/DEEIX-AI/Winc/releases/download/v{version}/{name}"
+        self.assertEqual(downloads[name], (data["winc"]["sha256"], url))
 
 
 class WindowsAssetsTests(unittest.TestCase):
@@ -179,8 +162,6 @@ class WindowsAssetsTests(unittest.TestCase):
         self.delivery = base / "delivery"
         self.cache.mkdir()
         (self.project / "files").mkdir(parents=True)
-        (self.project / "assets/zed").mkdir(parents=True)
-        (self.project / "assets/zed/settings.json").write_bytes(b"{}\n")
         shutil.copytree(PROJECT / "docs", self.project / "docs")
         (self.project / "Prepare-WSL.bat").write_bytes(b"bat")
         self.enterContext(redirect_stdout(io.StringIO()))
@@ -203,33 +184,20 @@ class WindowsAssetsTests(unittest.TestCase):
         terminal = self.packages["terminal"]
         name = terminal["fileName"]
         terminal["sha256"] = self.official("microsoft/terminal", "v" + name.split("_")[1], name, b"terminal")
-        zed = self.packages["zed"]
-        tag = "v" + zed["fileName"].split("#")[1]
-        zed["sha256"] = self.official("zed-industries/zed", tag, zed["fileName"], b"zed", "Zed-x86_64.exe")
-        server = zed["server"]
-        server["binarySha256"] = sha(b"server")
-        server["sha256"] = self.official("zed-industries/zed", tag, server["fileName"], gzip.compress(b"server"))
-        self.portable = zed["portable"]
-        self.members = {name: name.encode() for name in self.portable["files"]}
-        self.portable["files"] = {name: sha(data) for name, data in self.members.items()}
-        self.members[SETTINGS] = b"{}\n"
-        self.seed_portable()
+        self.winc = self.packages["winc"]
+        self.members = {name: name.encode() for name in self.winc["files"]}
+        self.winc["files"] = {name: sha(data) for name, data in self.members.items()}
+        name = self.winc["fileName"]
+        self.winc["sha256"] = self.official("DEEIX-AI/Winc", "v" + name.split("-")[1], name, zipped(self.members))
         self.bind()
 
-    def official(self, repo, tag, name, data, remote=None):
-        self.urls[f"https://github.com/{repo}/releases/download/{tag}/{remote or name}"] = name
+    def official(self, repo, tag, name, data):
+        self.urls[f"https://github.com/{repo}/releases/download/{tag}/{name}"] = name
         self.blobs[name] = data
         return sha(data)
 
     def fetch(self, url, path):
         path.write_bytes(self.blobs[self.urls[url]])
-
-    def seed_portable(self):
-        name = self.portable["fileName"]
-        data = zipped(self.members)
-        self.blobs[name] = data
-        self.portable["sha256"] = sha(data)
-        (self.cache / name).write_bytes(data)
 
     def bind(self):
         raw = (json.dumps(self.packages, indent=2) + "\n").encode()
@@ -270,55 +238,12 @@ class WindowsAssetsTests(unittest.TestCase):
         self.download.assert_not_called()
         self.assertFalse(self.output.exists())
 
-    def test_empty_cache_only_gets_official_assets_and_requires_user_zip(self):
-        name = self.portable["fileName"]
-        (self.cache / name).unlink()
-        for offline in (True, False):
-            with self.assertRaisesRegex(ValueError, r"scripts/make_zed_portable\.py"):
-                assets.prepare(self.cache, self.output, offline=offline)
-            self.assertFalse(self.output.exists())
-            if offline:
-                self.download.assert_not_called()
-        self.assertCountEqual([call.args[0] for call in self.download.call_args_list], self.urls)
-        self.assertEqual(snapshot(self.cache), {k: v for k, v in self.blobs.items() if k != name})
-        (self.cache / name).write_bytes(self.blobs[name])
-        self.download.reset_mock()
-        assets.prepare(self.cache, self.output, offline=True)
+    def test_malformed_winc_lock_rejected_before_download(self):
+        for spec in (dict(self.winc, fileName="Winc-0.4.408-windows-arm64-portable.zip"),
+                     dict(self.winc, files={}), dict(self.winc, files={**self.winc["files"], "winc.exe": "bad"})):
+            self.packages["winc"] = spec
+            self.assert_rejected()
         self.download.assert_not_called()
-        self.assertEqual(snapshot(self.output), self.blobs)
-
-    def test_repacked_zip_requires_explicit_pin_and_unchanged_members(self):
-        # 换包工具仍需联网核对六件，此处只替换发布记录查询。
-        tool = assets.PACKAGES["update"]
-        namespace = tool.__globals__
-        self.enterContext(patch.dict(namespace, HERE=self.project, verify_upstream=lambda *a: False))
-        before = self.base_delivery()
-        for name, data in self.blobs.items():
-            (self.delivery / "files" / name).write_bytes(data)
-        archive = self.delivery / "files" / self.portable["fileName"]
-        candidate = zipped(dict(reversed(self.members.items())))
-        archive.write_bytes(candidate)
-        digest = assets.sha(archive)
-        self.assertNotEqual(digest, self.portable["sha256"])
-        for pin in (None, "0" * 64, "abc"):
-            with self.assertRaises(ValueError):
-                tool(self.delivery, apply=True, portable_sha256=pin)
-        tool(self.delivery, portable_sha256=digest)
-        self.assertEqual((self.project / MANIFEST).read_bytes(), before[MANIFEST])
-        for field in ("Zed.exe", SETTINGS, "other"):
-            archive.write_bytes(zipped({**self.members, field: b"changed"}))
-            with self.assertRaises(ValueError):
-                tool(self.delivery, apply=True, portable_sha256=assets.sha(archive))
-        archive.write_bytes(candidate)
-        terminal = self.delivery / "files" / self.packages["terminal"]["fileName"]
-        terminal.unlink()
-        with self.assertRaisesRegex(ValueError, "只允许变更"):
-            tool(self.delivery, apply=True, portable_sha256=digest)
-        self.assertEqual((self.project / MANIFEST).read_bytes(), before[MANIFEST])
-        terminal.write_bytes(self.blobs[terminal.name])
-        tool(self.delivery, apply=True, portable_sha256=digest)
-        self.assertEqual(assets.manifest()[0]["zed"]["portable"]["sha256"], digest)
-        assets.verify(self.delivery)
 
     def test_offline_corrupt_cache(self):
         for name, data in self.blobs.items():
@@ -347,12 +272,12 @@ class WindowsAssetsTests(unittest.TestCase):
         self.download.assert_not_called()
 
     def test_windows_unpacker_requires_compatible_compression(self):
-        encrypted = ZipInfo("Zed.exe")
+        encrypted = ZipInfo("winc.exe")
         encrypted.flag_bits = 1
         with self.assertRaisesRegex(ValueError, "Windows 向导不支持"):
             assets.PACKAGES["check_windows_entry"](encrypted)
         for compression in (ZIP_BZIP2, ZIP_LZMA):
-            for name, members in ((self.portable["fileName"], self.members),
+            for name, members in ((self.winc["fileName"], self.members),
                                   (self.dashboard, {self.exe: b"dashboard"})):
                 with self.subTest(compression=compression, name=name):
                     path = self.cache / name
@@ -366,7 +291,7 @@ class WindowsAssetsTests(unittest.TestCase):
             assets.prepare(self.cache, self.output)
         self.download.assert_called()
         self.assertFalse(self.output.exists())
-        self.assertEqual(snapshot(self.cache), {self.portable["fileName"]: self.blobs[self.portable["fileName"]]})
+        self.assertEqual(snapshot(self.cache), {})
 
     def test_interrupt_then_resume(self):
         def interrupt(url, path):
@@ -380,8 +305,7 @@ class WindowsAssetsTests(unittest.TestCase):
             assets.prepare(self.cache, self.output)
         self.assertFalse(self.output.exists())
         first = self.download.call_args_list[0].args[0]
-        names = (self.portable["fileName"], self.urls[first])
-        self.assertEqual(snapshot(self.cache), {name: self.blobs[name] for name in names})
+        self.assertEqual(snapshot(self.cache), {self.urls[first]: self.blobs[self.urls[first]]})
         self.download.reset_mock()
         self.download.side_effect = self.fetch
         assets.prepare(self.cache, self.output)
@@ -403,34 +327,44 @@ class WindowsAssetsTests(unittest.TestCase):
                 (self.cache / self.dashboard).write_bytes(data)
                 self.assert_rejected()
 
-    def test_portable_members_and_settings(self):
-        original = self.members.copy()
-        for name, data in (("extra.dll", b"extra"), ("Zed.exe", None), ("Zed.exe", b"wrong"),
-                           (SETTINGS, None), (SETTINGS, b'{"other":true}')):
+    def test_winc_members(self):
+        for name, data in (("extra.dll", b"extra"), ("winc.exe", None), ("winc.exe", b"wrong"),
+                           ("data/README.txt", None), ("winc-server-Linux-x86_64", b"wrong"),
+                           ("../winc.exe", b"wrong"), ("WINC.EXE", b"wrong")):
             with self.subTest(name=name, data=data):
-                self.members = original.copy()
+                members = self.members.copy()
                 if data is None:
-                    del self.members[name]
+                    del members[name]
                 else:
-                    self.members[name] = data
-                self.seed_portable()
+                    members[name] = data
+                raw = zipped(members)
+                self.winc["sha256"] = sha(raw)
+                (self.cache / self.winc["fileName"]).write_bytes(raw)
                 self.assert_rejected()
 
-    def test_server_binary_digest(self):
-        self.packages["zed"]["server"]["binarySha256"] = sha(b"wrong")
-        self.assert_rejected()
-
-    def test_server_version(self):
-        server = self.packages["zed"]["server"]
-        server["version"] = "9.9.9+" + server["version"].split("+")[1]
-        self.assert_rejected()
+    def test_winc_link_and_duplicate_rejected(self):
+        for duplicate in (True, False):
+            buf = io.BytesIO()
+            with ZipFile(buf, "w") as archive:
+                for name, content in self.members.items():
+                    info = ZipInfo(name)
+                    if not duplicate and name == "winc.exe":
+                        info.external_attr = 0o120777 << 16
+                    archive.writestr(info, content)
+                if duplicate:
+                    with self.assertWarns(UserWarning):
+                        archive.writestr("winc.exe", b"second")
+            raw = buf.getvalue()
+            self.winc["sha256"] = sha(raw)
+            (self.cache / self.winc["fileName"]).write_bytes(raw)
+            self.assert_rejected()
 
     def test_complete_delivery(self):
         assets.prepare(self.cache, self.output)
         expected = self.base_delivery()
         assets.attach(self.output, self.delivery)
         expected.update({f"files/{name}": data for name, data in self.blobs.items()})
-        self.assertEqual(len(expected), 17)
+        self.assertEqual(len(expected), 15)
         self.assertEqual(snapshot(self.delivery), expected)
         assets.verify(self.delivery)
         for name in (*expected, "files/unexpected"):

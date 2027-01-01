@@ -394,6 +394,20 @@ class PublicSeedTests(unittest.TestCase):
             self.assertIn(pin, text)
             self.assertIn(review["sources"]["release"], text)
 
+    def test_historical_winc_sources_require_exact_hashes(self):
+        plan = PUBLIC["PROJECTION"]["PLAN"]
+        original = plan["source_hashes"]
+        for name in ("lib/reproduce.sh", "lib/delivery_docs.py"):
+            def changed(files):
+                hashes = original(files)
+                if name in hashes:
+                    hashes[name] = SHA(b"changed")
+                return hashes
+
+            with self.subTest(name=name), patch.dict(plan, source_hashes=changed):
+                with self.assertRaisesRegex(ValueError, "Winc"):
+                    PUBLIC["approved"](PUBLIC["HISTORICAL_RELEASE"])
+
     def test_unapproved_and_external_pin(self):
         with self.assertRaises(ValueError):
             PUBLIC["fetch"](PIN(self.record), self.out)
