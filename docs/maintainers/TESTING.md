@@ -8,7 +8,7 @@
 
 测试按发行版和 `core`、`agent`、`full` 分别记录；10 件或 17 件是附件规格，不代表档位。`image.py verify` 须传与归档一致的 `--distro` 和 `--profile`，省略档位为 Full。锁定基线的可信摘要、配方失效及调用见[构建指南](../../BUILD.md#锁定系统基线)；静态核验不代替实际构建或实机验收。
 
-受限无特权归档路径的[接口和边界](../../BUILD.md#受限无特权归档路径)单独记录：`--seed-sha256` 核对同产品完整 Core 的独立归档摘要；[Debian 瘦种子](PUBLIC-CORE.md)分别用 `--public-release-sha256` 核对登记记录，或用 `--public-seed-sha256` 核对未发布可信种子归档。三者严格互斥，还须核对投影标记、延后项缺席与 Docker 通知。各路径都检查只读缓存和输出档位，再用匹配目标及档位的 `image.py verify`。Full 还须用独立可信的清单摘要执行 `verify-runtime`；核对普通账号、Linux x86_64、Landlock ABI ≥ 6 和 `libseccomp.so.2` 条件，隔离失败不得裸跑。Core、Agent 不接受运行层。运行层校验与归档校验分别记录，不能凭同目录清单建立信任。
+受限无特权归档路径的[接口和边界](../../BUILD.md#受限无特权归档路径)单独记录：`--seed-sha256` 核对同产品完整 Core 的独立归档摘要；[Debian 瘦种子](PUBLIC-CORE.md)分别用 `--public-release-sha256` 核对登记记录，或用 `--public-seed-sha256` 核对未发布可信种子归档。三者严格互斥，还须核对投影标记、延后项缺席与 Docker 通知。各路径都检查只读缓存和输出档位，再用匹配目标及档位的 `image.py verify`。Full 还须用独立可信的清单摘要执行 `verify-runtime`；核对普通账号、Linux x86_64 和 `libseccomp.so.2`，默认强制 Landlock ABI ≥ 6，失败不自动回退。仅无敏感数据的临时隔离环境可显式选择[例外及代价](PUBLIC-CORE.md#full-从空缓存生成)，仍强制 seccomp。Core、Agent 不接受运行层。运行层校验与归档校验分别记录，不能凭同目录清单建立信任。
 
 旧登记种子的历史配方独立复算；新 Full 运行层按当前锁重新生成并独立记录摘要，不得沿用旧摘要。历史结果不证明当前版本已实测。
 
@@ -16,7 +16,7 @@
 
 Debian 13 的[源码附件](audit/debian-core-system.md#源码附件发布路径)与[公开种子上传](PUBLIC-CORE-MAINTAINER.md#公开包上传)均有离线检查，首次线上发布结果见[审核记录](audit/debian-core.md)。源码附件公开授权须在手动派发前取得；作业核对草稿后自动公开并匿名回读，公开后回读失败不能当作未公开。上传预检、正式授权、实际上传、登记及回读分别记录，任何一步都不代替其他步骤。
 
-Colab 已完成 Core 和 Agent 的公开装配与静态验收，Core 跨端清单严格比较仍未通过。Full 空缓存公网预取、技能裁剪和只读复验通过，但 `build-runtime` 因 Landlock 查询返回 `ENOSYS` 而安全停止。请区分[各版本实测范围](PUBLIC-CORE.md#实测记录与已知限制)：本机 WSL2 无 Docker 装配和临时副本验收不等于每版候选均已实装，也不覆盖 Windows PowerShell 5.1 实机、真实供应商账号登录或 Ubuntu 完整镜像实装。
+Colab 已完成 Debian 三档公开装配与静态验收，历史 Core 跨端清单严格比较仍未通过。`e95c170` 的 Full 测试中默认门禁因 Landlock `ENOSYS` 停止，显式例外后生成运行层，并完成 Debian 公开种子和本人私有 Ubuntu Core 的 Full 静态装配与校验。请区分[各版本实测范围](PUBLIC-CORE-MAINTAINER.md#消费与实测背景)：这不等于 WSL 实装，也不覆盖 Windows PowerShell 5.1 实机、真实供应商账号登录或 Ubuntu 完整镜像实装。
 
 这些是静态检查，不执行 chroot 中 `just` 动态导航或 WSL，不能报告为 Docker 动态验收、WSL 服务或完整流程实机通过；普通账号输出须使用可信私有父目录。
 
@@ -24,7 +24,7 @@ Colab 已完成 Core 和 Agent 的公开装配与静态验收，Core 跨端清�
 
 在 `721d6a3` 上，使用本地缓存断网构建了 Docker 锁定 Core，投影为[本地瘦种子](../../BUILD.md#ubuntu-本地瘦种子)，再无 Docker 装配 Core、Agent 和 Full。Full 直接复用已核验的双发行版运行层。三档均通过 `image.py verify` 和 `sha256sum -c`。
 
-原 Core、种子和三档归档中的 `ping`、`snap-confine`、`gst-ptp-helper` 程序摘要与 `security.capability` 原始字节均一致。946 件应用原件全部来自本地缓存。未全量下载 [1,096 件对应源码](../../SOURCES.md#ubuntu-本地使用与源码审计)，未做 Ubuntu Colab 复现或 WSL 实机验收。
+原 Core、种子和三档归档中的 `ping`、`snap-confine`、`gst-ptp-helper` 程序摘要与 `security.capability` 原始字节均一致。946 件应用原件全部来自本地缓存。该次未全量下载 [1,096 件对应源码](../../SOURCES.md#ubuntu-本地使用与源码审计)，未做 Colab 或 WSL 实机验收；后续 `e95c170` 的 Colab Full 静态结果见上文。
 
 ## 开发验证
 

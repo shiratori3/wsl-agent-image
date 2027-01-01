@@ -4,8 +4,8 @@
 
 **选一条适合你的路线：**
 
-1. **没有本地 Linux**：在自己的独占 Colab CPU 运行时，用普通账号[装配 Debian 13 Core 或 Agent](docs/maintainers/PUBLIC-CORE.md)，不需要 Docker 或 GitHub 个人访问令牌（PAT）。
-2. **有 Linux 或 WSL2，不想装 Docker**：用[公开瘦种子](docs/maintainers/PUBLIC-CORE.md)装配 Debian 13 的 Core、Agent 或 Full。只有生成 Full 运行层需要 Landlock ABI ≥ 6（上游 Linux 6.12 起）。
+1. **没有本地 Linux**：在自己的独占 Colab CPU 运行时，用普通账号[装配 Debian 13 Core、Agent 或 Full](docs/maintainers/PUBLIC-CORE.md)，不需要 Docker 或 GitHub 个人访问令牌（PAT）。Full 的无 Landlock 例外有明确安全代价。
+2. **有 Linux 或 WSL2，不想装 Docker**：用[公开瘦种子](docs/maintainers/PUBLIC-CORE.md)装配 Debian 13 的 Core、Agent 或 Full。Full 运行层默认强制 Landlock ABI ≥ 6（上游 Linux 6.12 起），不会自动回退。
 3. **有 Linux 和 Docker**：从 Debian 或 Ubuntu 的官方 amd64 归档[完整构建镜像](#从源码构建)，不依赖公开瘦种子。
 
 公开提供项目源码、Debian 13 瘦种子和[对应源码 Release](https://github.com/shiratori3/wsl-agent-image/releases/tag/debian13-sources-4ec0643d6432)。瘦种子是系统底座，不能直接导入 WSL。**Full 和预构建整包不对外分发。** 已有交付包？直接看 [Windows 导入与首次配置](#拿到交付包)。
@@ -22,12 +22,12 @@
 | 导入文件 | `files/debian13-agent.tar.gz` | `files/ubuntu2404-agent.tar.gz` |
 | 构建方式 | 按版本锁复现；另有滚动 APT 维护流程 | 仅按独立版本锁复现 |
 | 浏览器 | Lightpanda 无头自动化；Windows 浏览器和 F12 图形调试 | Lightpanda 无头自动化；Windows 浏览器和 F12 图形调试 |
-| 已验证 | 目标预检、合成归档封包与校验；锁定 Docker Core 构建、公开瘦种子发布与匿名回读；Colab 免 PAT 装配 Core、Agent 并预取 Full；本机 WSL2 无 Docker 装配 Full 和临时副本实测；断网客体 Lightpanda 回环页与 CDP 验收 | 目标预检、合成归档封包与校验；另有[基础包构建和离线验收记录](BUILD.md#ubuntu-历史验证记录) |
+| 已验证 | 锁定 Docker Core、公开种子匿名回读；Colab 三档静态装配；本机 WSL2 Full 临时副本；断网客体 Lightpanda 回环页与 CDP 验收 | 本地三档静态装配；本人私有种子在 Colab 的 Full 静态装配；另有[历史记录](BUILD.md#ubuntu-历史验证记录) |
 | 预构建整包 | 不对外分发 | 不对外分发 |
 
-**公开免 PAT 拉取和 Colab 复现仅提供 Debian 13。** Colab 已完成 Core 和 Agent 装配与静态验收，Core 跨端比较仍有 7 处路径差异。Full 已从空缓存预取 946 件原件，但实测容器无法使用 Landlock，须在支持 Landlock ABI ≥ 6 的 Linux 或 WSL2 上[生成运行层](docs/maintainers/PUBLIC-CORE.md#实测记录与已知限制)。
+**公开免 PAT 拉取仅提供 Debian 13。** Colab 已完成三档装配与静态验收，历史 Core 跨端比较仍有 7 处路径差异。`e95c170` 的 Full 实测中默认门禁因 Landlock `ENOSYS` 停止；只在无敏感数据的临时隔离环境显式使用例外后完成，[安全代价与用法](docs/maintainers/PUBLIC-CORE.md#full-从空缓存生成)。
 
-**Ubuntu 24.04 仅供本地使用。** 因 [Canonical 对修改版的商标与再分发限制](SOURCES.md#ubuntu-本地使用与源码审计)，项目不发布 Ubuntu 瘦种子。已用自建的锁定 Core [投影本地种子并离线装配三档](BUILD.md#ubuntu-本地瘦种子)，未做 Ubuntu Colab 或 WSL 实机验收。
+**Ubuntu 24.04 仅供本人使用，不公开。** 因 [Canonical 对修改版的商标与再分发限制](SOURCES.md#ubuntu-本地使用与源码审计)，项目不发布 Ubuntu 瘦种子。可使用本地种子或本人私有 GHCR；`e95c170` 已在 Colab 使用私有 Core 完成 Full 静态装配，未做 Ubuntu WSL 实机验收。
 
 两个产品各有系统锁、缓存、升级基线和 Zed 便携包绑定，不能混用。
 Ubuntu 的 `just` 1.60.0 和 `dust` 1.2.8 使用独立的[静态工具锁](COMPONENTS.md#ubuntu-独立工具)，不由 APT 更新。

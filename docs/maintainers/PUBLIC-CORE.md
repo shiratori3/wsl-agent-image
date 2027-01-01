@@ -1,6 +1,6 @@
 # 用公开瘦种子装配 Debian 13 WSL 镜像
 
-无需 Docker 或 GitHub 个人访问令牌（PAT），即可从公开瘦种子装配 Debian 13。本文的匿名拉取与 Colab 步骤仅适用于 Debian 13；Ubuntu 24.04 不提供公开种子，请使用[自建的本地种子](../../BUILD.md#ubuntu-本地瘦种子)。
+无需 Docker 或 GitHub 个人访问令牌（PAT），即可从公开瘦种子装配 Debian 13。本文匿名拉取仅适用于 Debian 13；Ubuntu 24.04 不提供公开种子，仅本人可使用[本地种子](../../BUILD.md#ubuntu-本地瘦种子)或[私有 GHCR](SEEDS.md#colab-仅拉取-core)。
 
 当前登记摘要：`RELEASE_SHA=8a0934719b9bd641923fa6e2d3c7db2dd52cfc0eb07109d3d3bd8edf9a154fbf`
 
@@ -44,7 +44,11 @@ printf '镜像：%s\n' "$ARCHIVE"
 
 ### Full 从空缓存生成
 
-**Full 仅限本地自用，请勿对外分发成品。** 用 Linux 6.12+ 或 WSL2，确认 Landlock ABI ≥ 6 实际可用，并具备 Debian 系的 glibc 库路径和 `libseccomp.so.2`。不要关闭沙箱来绕过检查。
+**Full 仅限本人自用，请勿对外分发成品。** 默认强制 Landlock ABI ≥ 6（上游 Linux 6.12 起），失败即停止，不自动回退；WSL2 也须确认实际可用。还需 Debian 系 glibc 库路径和 `libseccomp.so.2`。
+
+仅在独占 Colab 等**无敏感数据的临时隔离环境**才可显式使用 `--allow-no-landlock`。用普通账号和本地磁盘，不挂载 Drive，不传入 Secrets。该参数会直接跳过 Landlock，即使内核支持它：构建进程可以读写该账号有权访问的其他文件，也不再受 Landlock 的执行白名单和跨域信号限制。seccomp 仍强制启用，不能视为等同于完整隔离。取回成品后销毁运行时。
+
+旧配方运行层须按当前源码在新目录重新生成，不得重签或复用旧目录。
 
 无需先装配 Core。下面直接从本次构建日志取得运行层摘要，不从待验目录推算；请单独保存该摘要。
 
@@ -69,14 +73,22 @@ python3 -IBS image.py archive --distro debian-13 --profile full \
   --runtime "$WORK/runtime" --runtime-sha256 "$RUNTIME_SHA256" --output "$WORK/full"
 ARCHIVE="$WORK/full/files/debian13-agent.tar.gz"
 python3 -IB image.py verify --distro debian-13 --profile full "$ARCHIVE"
+(cd "$WORK/full" && sha256sum -c files/SHA256SUMS.txt)
 printf '镜像：%s\n' "$ARCHIVE"
+```
+
+如满足上述例外条件，请在运行整段脚本**之前**将 `build-runtime` 一行替换为下行，其他步骤不变。默认构建失败会结束当前 Bash 单元。新单元中仍须用普通账号进入可信源码根目录，重新执行 `set -euo pipefail` 和 `umask 077`，恢复 `WORK`、`CACHE`、`RELEASE_SHA` 等变量，确认输出子目录不存在，再从构建步骤继续。也可用新目录重跑整段。
+
+```bash
+python3 -IBS image.py build-runtime --cache "$CACHE" --output "$WORK/runtime" --allow-no-landlock | tee "$WORK/build.log"
 ```
 
 ## 实测记录与已知限制
 
-- **Core · Colab**（`4d88c38`）：旧预取入口约 5 分钟完成。与本机清单相比，28,562 项中 28,558 项一致；严格比较仍有 7 处路径差异（Git 重打包 6 处、应用 `SHA256SUMS` 1 处）。
+- **Core · Colab**（`4d88c38`）：旧预取入口约 5 分钟完成。与本机清单相比，28,562 项中 28,558 项一致；严格比较仍有 7 处路径差异（Git pack 相关路径 6 处、应用 `SHA256SUMS` 1 处）；未取回云端校验表原件，不能断言其差异的原因。
 - **Agent · Colab**（`551e7f7`）：免 PAT 从空缓存预取 30 件原件，无 Docker 装配并通过归档和文件清单校验，共约 6 分 15 秒。
 - **Full · Colab**（`b81d712`）：约 93 秒预取全部 946 件原件并裁剪 28 项技能，只读复验通过。容器查询 Landlock 时返回 `ENOSYS`，未生成运行层。
+- **Full · Colab**（`e95c170`，2027-01-01）：公开种子和空缓存 946 件原件通过核验；Landlock 返回 `ENOSYS`，默认构建退出 1，显式例外后生成并校验运行层，无 Docker 装配 Debian Full，归档、校验表和静态检查通过。未进行 WSL 启动或跨端清单比较。
 - **Full · 本机 WSL2**：在 Landlock ABI 7 下完成无 Docker 装配。临时副本验证了 OpenCode 2.6.7、多副本端口避让和五款预装插件默认关闭、按需启用。
 
 维护者请看[投影、发布、缓存校验与跨端比较](PUBLIC-CORE-MAINTAINER.md)。

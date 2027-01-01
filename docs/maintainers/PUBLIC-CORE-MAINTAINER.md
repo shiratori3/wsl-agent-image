@@ -4,7 +4,7 @@
 
 ## 消费与实测背景
 
-本文的匿名拉取、Colab、上传和登记流程仅适用于 Debian 13。Ubuntu 24.04 只做[本地投影与离线装配](../../BUILD.md#ubuntu-本地瘦种子)，[公开登记表](../../lib/noble_public_seed.py)保持为空。离线 OCI 校验不代表已上传，也不授权发布。
+本文的匿名拉取、公开上传和登记流程仅适用于 Debian 13。Ubuntu 24.04 仅本人使用[本地种子](../../BUILD.md#ubuntu-本地瘦种子)或[私有 GHCR](SEEDS.md#colab-仅拉取-core)，[公开登记表](../../lib/noble_public_seed.py)保持为空。离线 OCI 校验不代表已上传，也不授权发布。
 
 Debian 13 amd64 瘦种子已发布到 `ghcr.io/shiratori3/wsl-agent-image-core-public`，是系统底座，不能直接导入 WSL。公开消费前通过独立可信渠道确认登记记录摘要，并对照[登记表](../../lib/public_seed.py)和[审核记录](audit/debian-core-b86471a.json)；[对应源码 Release](https://github.com/shiratori3/wsl-agent-image/releases/tag/debian13-sources-4ec0643d6432) 提供约 592 MiB 的 Debian 源码原件，装配时无需下载。登记摘要不是令牌或种子归档摘要：
 
@@ -18,18 +18,19 @@ Linux x86-64 或 WSL2 的本地磁盘需要可信源码（含 `scripts/prefetch_
 
 原件优先用 `O_TMPFILE` 匿名暂存。仅当打开匿名文件返回 `EOPNOTSUPP`、`ENOTSUP`、`EINVAL` 或 `EISDIR` 时，才在同一个本人所有的 `0700` 父目录内独占创建随机 `.part-` 文件（`0600`）。权限不足、空间不足和发布失败不触发回退。两条路径都要求本地文件系统支持硬链接：先校验并同步文件，再以不覆盖方式发布，移除具名暂存后同步目录。异常退出时尝试清理本次暂存；断电、`SIGKILL` 或 `清理具名暂存` 失败可能留下隐藏文件，甚至使已发布目标仍有两个硬链接。缓存会拒绝多链接文件，须停止并发任务、确认归属和链接关系后逐项处理，再执行 `--check-only`，不批量删除。
 
-Core 需要 21 件普通原件及两个固定提交的 Git bundle；Agent 增加 7 件，含四份许可或通知。两档不需要生成 Full 运行层。Lightpanda 从缓存装入，不在公开种子中。输出目录必须为新目录，任一步失败都不要沿用旧输出。Full 仅限本地自用，请勿对外分发成品；其运行层生成需要 Linux x86-64、glibc、Debian 系库路径、`libseccomp.so.2` 及实际可用的 Landlock ABI ≥ 6（上游 Linux 6.12 起）。WSL2 也要检查实际内核能力，不得关闭隔离绕过检查。运行层仅含两份运行归档和清单，不能代替其余原件缓存；生成后应检查日志并独立保存 `RUNTIME_SHA256`，不能从待验目录临时计算可信值。详见[共享运行层](../../BUILD.md#full-共享运行层)。
+Core 需要 21 件普通原件及两个固定提交的 Git bundle；Agent 增加 7 件，含四份许可或通知。两档不需要生成 Full 运行层。Lightpanda 从缓存装入，不在公开种子中。输出目录必须为新目录，任一步失败都不要沿用旧输出。Full 仅限本人自用，请勿对外分发成品；运行层默认强制 Landlock ABI ≥ 6，WSL2 也要检查实际内核能力，不自动回退。仅无敏感数据的临时隔离环境可显式选择[例外及其代价](PUBLIC-CORE.md#full-从空缓存生成)。运行层仅含两份运行归档和清单，不能代替其余原件缓存；生成后应检查日志并独立保存 `RUNTIME_SHA256`，不能从待验目录临时计算可信值。详见[共享运行层](../../BUILD.md#full-共享运行层)。
 
 使用 Colab 时选择自己的独占 CPU 运行时和本地磁盘，不挂载 Drive，不传入 Secrets；默认 root 时先切换到普通账号。不同 `!` 命令不会保留 Bash 变量，可将摘要、拉取和装配命令放在同一个 `%%bash` 单元。先确认有权向该平台提供源码、缓存和种子。结束前保存所需成品、日志和清单，独立核对下载文件的摘要，不只看终端输出；无论成功与否，最后停止运行时并确认会话结束。
 
 - **Core · Colab**：使用提交 `4d88c38` 和旧入口 `lib/public_projection.py prefetch`，从匿名拉取到导出清单约 5 分钟。两端各有 28,562 个成员，28,558 项一致。严格比较未通过：Zinit 的两套不同名 Git pack 各含 `.pack`、`.idx`、`.rev`，共 6 条路径，另有应用 `SHA256SUMS` 一处差异。未取回云端校验表原件，不能断言其差异由重打包导致。
 - **Agent · Colab**：`551e7f7` 首次免 PAT 完成匿名拉取、预取、装配和静态验收，共约 6 分 15 秒。`overlayfs` 空缓存约 49 秒取得 28 件普通原件和两个 Git bundle，30 件均为 `0600`、单硬链接，无 `.part-*` 残留。`--check-only` 通过后，无 Docker 离线装配得到 984,398,619 字节（约 984 MB）、28,577 个成员的归档。独立 `image.py verify` 通过，`sha256sum -c files/SHA256SUMS.txt` 五项全部通过。未在云端启动 WSL。
 - **Full · Colab**：`b81d712` 免 PAT 从 `overlayfs` 空缓存预取 62 件普通原件、两个 Git bundle 和 882 件 npm 原件，并裁剪 28 项技能，耗时约 93 秒，预取器下载重试日志为 0 条。946 件均为本人所有的 `0600` 单链接常规文件，无额外文件及 `.part-*` 残留，`--check-only` 通过。技能派生包不计入缓存。
+- **Full · Colab**：2027-01-01，`e95c170` 在普通账号、空缓存且不挂载 Drive 或 Docker socket 的标准 CPU 会话中，公开拉取 Debian 种子，预取并复验 946 件；Landlock 为 `ENOSYS`，默认门禁退出 1。显式 `--allow-no-landlock` 后运行层构建与校验通过，Debian Full 的归档、校验表和静态检查通过。随后恢复干净源码并确认无构建进程，才以临时加密授权接收本人私有 Ubuntu Core，同一运行层装配 Ubuntu Full，归档、校验表和静态检查通过。两者均非 WSL 实装；会话已停止。
 - **Full · 本机 WSL2**：`4d88c38` 在 Landlock ABI 7 下复用已有缓存，从生成运行层到装配、静态验收和导出清单共约 5 分 51 秒，全程未使用 Docker。另一次临时 WSL 副本实测使用 OpenCode 2.6.7：原副本占用 `49374` 时新副本自动选用 `51663`，两次冷启动后仍沿用该端口。Qoder、Trae、WorkBuddy、小浣熊和 Better Paseo 出厂均关闭；首次初始化启用前四款，Better Paseo 另行按需开启后关闭。此记录不代表后续 AGY 1.6.4 候选已重新导入实测。
 
 插件实测限于开关和加载状态。小浣熊曾返回 HTTP 401，Better Paseo 停止日志中出现 `failed`，未确认实际会话复用或供应商调用成功。
 
-**运行层门禁**：上述 Full 实测中，Colab 标准 CPU 容器（Linux `6.6.159+`）查询 Landlock 返回 `ENOSYS`（errno 38），未取得 ABI 版本。`image.py build-runtime` 在首次进入沙箱时以退出码 1 停止，未生成输出。生成运行层须改用实际支持 Landlock ABI ≥ 6 的 Linux 或 WSL2，不降级隔离，不把私有运行层上传到公共运行时。
+**运行层门禁**：历史 `b81d712` 实测的 Colab 标准 CPU 容器（Linux `6.6.159+`）查询 Landlock 返回 `ENOSYS`，默认构建退出 1，未生成输出。`e95c170` 的例外不改变默认要求：它失去 Landlock 文件系统和跨域信号隔离，仍强制 seccomp，仅适用于无敏感数据的临时隔离环境；不可把私有运行层上传到公共运行时。
 
 Windows PowerShell 5.1 向导实机、真实供应商账号登录和 Ubuntu 完整镜像实装仍未验证。相关 KVM 和断网客体 CI 均为零制品试构建；历史结果不能代替真实底座、正式构建结果或签核。
 
