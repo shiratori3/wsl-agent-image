@@ -29,18 +29,18 @@
 
 **Ubuntu 24.04 仅供本人使用，不公开。** 因 [Canonical 对修改版的商标与再分发限制](SOURCES.md#ubuntu-本地使用与源码审计)，项目不发布 Ubuntu 瘦种子。可使用本地种子或本人私有 GHCR；`e95c170` 已在 Colab 使用私有 Core 完成 Full 静态装配，未做 Ubuntu WSL 实机验收。
 
-两个产品各有系统锁、缓存、升级基线和 Zed 便携包绑定，不能混用。
+两个产品各有系统锁、缓存和升级基线，不能混用；Winc 便携包绑定相同。
 Ubuntu 的 `just` 1.60.0 和 `dust` 1.2.8 使用独立的[静态工具锁](COMPONENTS.md#ubuntu-独立工具)，不由 APT 更新。
 
 两产品三档均按锁装配 Lightpanda。[断网 Core 客体](docs/maintainers/TESTING.md#断网-core-浏览器功能验收)已验证版本、回环页与 Playwright CDP，真实 WSL 环境尚未实测。母版不预装 GUI，图形调试请用 Windows Chrome 和 F12。旧实例不会自动移除已有浏览器。
 
-两种发行版均未完成当前 17 件完整包从零构建到部署的端到端验证。
-Debian Full 临时副本已验证 OpenCode 2.6.7、端口避让和五款预装插件的按需启用。Windows PowerShell 5.1 向导、真实供应商账号登录及 Ubuntu 完整镜像实装仍未验证。每个最终交付包仍须分别做[实机验收](docs/maintainers/TESTING.md#验收最终交付包)，包括服务自启、Zed 连接、浏览器和输入法。
+两种发行版均未完成当前 15 件完整包从零构建到部署的端到端验证。
+Debian Full 临时副本已验证 OpenCode 2.6.7、端口避让和五款预装插件的按需启用。Windows PowerShell 5.1 向导、真实供应商账号登录及 Ubuntu 完整镜像实装仍未验证。每个最终交付包仍须分别做[实机验收](docs/maintainers/TESTING.md#验收最终交付包)，包括服务自启、Winc 连接、浏览器和输入法。
 [现有制品的试装限制](SOURCES.md#预构建制品的试装范围)不改变 [Apache-2.0 授予的源码权利](#许可边界)。
 
 ## 包含什么
 
-构建支持 `core`、`agent`、`full` 三种应用档位，省略 `--profile` 时保持 `full`。以下表格描述 **Full**；Core 和 Agent 的范围、系统 Docker 默认行为及基线信任边界见[系统基线与应用配置](ARCHITECTURE.md#系统基线与应用配置的边界)。10 件基础包与 17 件完整包仅区分 Windows 附件，不选择档位。
+构建支持 `core`、`agent`、`full` 三种应用档位，省略 `--profile` 时保持 `full`。以下表格描述 **Full**；Core 和 Agent 的范围、系统 Docker 默认行为及基线信任边界见[系统基线与应用配置](ARCHITECTURE.md#系统基线与应用配置的边界)。10 件基础包与 15 件完整包仅区分 Windows 附件，不选择档位。
 
 | 层次 | 内置或默认启用 | 需要另行操作 |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ flowchart LR
     B --> C["断网装配与封包"]
     C --> D["未初始化的 RootFS"]
     C --> E["Windows 向导、清单和说明"]
-    F["完整包的 7 件附件"] --> E
+    F["完整包的 5 件附件"] --> E
     E --> G["Dashboard 手动导入"]
     D --> G
     G --> H["首次交互终端：改密与配置"]
@@ -74,7 +74,7 @@ flowchart LR
 
 ## 拿到交付包
 
-源码目录的 `files/` 只有清单，不含 RootFS、MSI 或 Zed 便携包。请使用交付包中的 BAT，不要直接运行源码目录里的 BAT，也不要从已经登录的实例制作母版。
+源码目录的 `files/` 只有清单，不含 RootFS、MSI 或 Winc 便携包。请使用交付包中的 BAT，不要直接运行源码目录里的 BAT，也不要从已经登录的实例制作母版。
 
 以下步骤适用于带 Dashboard 的完整包。只有源码或基础包时，先看[构建与附件要求](#从源码构建)。
 
@@ -85,8 +85,8 @@ flowchart LR
 5. 导入后回向导选 `3 → 1`，完成 Windows 命令绑定、改密和首次配置。不要从 Dashboard 首次启动。
 6. Full 在实例内运行 `just -g services` 核对服务，再按需运行 `opencode`；精简档按随包说明检查命令，不存在 Full 的共享服务。
 
-以后选 `3 → 2` 打开 Windows Terminal，`3 → 3` 启动 Zed。`4` 只准备所选便携工具。
-如已存在同名实例，不要覆盖或重复导入。换名测试副本不能用固定指向默认实例的 `3` 或 `Start-Zed.cmd`。
+以后选 `3 → 2` 打开 Windows Terminal，`3 → 3` 启动 Winc。`4` 只准备所选便携工具。
+如已存在同名实例，不要覆盖或重复导入。换名测试副本不能用固定指向默认实例的 `3`。
 
 遇到问题先看随包的 `files/常见问题与排障.md`。源码中的[通用说明](docs/common/)是带占位符的模板，
 其中相对链接按交付目录解析。部署权限、UAC 和退出码见 [Windows 向导](docs/maintainers/WINDOWS-WIZARD.md)。
@@ -94,7 +94,7 @@ flowchart LR
 ## 本地检查与预览
 
 在 Linux 源码根目录使用 Bash 和 Python 3.11+。这两条命令只核对目标登记、系统锁与完整附件清单绑定，
-不下载、不启动 Docker，也不检查七件附件是否已经缓存。
+不下载、不启动 Docker，也不检查五件附件是否已经缓存。
 
 ```bash
 bash build.sh --distro debian-13 --check-target --full
@@ -136,13 +136,11 @@ Ubuntu 请同时更换目标和输出名称，见 [Ubuntu 基础包](BUILD.md#ub
 
 选择精简档或复用锁定系统基线时，按[基线和 Profile 接口](BUILD.md#锁定系统基线)指定发行版、档位及独立可信摘要；无参示例仍构建 Full。按档位选择应用输入，不以未选组件齐备作为构建前提。
 
-- **基础包（10 件）**：RootFS、向导、升级附件、清单和四份说明；不需要实际的 Zed ZIP，也不附带 Windows 安装附件。
-- **完整包（17 件）**：六件官方附件可自动获取。**本项目不提供预制 Zed 便携 ZIP。**
-  请先确认有权重封装，按目标[自行制作第七件附件](BUILD.md#自行制作同版-zed-便携包)，独立核验成员和整包 SHA-256。
-  确认与绑定一致后放入[目标专用缓存](BUILD.md#发行版参数与候选限制)，再用 `--reproduce-full` 指定新的输出目录。
+- **基础包（10 件）**：RootFS、向导、升级附件、清单和四份说明；不需要实际的 Winc ZIP，也不附带 Windows 安装附件。
+- **完整包（15 件）**：10 件基础包加 5 件官方 Windows 附件，含两产品共用的 Winc 便携 ZIP。
+  `--reproduce-full` 向新目录交付，按清单下载缺件并复核[目标专用缓存](BUILD.md#发行版参数与候选限制)。
   `--windows-offline` 只限制 Windows 附件准备阶段，不代表全程断网。
-- **摘要不一致时先停止**，不要跨产品改名复用。独立复审后，Debian 仅在同版、成员、其余附件及默认项不变时可用
-  `--portable-sha256` 重绑整包摘要；Ubuntu 须单独复核增量锁及其文件摘要。见[审核与绑定](BUILD.md#审核与绑定)。
+- **摘要不一致时先停止**，独立复核官方来源、成员及摘要。需要更新 Winc 时，按[换包说明](docs/maintainers/WINDOWS-WIZARD.md#维护者更换安装包)使用 `--winc-sha256`，并复核两产品绑定。
 - **手工 `--inputs`**：仅适用于已有完整制品的 Debian 维护者。需备齐 18 件应用制品、
   `SHA256SUMS`、组件和技能等输入，不能只准备技能包。见[高级构建流程](BUILD.md#构建和封包)。
 
@@ -193,4 +191,4 @@ Windows 用户的 `.wslconfig` 可能影响其所有 WSL 2 发行版。
 第三方文件、依赖、模型和数据仍适用各自的许可与条款；权属或授权未核实的内容不因收录而获得 Apache-2.0 授权。
 
 根许可证不授予整套 RootFS、Windows 附件或便携包的再分发权。AGY 的适用协议、`doc-coauthoring` 及技能内嵌资产的授权、
-GPL 组件的对应源码提供方式和 Zed 重封装权限仍须分别核对。详见[来源与许可范围](SOURCES.md)。
+GPL 组件的对应源码提供方式和第三方附件许可仍须分别核对。详见[来源与许可范围](SOURCES.md)。

@@ -15,23 +15,18 @@ bash build.sh [--distro debian-13|ubuntu-24.04] --verify-baseline DIR --baseline
 
 `--distro` 如有指定，必须放在 `build.sh` 参数首位；省略时旧调用保持不变。`image.py pack` 和 `image.py verify` 在各自子命令之后接受 `--distro`。同一发行版决定派生文件名、向导、升级附件和文档。只有 `build.sh` 的两种复现模式和 `image.py pack` 会展开输出路径中的 `{product}`；其他示例直接指定实际路径。
 
-`--profile` 必须放在 `--distro` 之后、`--baseline` 或操作之前；省略为 `full`，兼容旧调用。它也适用于 `--check-target [--full]`。`image.py pack`、`verify` 和 Ubuntu `reuse` 在子命令后接受 `--profile`，省略同样为 `full`。`--full` 在目标预检中表示检查完整 Windows 附件，**不是**应用档位。10 件与 17 件分别是基础包与 Windows 附件齐全的交付规格，与三种档位正交。内容和限制集中见[系统基线与应用配置](ARCHITECTURE.md#系统基线与应用配置的边界)。
+`--profile` 必须放在 `--distro` 之后、`--baseline` 或操作之前；省略为 `full`，兼容旧调用。它也适用于 `--check-target [--full]`。`image.py pack`、`verify` 和 Ubuntu `reuse` 在子命令后接受 `--profile`，省略同样为 `full`。`--full` 在目标预检中表示检查完整 Windows 附件，**不是**应用档位。10 件与 15 件分别是基础包与 Windows 附件齐全的交付规格，与三种档位正交。内容和限制集中见[系统基线与应用配置](ARCHITECTURE.md#系统基线与应用配置的边界)。
 
 以下示例从 Linux amd64 上的源码根目录运行。先看[构建机要求](#准备构建机)。两个产品都可按锁复现，使用独立缓存。Ubuntu 不开放滚动构建。Debian 系统锁已离线裁减 138 包，现有 256 行、124 件 deb，保留 `libatomic1` 并标为 manual；Ubuntu 原本无 Chromium，系统锁不变。旧构建记录不代表当前源码已完成真实构建和验收。
 
 两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），但不将其放入公开瘦种子。[断网 Core 客体](docs/maintainers/TESTING.md#断网-core-浏览器功能验收)已验证版本、回环页与 Playwright CDP，真实 WSL 环境尚未实测。它不是图形浏览器，图形调试请使用 [Windows 宿主浏览器](docs/INSTANCE.md#浏览器调试)。
 
 - `--reproduce OUT`：10 件基础包，含未初始化 RootFS、向导、两份清单、升级程序和四份说明，不收集 Windows 安装附件。清单登记附件不等于附件已随包提供。
-- `--reproduce-full OUT`：在同一产品的基础包上加 7 件。两个 WSL MSI、Dashboard ZIP、Windows Terminal、Zed 安装包及 Linux 服务端这 **6 件**可按锁自动下载。**第七件**是已审的目标专属 Zed 便携 ZIP，不自动下载或制作。先放入对应 Windows 缓存；缺件时保留已验下载并停止。`--windows-offline` 只能跟在完整模式的输出目录后，要求 7 件齐全，仅让附件准备容器断网，不约束拉取 Docker 镜像、获取 Linux 输入或 npm 构建。
+- `--reproduce-full OUT`：在基础包上增加 5 件官方附件：两个 WSL MSI、Dashboard ZIP、Windows Terminal 和 Winc 便携 ZIP。按清单固定版本与摘要获取；`--windows-offline` 要求五件齐全，仅使附件准备容器断网，不约束 Docker、Linux 输入或 npm 构建。
 
-| 目标 | 普通用户的 Windows 缓存（相对源码根目录） | 已审第七件，保持原名和原字节 |
-| --- | --- | --- |
-| `debian-13` | `.tmp/debian13-agent-reproduce-windows/` | `Zed-1.29.3-Portable-x64.zip` |
-| `ubuntu-24.04` | `.tmp/ubuntu2404-agent-reproduce-windows/` | `Zed-1.29.3-Portable-x64-ubuntu2404-agent.zip` |
+两个产品使用相同的 Winc 便携 ZIP，缓存分别位于 `.tmp/debian13-agent-reproduce-windows/` 和 `.tmp/ubuntu2404-agent-reproduce-windows/`；root 入口使用 `-reproduce-root-windows/` 后缀。
 
-root 入口的缓存后缀为 `-reproduce-root-windows/`。表中是校验所需的文件名，**本项目不提供预制 Zed 便携 ZIP**。完整构建前须确认重封装权限，按目标[自行制作](#自行制作同版-zed-便携包)并[核验或重绑摘要](#审核与绑定)。同一版本的两种 ZIP 不能改名互用。
-
-Ubuntu Full 使用独立的 18 项官方模板基线，不含 Debian 旧历史；已核验的 Ubuntu 便携包仅限原有内部试装许可指定的本人使用，不得分发。自有源码的 [Apache-2.0 许可](LICENSE)不替代第三方软件或整包的分发许可。参阅[验证状态](README.md#发行版与当前状态)和[来源与许可范围](SOURCES.md)。
+Ubuntu Full 使用独立的 18 项官方模板基线，不含 Debian 旧历史；Ubuntu 整包仍仅限原有内部试装许可指定的本人使用，不得分发。自有源码的 [Apache-2.0 许可](LICENSE)不替代第三方软件或整包的分发许可。参阅[验证状态](README.md#发行版与当前状态)和[来源与许可范围](SOURCES.md)。
 
 ### 锁定系统基线
 
@@ -169,7 +164,7 @@ python3 -IB image.py verify --distro ubuntu-24.04 --profile agent \
 
 ### Ubuntu 完整试装包与复用
 
-**从源码完整复现**：上表 Ubuntu ZIP 的独立复审 SHA-256 为 `91701640e6603428af992931a34707c341e7e49c3c7ce069c3915e51871db795`。备好附件和[本轮工作目录](#临时输出与正式交付)后选一条构建命令，再运行两项验收：
+**从源码完整复现**：Winc 官方 ZIP 的来源与独立摘要见[附件说明](#从构建结果到-windows-交付包)。备好附件和[本轮工作目录](#临时输出与正式交付)后选一条构建命令，再运行两项验收：
 
 ```bash
 OUT="${WORK:?}/ubuntu2404-agent-full"
@@ -180,26 +175,24 @@ python3 -IB image.py verify --distro ubuntu-24.04 "$OUT/files/ubuntu2404-agent.t
 python3 -IB lib/windows_assets.py verify --distro ubuntu-24.04 "$OUT"
 ```
 
-输出目录须不存在。完整附件校验不代替 `image.py verify` 的 RootFS 内部检查。交付的统一 `files/packages.json` 由 Debian 原 [files/packages.json](files/packages.json) 与独立已审 [files/zed.ubuntu-24.04.json](files/zed.ubuntu-24.04.json) 增量生成；在线 `update_packages.py` 换包仍仅限 Debian。
+输出目录须不存在。完整附件校验不代替 `image.py verify` 的 RootFS 内部检查。两产品使用统一的 [files/packages.json](files/packages.json) Winc 绑定。
 
-**只重新装配，不重建 Linux**：`image.py reuse` 仅支持 Ubuntu。将 `ARCHIVE` 设为已验、未初始化的普通归档路径（原名 `ubuntu2404-agent.tar.gz`），`ROOTFS_SHA256` 设为独立保管的 64 位小写十六进制摘要，`CACHE` 指向已备齐 7 件原件的目录。以下输出目录均须不存在，父目录须存在。已有仅含对应 7 件的平铺目录时，可省略 `prepare` 并把 `--source` 改为该目录。
+**只重新装配，不重建 Linux**：`image.py reuse` 仅支持 Ubuntu。将 `ARCHIVE` 设为已验、未初始化的普通归档路径（原名 `ubuntu2404-agent.tar.gz`），`ROOTFS_SHA256` 设为独立保管的 64 位小写十六进制摘要，`CACHE` 指向已备齐 5 件原件的目录。以下输出目录均须不存在，父目录须存在。已有仅含对应 5 件的平铺目录时，可省略 `prepare` 并把 `--source` 改为该目录。
 
 ```bash
-SEVEN="${WORK:?}/ubuntu2404-seven"
+FIVE="${WORK:?}/ubuntu2404-five"
 OUT="${WORK:?}/ubuntu2404-staging"
 python3 -IB lib/windows_assets.py prepare --distro ubuntu-24.04 \
-  --offline --cache "${CACHE:?}" --output "$SEVEN"
+  --offline --cache "${CACHE:?}" --output "$FIVE"
 python3 -IB image.py reuse --distro ubuntu-24.04 \
   --archive "${ARCHIVE:?}" --sha256 "${ROOTFS_SHA256:?}" --output "$OUT"
 python3 -IB lib/windows_assets.py attach --distro ubuntu-24.04 \
-  --source "$SEVEN" --delivery "$OUT"
+  --source "$FIVE" --delivery "$OUT"
 python3 -IB image.py verify --distro ubuntu-24.04 "$OUT/files/ubuntu2404-agent.tar.gz"
 python3 -IB lib/windows_assets.py verify --distro ubuntu-24.04 "$OUT"
 ```
 
 `reuse` 先复制归档，核对摘要和归档内部状态，再用当前源码生成新的 10 件基础包。它不读取旧向导和旧清单，不替换归档内的程序，也不能从归档本身或同目录摘要证明来源。不要使用已登录实例的导出物。`attach` 只用于新副本；不要向旧目录追加 ZIP。若项目内模板或锁与原包不符，按原版源码核查差异，不放宽校验。
-
-Ubuntu 增量锁在 `lib/windows_assets.py` 中按原始字节固定。`sourceZedSha256` 核对共享的 `zed` 对象（仅去掉 `portable.sha256`，按键排序，以无空白的 JSON 计算 SHA-256），使程序、服务端或许可变更必须重新审核。两个目标只替换 README、启动器及整包名称和摘要，初始设置另按源码复核。不得从缓存、候选的 `.review.sha256` 或交付副本自动回填信任值。
 
 ### 核验 Noble 系统缓存
 
@@ -227,7 +220,7 @@ bash build.sh --distro ubuntu-24.04 \
 
 同日另用 `--reproduce` 正式构建基础包。复用已核验缓存，外层为本次所有容器额外指定 `--pull=never --network none` 和资源上限。`locked` 装配及封包成功；容器内和宿主最终目录的 `image.py verify` 均通过。另从成品归档复核了 554 项软件包及自动标记、Ubuntu 标记、WSLg 入口和工具摘要，无 Chromium 包、无 Chrome DevTools MCP 注册。
 
-**旧版 16 件试装包。** 仅旧版 `5b1a47f` 的 Ubuntu 清单将 `zed.portable` 设为 `null`，旧包按当时源码验收。后续个人内部试装用 `prepare --offline`、`reuse`、`attach` 复用同一已验归档，装配旧布局的 16 件副本，交付目录生成前后的逐件摘要及两项 `verify` 均通过。这次复用没有重建 RootFS，不能证明当前 17 件布局或从零运行 `--reproduce-full` 已通过，也没有验证 Windows 安装、WSL 导入或浏览器调试。
+**旧版 16 件试装包。** 仅旧版 `5b1a47f` 的 Ubuntu 清单将 `zed.portable` 设为 `null`，旧包按当时源码验收。后续个人内部试装用 `prepare --offline`、`reuse`、`attach` 复用同一已验归档，装配旧布局的 16 件副本，交付目录生成前后的逐件摘要及两项 `verify` 均通过。这次复用没有重建 RootFS，不能证明当前 15 件 Winc 布局或从零运行 `--reproduce-full` 已通过，也没有验证 Windows 安装、WSL 导入或浏览器调试。
 
 Ubuntu 和 Docker 软件包各自的版权声明、许可及对应源码义务须按实际包核对，见系统内 `/usr/share/doc/<包名>/copyright` 和 [Canonical 政策](https://ubuntu.com/legal/intellectual-property-policy)。官方签名不等于允许分发修改后的镜像。
 
@@ -250,13 +243,13 @@ bash build.sh --distro ubuntu-24.04 --check-target --full
 bash build.sh --distro ubuntu-24.04 --inspect-base --base "${BASE:?}" --base-sha256 "${SHA256:?}"
 ```
 
-前两条检查各自的完整 Windows 附件清单和源码绑定，均要求两个 WSL MSI 和唯一默认项，Ubuntu 另查该产品的便携版锁。不下载文件、不提权、不创建缓存，不代表实际附件已备齐。省略 `--full` 只查基础目标。第三条仅在已有本地 tar 或 gzip 归档且从可信渠道独立获得摘要时使用。它顺序读取而不解包，检查两处发行信息、amd64 的 dpkg、密钥环路径、产品标记、预置用户与 UID/GID 1000 冲突，并拒绝含 Chromium、其沙箱、Snap 过渡包或 `libopenh264-8` 的基础归档。它不能证明上游签名、密钥内容、所有归档成员的安全性或软件包可安装。预置账户冲突要另选或审阅基础归档，不自动删除账户。
+前两条检查各自的完整 Windows 附件清单和源码绑定，均要求两个 WSL MSI 和唯一默认项，并使用共同的 Winc 绑定。不下载文件、不提权、不创建缓存，不代表实际附件已备齐。省略 `--full` 只查基础目标。第三条仅在已有本地 tar 或 gzip 归档且从可信渠道独立获得摘要时使用。它顺序读取而不解包，检查两处发行信息、amd64 的 dpkg、密钥环路径、产品标记、预置用户与 UID/GID 1000 冲突，并拒绝含 Chromium、其沙箱、Snap 过渡包或 `libopenh264-8` 的基础归档。它不能证明上游签名、密钥内容、所有归档成员的安全性或软件包可安装。预置账户冲突要另选或审阅基础归档，不自动删除账户。
 
 `image.py pack --distro ubuntu-24.04` 从未初始化的 RootFS **目录**封包，锁定复现的装配阶段也使用这个入口。已有可信**归档**则用 `reuse`。单独封包和 `verify` 通过不证明执行过锁定复现或获准发布。目标专属的升级附件摘要须独立审核：Debian 的值在 `Prepare-WSL.ps1`，Ubuntu 的值在 `image.py` 的 `delivery_files()`，不可从待交付附件自动回填。
 
 ### Debian 13 复现
 
-**只构建镜像和向导用 `--reproduce`，交付全套离线附件用 `--reproduce-full`。** 两者都自动准备 Linux 输入、组装 Debian、压缩并检查归档。无需 Git 历史、个人配置、预先安装 `just`、旧交付目录或已导入的 WSL。基础包无需 Zed 便携 ZIP；完整模式的额外输入为本项目 Zed 便携 ZIP，没有官方下载地址，须由有权使用的人提供或[自行制作并核验](#自行制作同版-zed-便携包)。
+**只构建镜像和向导用 `--reproduce`，交付全套离线附件用 `--reproduce-full`。** 两者都准备 Linux 输入、组装 Debian、压缩并检查归档。完整模式使用清单中五件官方附件。
 
 另外两种情况不用照此流程操作：
 
@@ -292,18 +285,18 @@ OUT="${WORK:?}/debian13-agent"
 bash build.sh --reproduce "$OUT"
 ```
 
-完整交付（17 个文件）：普通用户先把清单指定的 `Zed-1.29.3-Portable-x64.zip` 放入源码根目录的 `.tmp/debian13-agent-reproduce-windows/`，不要直接解压。然后一条命令获取其余 6 件、构建并封包：
+完整交付（15 个文件）：
 
 ```bash
 OUT="${WORK:?}/debian13-agent-full"
 bash build.sh --reproduce-full "$OUT"
 ```
 
-若 7 件均已备齐，可在上述命令末尾加 `--windows-offline`。这只禁止附件准备容器联网，不保证 Docker 拉取、Linux 输入或 npm 安装脚本断网可用。完整模式不会安装、执行或自动拆解任何 Windows 程序。
+若 5 件均已备齐，可在上述命令末尾加 `--windows-offline`。这只禁止附件准备容器联网，不保证 Docker 拉取、Linux 输入或 npm 安装脚本断网可用。完整模式不会安装、执行或自动拆解任何 Windows 程序。
 
-从空缓存运行完整模式，会依次下载并校验 6 件官方附件，然后因缺少本项目便携 ZIP 停止，不生成输出目录，也不开始 Linux 应用构建。可在缓存中取得已核验的官方安装包。补齐已绑定的便携 ZIP 后重跑原命令即可。断网缺件、同名缓存损坏、非普通文件或摘要不符时停止，不覆盖原件；核对后由维护者单独处理问题文件，不清空共享缓存。只复用已验收的文件，不续用未完成的下载。
+缺件、同名缓存损坏、非普通文件或摘要不符时停止，不覆盖原件；核对后单独处理问题文件，不清空共享缓存。
 
-容器以 `/repo` 为工作目录。[复现入口](lib/reproduce.sh)只读挂载指定源码，不挂载整个项目根。Linux 输入、Windows 附件准备、断网插件编译与封包分别逐项挂载 16、13、3 个文件。断网预检和装配使用 12 项，其中包括 `assets/`、`docs/`、`files/`、`lib/` 四个目录。保留原目录结构和普通文件，不用链接替代挂载源，不在这些位置放个人文件或临时输入。`.tmp/` 不随源码挂入，按阶段分别提供工作区、下载缓存、Windows 附件和输出目录。
+容器以 `/repo` 为工作目录。[复现入口](lib/reproduce.sh)只读挂载指定源码，不挂载整个项目根。Linux 输入、Windows 附件准备、断网插件编译与封包分别逐项挂载 16、11、3 个文件。断网预检和装配使用 12 项，其中包括 `assets/`、`docs/`、`files/`、`lib/` 四个目录。保留原目录结构和普通文件，不用链接替代挂载源，不在这些位置放个人文件或临时输入。`.tmp/` 不随源码挂入，按阶段分别提供工作区、下载缓存、Windows 附件和输出目录。
 
 观察最外层的三个阶段和最后的 `RESULT`，不要把某个子命令的 `OK` 当作整个构建成功。
 
@@ -354,7 +347,7 @@ python3 -IB image.py verify "$WORK/debian13-agent/files/debian13-agent.tar.gz"
 
 ## 核对构建结果
 
-两种模式都包含以下文件（以 Debian 为例，Ubuntu 的归档为 `ubuntu2404-agent.tar.gz`）；完整模式还在 `files/` 下放入清单中的 7 件附件，不增加子目录。更换输出目录只改变最外层名称，RootFS 文件名固定。各档所选 Linux 选装源在归档内，Core 没有这些选装源；**不要另加 `files/optional/`**。完整包按精确文件集合验收。
+两种模式都包含以下文件（以 Debian 为例，Ubuntu 的归档为 `ubuntu2404-agent.tar.gz`）；完整模式还在 `files/` 下放入清单中的 5 件附件，不增加子目录。更换输出目录只改变最外层名称，RootFS 文件名固定。各档所选 Linux 选装源在归档内，Core 没有这些选装源；**不要另加 `files/optional/`**。完整包按精确文件集合验收。
 
 ```text
 debian13-agent/
@@ -371,7 +364,7 @@ debian13-agent/
     └── 发行版说明.md
 ```
 
-`pack` 和 Ubuntu 的 `reuse` 都从当前源码[渲染四份文档](CONTRIBUTING.md#文档维护)，不复制旧说明。`attach` 先验收 10 件基础包，再补齐并验收 17 件完整包。只交付目标产品的发行版说明，不带模板或另一份产品说明。历史 9/16 件包保留原样，用对应版本源码验收。
+`pack` 和 Ubuntu 的 `reuse` 都从当前源码[渲染四份文档](CONTRIBUTING.md#文档维护)，不复制旧说明。`attach` 先验收 10 件基础包，再补齐并验收 15 件完整包。只交付目标产品的发行版说明，不带模板或另一份产品说明。历史 9/16 件包保留原样，用对应版本源码验收。
 
 复现流程已经执行过离线验收。以下 Debian 示例沿用所选模式的 `OUT`；复制或移交后，将 `OUT` 设为待验收副本的实际路径：
 
@@ -383,7 +376,7 @@ python3 -I -B image.py verify \
 
 第一条按交付根目录核对 RootFS、PS1、`packages.json`、`upgrade-commands.py` 和 BAT。与包一起传输的摘要只能检错，不能单独证明来源。第二条需要 Python 3.11+、`gzip` 和对应版本的完整源码，还会检查四份文档、清单绑定、升级附件与源码的一致性、归档结构、模板、账号和未初始化状态。不启动 WSL，也不验证 Windows 程序能否运行。
 
-完整包另执行下列离线复核：精确文件集合、四份文档与目标渲染结果、向导和两项绑定、五项校验清单、附件整包以及 Dashboard 内唯一同名 EXE、Zed 便携成员和初始设置、服务端解压后摘要。它不代替 `image.py verify` 的归档内部检查。
+完整包另执行下列离线复核：精确文件集合、四份文档与目标渲染结果、向导和两项绑定、五项校验清单、附件整包以及 Dashboard 内唯一同名 EXE、Winc 便携成员及其摘要。它不代替 `image.py verify` 的归档内部检查。
 
 ```bash
 python3 -I -B lib/windows_assets.py verify "${OUT:?}"
@@ -397,69 +390,22 @@ Windows 命令的查找策略属于 **RootFS**，不属于部署向导。换包�
 
 ## 从构建结果到 Windows 交付包
 
-两产品共用下表前 6 件官方附件，最后一项按产品独立绑定。Debian 直接使用 [files/packages.json](files/packages.json)，Ubuntu 使用[合并后的交付清单](#ubuntu-完整试装包与复用)。[换包工具](update_packages.py) 的 `upstream()` 同时为发布记录预检和完整构建提供仓库、固定标签、远端文件名；完整构建按 `https://github.com/<仓库>/releases/download/<标签>/<资产名>` 下载，不查询最新版。`--reproduce` 不含这些附件，仍可按使用场景手工补件。不要把下载缓存一起分发。
+两产品共用五件官方附件：两个 WSL x64 MSI、Dashboard 便携 ZIP、Windows Terminal 和 Winc 便携 ZIP。清单顶级 `winc` 对象记录 `fileName`、`sha256` 和 `files`；校验整包与清单所列成员。`--reproduce` 不含附件，完整包为 10 + 5 = 15 件。
 
-| 附件 | 对应 GitHub Release / 本地来源 | 许可核对入口 |
-| --- | --- | --- |
-| 两个 WSL x64 MSI | `microsoft/WSL`，版本号直接作标签，`wsl.<版本>.0.x64.msi` | [2.7.14](https://github.com/microsoft/WSL/blob/2.7.14/LICENSE)、[3.0.5](https://github.com/microsoft/WSL/blob/3.0.5/LICENSE) 源码 MIT |
-| Dashboard x64 ZIP | `owu/wsl-dashboard`，`v<版本>`，`WSLDashboard.<版本>.Portable.x64.zip` | [GPL-3.0](https://github.com/owu/wsl-dashboard/blob/v0.14.0/LICENSE) |
-| Zed 安装包及 Linux 服务端 | `zed-industries/zed`，`v<版本>`，`Zed-x86_64.exe` 按清单落成 Scoop 文件名；服务端保留原名 | [源码与许可](https://github.com/zed-industries/zed/tree/v1.29.3#license)，另核对安装包条款与附带组件 |
-| Windows Terminal | `microsoft/terminal`，从 `.msixbundle` 名取四段版本，加 `v`，资产同名 | [源码 MIT](https://github.com/microsoft/terminal/blob/v1.25.3131.0/LICENSE)，另核对微软及第三方条款 |
-| Zed 便携 ZIP | 本项目制品，仅接受已绑定文件；不从第三方站点下载 | 保留 `licenses/` 内三份文件；没有额外再分发授权 |
+| 附件 | 上游来源和许可核对入口 |
+| --- | --- |
+| WSL x64 MSI | [WSL Release](https://github.com/microsoft/WSL/releases)；[2.7.14](https://github.com/microsoft/WSL/blob/2.7.14/LICENSE)、[3.0.5](https://github.com/microsoft/WSL/blob/3.0.5/LICENSE) 源码 MIT，预编译包另核对微软及第三方条款 |
+| Dashboard x64 ZIP | [WSL Dashboard](https://github.com/owu/wsl-dashboard/releases)，[GPL-3.0 许可](https://github.com/owu/wsl-dashboard/blob/v0.14.0/LICENSE) |
+| Windows Terminal | [Terminal Release](https://github.com/microsoft/terminal/releases)，[源码 MIT](https://github.com/microsoft/terminal/blob/v1.25.3131.0/LICENSE)，另核对微软及第三方条款 |
+| Winc x64 ZIP | 下述官方 Release，GPL-3.0-or-later |
 
-- 选 `2` 自动打开 Dashboard 需要清单指定的 `WSLDashboard.<版本>.Portable.x64.zip`；提供离线安装时还要放入相应的 `wsl.<版本>.0.x64.msi`。
-- 选 `3 → 3` 使用 Zed 需要本项目便携 ZIP；首次离线连接还要配套的 `zed-remote-server-linux-x86_64.gz`。Windows Terminal 安装包按需提供。
+Winc 版本为 `Winc-0.4.408-windows-x64-portable.zip`，来源为 [官方 Release](https://github.com/DEEIX-AI/Winc/releases/download/v0.4.408/Winc-0.4.408-windows-x64-portable.zip)，SHA-256 为 `ac34e942930c2dbc7ea2ca7d755a431ea27e7677eb7809f02c1e02a23acbb45f`，许可为 GPL-3.0-or-later。核对各附件及附带组件的许可与对应源码后再分发。不要将缓存当成交付物。
 
-沿用现有清单时，可只为使用副本提供所需且与清单摘要一致的附件，但不足 7 件不能作为完整包验收。以下**在线换包仅限 Debian**：需要至少一个 WSL x64 MSI、恰好一个 Dashboard 便携 ZIP，以及要保留的可选附件。只有 Dashboard 或 Zed 不能通过换包预检。
+选 `2` 打开 Dashboard 需对应 ZIP，离线安装 WSL 还需对应 MSI；`3 → 3` 需 Winc ZIP，Windows Terminal 安装包按需提供。使用副本可仅提供与清单摘要一致的所需附件，但附件不足不能作为完整包验收。完整构建按固定发布标签下载，不查询最新版。
 
-更新前先看[换包对两个产品的影响](docs/maintainers/WINDOWS-WIZARD.md#维护者更换安装包)。工具联网核对上游发布记录，不负责下载。`--apply` 根据实际附件重写源码和交付副本的清单；缺少 Zed 三件中的任何一件都可能使 Ubuntu 基础包无法封包，即使基础包本身不带 ZIP。
+向导首次准备 Winc 时创建 `data/config.json` 空对象，复用时不覆盖。启动参数为 `--launcher --wsl <发行版> /home/agent/`；默认由 Winc 自动部署内置 `winc-server-Linux-x86_64` 至 `~/.winc-server`，无需预装。此流程尚未实机验证。
 
-核对许可、摘要和对应源码后再分发。Windows 上先打开交付根目录的 `请先阅读.md`（[源模板](docs/common/请先阅读.md)）。真实部署、导入和注销是独立步骤，不能用离线校验结果替代。
-
-## 自行制作同版 Zed 便携包
-
-这是**单独运行**的维护流程，不是完整构建的自动步骤。先阅读安装包条款、开源及第三方许可，确认有权静态提取并重封，才可传 `--confirm-license`。不确定时停止，不能以源码许可代替整包授权；已有内部试装确认不授权对外分发。
-
-通用依赖为 Linux、Python 3.11+（含 `zlib`）、GNU `mv` 和 `/usr/share/common-licenses/{Apache-2.0,GPL-3}`。其他许可目录用 `--licenses DIR` 指定，文件名和字节必须匹配。`INSTALLER` 指向可信的官方 x64 安装包，按 [zed.sha256](files/packages.json) 核对，**不运行安装包**。输入使用普通文件和目录，不经链接。输出目录必须不存在，父目录须已存在，并与输入分开。
-
-从源码根目录运行，先准备[本轮工作目录](#临时输出与正式交付)。两种模式都接受 `--distro debian-13`（默认）或 `--distro ubuntu-24.04`，以下以 Ubuntu 为例，**二选一**。把输入变量设为实际路径，不需要任何历史试制目录。
-
-**已有可信静态提取结果**：`EXTRACTED` 下只能有 `{app}/`、`{code_GetInstallDir}/` 两棵原始程序树及 `embedded/englishLicense.rtf`。保持原相对路径，不混入个人 `data`、额外元数据或重复文件。此模式不负责隔离上一步的提取工具，也不能仅凭文件布局证明提取过程可信。
-
-```bash
-python3 -IB scripts/make_zed_portable.py \
-  --distro ubuntu-24.04 --confirm-license --installer "$INSTALLER" \
-  --extracted "$EXTRACTED" --output "${WORK:?}/zed-candidate"
-```
-
-**直接隔离提取**：`PE_WORK_ROOT` 指向已创建并核实归属的普通目录。工具在其下创建独立的 `zed-inno-*` 提取目录，候选 ZIP 仍输出到 `$WORK` 下。`--extract-inno` 必须与 `--pe-work-root` 同用，不能再传 `--extracted`。
-
-```bash
-python3 -IB scripts/make_zed_portable.py \
-  --distro ubuntu-24.04 --confirm-license --installer "$INSTALLER" \
-  --extract-inno --pe-work-root "${PE_WORK_ROOT:?}" --output "${WORK:?}/zed-candidate"
-```
-
-隔离模式需要 Linux x86_64、`/usr/bin/python3.13` 和支持无特权命名空间的 `bwrap`。提取前按[工具锁](lib/zed_extract.json)从 PyPI 获取 Binary Refinery 0.11.3、`pure-magic-rs` 0.6.2 和 `msgpack` 1.2.4，核对长度和 SHA-256 后仅临时展开。也可追加 `--tool-cache DIR`，按锁中原文件名只读使用三个本地归档，缺件或损坏不联网回退。静态解析在断网沙箱中完成，不运行 Windows PE，也不运行或模拟安装脚本。`--pe-work-root` 指向已批准的临时根，脚本在其中创建独立子目录。遇到拦截、身份变化或清理失败时停止，保留证据再核查。
-
-首次锁定时对照 [Binary Refinery 0.11.3](https://github.com/binref/refinery/tree/ccde89b1243990dad071279ffd6dda52efb36095) 来源，814 个库 Python 文件与 PyPI 源码包逐字节一致。本批 Inno Setup 6.4.3 的 10 个程序文件和嵌入条款均与成员锁一致，脚本复现 ZIP 与已审候选逐字节一致。此结果不替代授权或实机启动验证。
-
-### 审核与绑定
-
-1. 两条路线都核对安装包与原始成员，加入 `assets/zed/` 的说明、CRLF 启动器及初始设置，按名称排序、固定时间压缩，再读回检查。复现已审的 1.29.3 ZIP 时，工具按旧成员摘要恢复说明中的原称呼，保持两产品的绑定不变。独立复核 16 个成员：10 个程序文件，`licenses/` 下的 `Zed-Terms.rtf`、`GPL-3.txt`、`Apache-2.0.txt`，以及 `README.md`、`Start-Zed.cmd` 和仅关闭自动更新的初始设置。确认启动目标为 `--wsl debian13-agent /home/agent` 或 `--wsl ubuntu2404-agent /home/agent`。
-2. 运行 `sha256sum "${WORK:?}/zed-candidate/"*.zip`，与对应产品的**独立已审摘要**比较。Ubuntu 另输出 `.review.sha256`，可运行 `(cd -- "${WORK:?}/zed-candidate" && sha256sum -c *.review.sha256)` 检错，不能据此证明来源。不同压缩库可能产生不同整包摘要。制作成功不会更改清单、缓存或交付物。
-3. 整包与绑定一致且获准使用时，只把 ZIP 按原名放入[对应缓存](#发行版参数与候选限制)，不要把审核记录混入 7 件附件。任何不一致都先停止，重新审查来源、许可、完整构建号、程序、文本及设置，不能只改交付清单。
-
-**Ubuntu** 只派生启动器和说明。现有已审 ZIP 内 README 的“未接入部署向导”是候选阶段文字；现在由外层向导绑定，不要改包。若经授权更新，独立复审后维护 `files/zed.ubuntu-24.04.json` 的文件名、整包与两项文本摘要、共享输入及设置摘要，再复核并更新 `lib/windows_assets.py` 中锁文件的字节摘要。运行 `bash build.sh --distro ubuntu-24.04 --check-target --full`，重新装配新副本并执行[两项验收](#ubuntu-完整试装包与复用)。不要向 Debian 换包工具传 Ubuntu ZIP。
-
-**Debian** 仅在同版、成员不变而整包摘要不同的情况下，才使用 `--portable-sha256`。独立复核来源、成员和新摘要后，将未发布交付副本放在 `$WORK/candidate-delivery/`（可从 10 件基础包开始），在其 `files/` 中备齐其余 6 件和候选 ZIP，不要改旧包。先联网预检：
-
-```bash
-python3 -I -B update_packages.py "${WORK:?}/candidate-delivery" \
-  --portable-sha256 '<独立复核的64位小写SHA-256>'
-```
-
-确认只换同版 ZIP 摘要，才在同一命令加 `--apply` 更新源码和该副本，再运行两项 `verify`，按新绑定补齐缓存。缺件、成员变化、默认项或其他版本变动都不能通过这个参数放行。需要升级程序版本时走[常规换包审查](docs/maintainers/WINDOWS-WIZARD.md#维护者更换安装包)，不得把交付盘的摘要直接抄入源码。
+更换附件前阅读[维护者换包说明](docs/maintainers/WINDOWS-WIZARD.md#维护者更换安装包)。更新 Winc 时，`update_packages.py --winc-sha256` 接受独立审核的官方 ZIP SHA-256；先预检，确认后才加 `--apply`。真实部署、导入和注销须分别授权，离线校验不代替实机验收。
 
 ## 版本、缓存和重试
 

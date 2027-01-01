@@ -20,5 +20,5 @@
 - 改模拟菜单：按[交互预览](docs/maintainers/PREVIEW.md)核对模拟边界，不使用真实凭据。改官方模板或升级附件：按[升级维护流程](docs/maintainers/UPGRADE.md#维护升级附件)保留已发布历史，分别复核两个产品的摘要绑定。
 - 改首次登录、密码或用户服务：先读[首次登录与用户配置](docs/INSTANCE.md#首次登录与用户配置)。后台登录不能抢初始化锁；改密后先验证用户服务恢复，再测试重启。
 - 改 Windows 向导、提权或安装判断：先读[部署向导维护要点](docs/maintainers/WINDOWS-WIZARD.md#部署向导维护要点)。保持查看、部署、预览和自动化的权限与副作用分离；已有 WSL 不升级、降级或补写配置。
-- 换 Debian 的 MSI 或 Dashboard：按[更换安装包](docs/maintainers/WINDOWS-WIZARD.md#维护者更换安装包)运行 `update_packages.py`，不用重建 RootFS。该工具仅用于 Debian；共享输入变化后复核 Ubuntu 绑定。两产品完整包都要预备[已审的对应 Zed ZIP](BUILD.md#自行制作同版-zed-便携包)。不要直接信任共享目录中的清单或执行其中的提权代码。
+- 更换 Windows 附件：仅在 Debian Full 候选副本上按[更换安装包](docs/maintainers/WINDOWS-WIZARD.md#维护者更换安装包)运行 `update_packages.py`。更新两产品共用的[官方 Winc ZIP](BUILD.md#从构建结果到-windows-交付包)时独立核验 `--winc-sha256`。共享输入变化后复核两产品的清单、向导和交付说明。不要直接信任共享目录中的清单或执行其中的提权代码。
 - 按[开发验证](docs/maintainers/TESTING.md#开发验证)运行离线回归和受影响入口的语法检查。真实 APT 构建、Windows 安装、Dashboard 导入和 Windows 访问须另获授权，按[最终交付验收](docs/maintainers/TESTING.md#验收最终交付包)分别记录实测条件和未测项。

@@ -6,7 +6,7 @@
 
 本文说明测试会读写哪些数据，不授予操作权限。自动化维护仍须遵守 [AGENTS.md](../../AGENTS.md#母版与交付边界) 的范围和分项授权要求，尤其不能把导入许可视为注销许可。
 
-测试按发行版和 `core`、`agent`、`full` 分别记录；10 件或 17 件是附件规格，不代表档位。`image.py verify` 须传与归档一致的 `--distro` 和 `--profile`，省略档位为 Full。锁定基线的可信摘要、配方失效及调用见[构建指南](../../BUILD.md#锁定系统基线)；静态核验不代替实际构建或实机验收。
+测试按发行版和 `core`、`agent`、`full` 分别记录；10 件或 15 件是附件规格，不代表档位。`image.py verify` 须传与归档一致的 `--distro` 和 `--profile`，省略档位为 Full。锁定基线的可信摘要、配方失效及调用见[构建指南](../../BUILD.md#锁定系统基线)；静态核验不代替实际构建或实机验收。
 
 受限无特权归档路径的[接口和边界](../../BUILD.md#受限无特权归档路径)单独记录：`--seed-sha256` 核对同产品完整 Core 的独立归档摘要；[Debian 瘦种子](PUBLIC-CORE.md)分别用 `--public-release-sha256` 核对登记记录，或用 `--public-seed-sha256` 核对未发布可信种子归档。三者严格互斥，还须核对投影标记、延后项缺席与 Docker 通知。各路径都检查只读缓存和输出档位，再用匹配目标及档位的 `image.py verify`。Full 还须用独立可信的清单摘要执行 `verify-runtime`；核对普通账号、Linux x86_64 和 `libseccomp.so.2`，默认强制 Landlock ABI ≥ 6，失败不自动回退。仅无敏感数据的临时隔离环境可显式选择[例外及代价](PUBLIC-CORE.md#full-从空缓存生成)，仍强制 seccomp。Core、Agent 不接受运行层。运行层校验与归档校验分别记录，不能凭同目录清单建立信任。
 
@@ -68,7 +68,7 @@ bash -n assets/base/wslg-restart
 python3 -B -m unittest discover -s tests -p 'test_preview*.py'
 (
   cd tests || exit 1
-  python3 -B -m unittest test_image.ImageTests.test_document_templates_and_optional_zed \
+  python3 -B -m unittest test_image.ImageTests.test_document_templates_and_optional_winc \
     test_image.ImageTests.test_pack_and_verify_excludes_transient_data \
     test_image.ImageTests.test_ubuntu_pack_verify_and_cross_product \
     test_upgrade_payload.PayloadTests.test_shipped_guide_covers_direct_overwrites
@@ -121,8 +121,8 @@ LIGHTPANDA_DISABLE_TELEMETRY=true lightpanda serve --host 127.0.0.1 --port 9222
 
 以下服务、配置历史和内存项针对 Full。精简档应改验对应档位的首次改密、绑定、系统 Docker 默认状态、命令与组件存在或缺席，以及同发行版同档位升级边界，不将不存在的服务或模板历史作为验收项。分别记录实测条件，不能用 Full 的结果推断其他档位。
 
-1. 按目标用 `image.py verify` 检查 SHA-256、归档结构、模板身份、内置附件和关键配置。17 件完整包还要运行 `lib/windows_assets.py verify`，命令见 [Debian](../../BUILD.md#核对构建结果) 和 [Ubuntu](../../BUILD.md#ubuntu-完整试装包与复用)。两者都不启动 WSL，也不证明应用实际可运行。
-2. 导入会注册新的 WSL 实例并创建虚拟磁盘。用**最终 `.tar.gz`** 在清单指定的 WSL Dashboard 中选择本地 RootFS，换名导入到独立空目录。记录测试实例名和 Dashboard 版本，核对默认用户 `agent`。**在 Dashboard 或 Zed 手动选择测试实例名，不要用向导选 `3` 或双击 `Start-Zed.cmd`**，这两个入口固定指向产品默认实例，可能打开正式实例。
+1. 按目标用 `image.py verify` 检查 SHA-256、归档结构、模板身份、内置附件和关键配置。15 件完整包还要运行 `lib/windows_assets.py verify`，命令见 [Debian](../../BUILD.md#核对构建结果) 和 [Ubuntu](../../BUILD.md#ubuntu-完整试装包与复用)。两者都不启动 WSL，也不证明应用实际可运行。
+2. 导入会注册新的 WSL 实例并创建虚拟磁盘。用**最终 `.tar.gz`** 在清单指定的 WSL Dashboard 中选择本地 RootFS，换名导入到独立空目录。记录测试实例名和 Dashboard 版本，核对默认用户 `agent`。**在 Dashboard 或 Winc 手动选择测试实例名，不要用向导选 `3`**，该入口固定指向产品默认实例，可能打开正式实例。
    对换名副本，先按交付包内 `files/常见问题与排障.md` 的“绑定 Windows 命令”[手动绑定](WINDOWS-WIZARD.md#启动与便携工具)。只改 `$distro`，不改程序路径，不执行源码占位符。确认编辑器后台命令不会触发初始化，再打开测试副本的交互终端，确认直接出现本实例改密提示。检查 `command -v wsl.exe powershell.exe cmd.exe clip.exe explorer.exe` 均指向 `/usr/local/bin/`，终端 `PATH` 未自动追加 Windows 目录。
 3. 在测试副本完成初始化，核对两个账号均已设置密码、重复开终端不再要求改密。**先不要重启**：首次启动时 linger 可能因强制改密而遇到 `224/PAM`。确认改密后 `systemctl is-active user@1000.service` 和 `systemctl --user is-active paseo.service magpie-windows-web.service` 均返回 `active`，并检查本机服务端口。再仅重启**该副本**，复查服务。以 `agent` 执行 `sudo -k` 后 `sudo -n true` 应拒绝，`sudo whoami` 使用 `agent` 密码应输出 `root`；最后执行 `sudo -k`。确认 `id -nG` 包含 `sudo`、不含 `docker`。
    确认出厂插件全关；首次向导第四步默认全选四款 Magpie 插件，Better Paseo 的 `[y/N]` 回车保持关闭。分别验证改选、取消及配置中心选项 `7` 的保存、重启与仅保存路径。确认 Paseo 和 Magpie 用户服务启动，Windows `localhost:6768` 和 `localhost:3431` 认证访问正常。明确启用 Better Paseo 后确认其已运行，检查 Tasks 看板、时间线与代码高亮；在 Magpie 中确认选中的社区插件加载且供应商账号均未登录。检查首次完成与再次登录的凭据展示边界，不留存凭据输出。确认容器服务没有自动启动，并用最小测试核对 runtime 和默认 DNS。
@@ -130,5 +130,5 @@ LIGHTPANDA_DISABLE_TELEMETRY=true lightpanda serve --host 127.0.0.1 --port 9222
    在改密后及冷启动后对照 `just -g memory limits`、`status`、`top` 和 `/proc/<PID>/cgroup`，核对三项服务与外部端点的归属、祖先委派、`memory.high`、`memory.swap.max` 和 `memory.max`。两档切换、单项覆盖和双项重置会写入限额配置，只在测试副本中验证。保存时已有会话应保持；检查无 Swap 或接口缺失时的提示。只读快照及离线测试不能证明高负载下的响应性。
 4. 检查初次设置仅出现一次，`git -C ~/.local/share/chezmoi remote` 初始为空；验证默认无代理、跳过选装、再次进入配置中心和取消恢复。真实代理、订阅和 CLI 登录会联网，可能留下订阅内容与登录凭据。单独使用测试账号验证，不记录密钥；确认切回无代理后新终端及新启动的用户服务不再使用旧地址。
    验收 Full 的 WSLg 和中文输入法时，仅在获准联网及安装软件的测试副本临时运行 `sudo apt install mousepad`，并按配置中心安装 Fcitx5 + Rime。以 `just -g config run mousepad` 打开，按 `Ctrl+Space` 切换，用 `nihao` 验证能提交“你好”。再运行 `just -g recover wslg check`；`just -g recover wslg restart` 会断开**所有发行版**的 WSLg 窗口，须另获该操作授权并先保存所有图形工作，重启后手动重开应用。记录实际结果；用完仅在已获注销授权时随测试副本销毁，不回收入母版或正式交付。未获权限则跳过并记录，不能凭模拟结果报告实机通过。
-5. **注销会永久删除该实例的数据，不是默认清理步骤。** 先保存必要数据并复核注册名和磁盘位置；只有明确允许注销该测试副本时才执行。不要重新封包已初始化的实例。按[交付目录](../../BUILD.md#核对构建结果)核对原归档、两个启动脚本、升级附件、两份清单和四份用户文档。提供离线安装和自动打开 Dashboard 时，一并核对清单列出的 MSI 与 ZIP。提供 Zed 时还要核对配套的 Linux 服务端压缩包。
+5. **注销会永久删除该实例的数据，不是默认清理步骤。** 先保存必要数据并复核注册名和磁盘位置；只有明确允许注销该测试副本时才执行。不要重新封包已初始化的实例。按[交付目录](../../BUILD.md#核对构建结果)核对原归档、两个启动脚本、升级附件、两份清单和四份用户文档。提供离线安装和自动打开 Dashboard 时，一并核对清单列出的 MSI 与 ZIP。提供 Winc 时核对官方 ZIP 及清单成员。
 6. 向导选项 `5` 的探测可能启动目标实例，确认升级会写入系统文件和配置历史。单独使用已备份的旧版测试副本，核对选中目标和计划、取消后文件不变、升级前后服务的实际运行状态、导航与再次检查。确认未升级其他同机实例、未改个人配置或重启服务。用户管理器下次加载后的实际限额和共享行为单独验收。

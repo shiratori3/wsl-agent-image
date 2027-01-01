@@ -13,7 +13,7 @@
 本项目不对外分发预构建整包。现有制品的试装范围如下，不限制 Apache-2.0 授予的源码和文件使用、修改及再分发权利。
 
 - **Debian 13**：仅限原有内部试装，不转发整包或使用过的便携目录。
-- **Ubuntu 24.04**：仅限原有内部试装许可指定的本人使用，不得分发。该限制也适用于已核验的 Ubuntu Zed 便携包。
+- **Ubuntu 24.04**：仅限原有内部试装许可指定的本人使用，不得分发。该限制不等于第三方附件的许可结论。
 
 [Debian 13 公开分发审核](docs/maintainers/audit/debian-core.md)记录系统包、应用原件与待核事项；配套[源码 Release](https://github.com/shiratori3/wsl-agent-image/releases/tag/debian13-sources-4ec0643d6432)已公开并有历史匿名回读记录。已公开登记的 Debian 瘦种子不含应用运行树或 Lightpanda，并非私有 Full 或完整 Core；普通用户可按[补齐缓存并离线装配](docs/maintainers/PUBLIC-CORE.md#补齐缓存并离线装配)准备所选材料并生成原有三档。公开范围不扩展至装配后的整包。
 
@@ -70,7 +70,7 @@ WSLg 脚本仅供手动恢复，默认不发信号。应用前保存工作，所
 ### 源码与模板
 
 - [出厂模板记录](assets/setup/official-templates.json)用于旧实例升级。基线有五版模板差异和三版旧 Zsh 配置，已用原导出逻辑在内存中重算，逐字节一致，SHA-256 为 `544b0a5b11290aba5db1c67e6856795900f38856d40b9e38dc375247f964c8f0`。其中的标识和文本不是源码仓库历史。保留这些数据是为了识别旧版与本地修改；不得从已登录实例收集模板。
-- `assets/base/p10k.zsh`、`zshrc` 和 `zsh/90.theme.zshrc` 是主题配置与加载逻辑，不是 zinit、Powerlevel10k 完整源码。`assets/setup/clash-bridge.sh` 与 `clash_install.py` 适配并在安装时调整锁定的 `wnlen/clash-for-linux` 脚本。`lib/zed_extract_worker.py` 使用外部 Binary Refinery 接口。`lib/official_history.py`、`lib/upgrade_init.py` 处理 Git 格式。离线检查未发现明显的整套第三方源码拷贝，未与上游逐行比对；公开前仍需确认原创、改编和署名范围。
+- `assets/base/p10k.zsh`、`zshrc` 和 `zsh/90.theme.zshrc` 是主题配置与加载逻辑，不是 zinit、Powerlevel10k 完整源码。`assets/setup/clash-bridge.sh` 与 `clash_install.py` 适配并在安装时调整锁定的 `wnlen/clash-for-linux` 脚本。`lib/official_history.py`、`lib/upgrade_init.py` 处理 Git 格式。离线检查未发现明显的整套第三方源码拷贝，未与上游逐行比对；公开前仍需确认原创、改编和署名范围。
 - `files/` 只有附件清单。源码树不附带操作系统归档、安装器、插件运行树、技能包、模型、个人配置或第三方许可证归档。清单列出的版本、许可字段和摘要不等于已经核验许可正文。
 
 ## 构建输入与分发前复核
@@ -83,7 +83,7 @@ WSLg 脚本仅供手动恢复，默认不发信号。应用前保存工作，所
 | CLI、代理和数据 | [组件说明](COMPONENTS.md)和 [组件锁](components.lock.json)记录 Codex、AGY、Mihomo、Zashboard、Clash、yq、subconverter 等。已核对 Antigravity 附加条款和 Google 通用条款：第三方界面可通过 ACP 等受支持接口调用未修改的 AGY 官方程序。本项目未获得复制与再分发授权，不能以原样打包代替授权。核对 GPL 组件完整对应源码、构建依赖、提供方式及 GEO 数据各上游条款。 |
 | 应用、模型与插件 | [制品说明](assets/apps/README.md)和 [输入工具](lib/app_inputs.py)记录来源。保留 Paseo、Better Paseo、Magpie、DSH、模型和插件各自的通知及许可。按 [npm 锁](lib/app-locks/) 逐包核查，包括 LibreOffice Kit 的 MPL、libvips 的 LGPL 和 Claude Agent SDK 的专门条款。Better Paseo 是非沙箱插件，不应把许可核验当作运行安全保证。 |
 | 技能 | [技能锁](assets/apps/magpie-skills.lock.json)中 28 项均选入内部镜像：16 项 Apache-2.0、11 项 MIT、1 项 `NOASSERTION`（`doc-coauthoring`）。须补核最后一项授权，以及字体、XML Schema 等内嵌资产的许可。 |
-| Windows 与 Zed | [附件清单](files/packages.json)、[Ubuntu Zed 清单](files/zed.ubuntu-24.04.json)和[构建指南](BUILD.md)列出输入。核对 Dashboard 的 GPL 对应源码、WSL MSI、Terminal、Zed 安装包、服务端及所有附带组件。重封装不额外授予分发权；已核验的 Ubuntu 便携包见[试装范围](#预构建制品的试装范围)。 |
-| 构建工具 | [Ubuntu 工具锁](lib/noble_tools.py)记录 just 与 dust 的程序和许可摘要。[提取工具锁](lib/zed_extract.json)列出构建时使用的工具，未逐项登记许可；本次未下载核对，不能据此认定可把工具随包提供。 |
+| Windows 与 Winc | [附件清单](files/packages.json)和[构建指南](BUILD.md#从构建结果到-windows-交付包)列出输入。个人自用采用 [Winc 0.4.408](https://github.com/DEEIX-AI/Winc/tree/v0.4.408) 官方原包（GPL-3.0-or-later）。若对外分发含 Winc 的包，须保留许可和版权通知，按 GPL 提供完整对应源码，并分别核对 Dashboard、WSL MSI、Terminal 和附带组件的许可。 |
+| 构建工具 | [Ubuntu 工具锁](lib/noble_tools.py)记录 just 与 dust 的程序和许可摘要。 |
 
 公开源码前逐项核对来源未决的文件、改编部分及署名。对尚未核清的内容，应先补齐授权或合规材料，再决定是否纳入拟分发的制品。**未核实不等于一律禁止，也不表示已有分发权。**

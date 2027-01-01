@@ -8,7 +8,7 @@
 
 项目目录名不决定实例身份。`build.sh` 从首参数选择目标，默认 `debian-13`；`lib/targets.py` 给出跨阶段的产品名、运行时路径、标记与锁文件约定。系统层按该选择检查 OS 和架构，使用各自的 APT 源、签名信任根及独立缓存。应用层再次核对 OS 和用户。`image.py` 使用同一目标核对归档、展开向导和说明、绑定升级程序；目标不是从待验归档名猜测的。
 
-下图和后续既有运维示例对应 Debian 13 Full，除非另有说明。Ubuntu 24.04 的 `ubuntu2404-agent` 有独立的基础归档、系统锁、静态工具锁和缓存。内部 `audit-noble` 和正式 `locked` 阶段在私有 staging 中验证系统包、工具和应用装配，再由 `team.py` 安装相应档位配置并以普通用户检查 `just -g` 导航。前者不写产品标记、不封包；后者成功收尾才写标记，供锁定复现时封包和验收。Ubuntu 不开放滚动构建，不能切换到 Debian 的基础镜像或锁；[17 件内部试装包](BUILD.md#ubuntu-完整试装包与复用)使用独立的 Ubuntu 便携 Zed 绑定。
+下图和后续既有运维示例对应 Debian 13 Full，除非另有说明。Ubuntu 24.04 的 `ubuntu2404-agent` 有独立的基础归档、系统锁、静态工具锁和缓存。内部 `audit-noble` 和正式 `locked` 阶段在私有 staging 中验证系统包、工具和应用装配，再由 `team.py` 安装相应档位配置并以普通用户检查 `just -g` 导航。前者不写产品标记、不封包；后者成功收尾才写标记，供锁定复现时封包和验收。Ubuntu 不开放滚动构建，不能切换到 Debian 的基础镜像或锁；[15 件内部试装包](BUILD.md#ubuntu-完整试装包与复用)与 Debian 共用 Winc 便携包绑定。
 
 两产品三档均按锁装配 Lightpanda 1.0.11（AGPL-3.0），不放入公开瘦种子。[断网 Core 客体](docs/maintainers/TESTING.md#断网-core-浏览器功能验收)已验证版本、回环页与 Playwright CDP，真实 WSL 环境尚未实测。母版不预装 GUI 或 Chromium，Windows 宿主浏览器可通过 localhost 和 F12 调试，见[操作及验证边界](docs/INSTANCE.md#浏览器调试)。旧归档和已导入实例不会自动改变。
 
@@ -40,7 +40,7 @@ flowchart TD
 
 图中构建流程对应 `build.sh --reproduce`，输出 10 件基础文件。宿主 Docker 提供构建环境，交付物是 WSL RootFS，不是 Docker 镜像。Dashboard 负责导入；向导负责准备 Windows 环境和启动入口。用户也可以只选 `4` 解压工具，不经过导入流程。
 
-`--reproduce-full` 在 Linux 应用构建前用独立容器准备 7 件附件。6 件可按锁下载；第七件必须是[单独制作并审核](BUILD.md#自行制作同版-zed-便携包)的目标产品 Zed 便携 ZIP。`--windows-offline` 只让这个准备容器断网。断网装配阶段将附件附加到基础包并检查最终 17 件。Ubuntu 也可以用 `image.py reuse` 核验并复制可信归档，从当前源码生成 10 件基础包，再用 `lib/windows_assets.py attach` 补齐；这条路径不重建或更新归档内容。
+`--reproduce-full` 在 Linux 构建前准备 5 件官方附件，并在装配后检查 15 件完整包。Ubuntu 也可用 `image.py reuse` 核验可信归档、生成 10 件基础包并补齐附件，不重建归档。
 
 ## 构建侧：哪些输入决定镜像内容
 
@@ -62,7 +62,7 @@ flowchart TD
 | --- | --- | --- |
 | 应用配置（Profile） | RootFS 实际带哪些应用、配置和选装材料 | `core` 保留 Shell 和通用语言工具；`agent` 增加独立 OpenCode、RTK 和离线 Codex 选装；`full` 为兼容默认配置。精简档不含 Paseo、Magpie、Mihomo、共享服务或官方模板历史。 |
 | 实例选装与启用 | 已导入的副本安装或启动什么 | 只可选装该档位已带的材料；跳过安装不会缩小归档。Full 包含 Codex、AGY、Mihomo 等材料；预装插件出厂全关，首次向导第四步默认选中四款 Magpie 插件，Better Paseo 默认关闭。 |
-| Windows 交付规格 | 归档外带哪些文件 | 10 件基础包不是 Core，17 件完整包也不代表另一套 Linux 应用。Zed 是可选启动入口，但当前完整包仍须配齐对应产品的附件。 |
+| Windows 交付规格 | 归档外带哪些文件 | 10 件基础包不是 Core，15 件完整包也不代表另一套 Linux 应用。Winc 是可选启动入口，但当前完整包仍须配齐对应产品的附件。 |
 | 构建后端 | 如何装配和验证同一份内容 | 默认锁定复现使用宿主 Docker；另有[受限的无特权归档装配](BUILD.md#受限无特权归档路径)，不改变镜像内 Docker 的预装策略。 |
 
 **内部基线不是 Core 产品。** 已有按发行版生成、核验和消费锁定系统基线的接口，绑定基础归档、系统锁和配方，使用独立可信摘要；详见[锁定系统基线](BUILD.md#锁定系统基线)。它与 Debian 的滚动系统缓存、Ubuntu `reuse` 的最终母版均独立。应用输入由 `lib/profiles.py` 按档位选择，缺少未选组件不应迫使获取它们；各档仍需装配、保留首次登录引导并分别验收。
@@ -82,9 +82,9 @@ flowchart TD
 ## 交付侧：什么可以分开更新
 
 - **Linux 母版**：`files/debian13-agent.tar.gz` 是导入源，不是运行中的磁盘。每次导入都生成独立实例。不要把已登录、已配置或用于验收的实例导出为下一版母版。
-- **Linux 选装源**：`lib/team.py` 按[组件锁](components.lock.json)和档位装入 RootFS，用户按需选装；Core 不带这些选装源，Agent 仅带 Codex，Full 带完整选装源。它们不计入 7 件 Windows 向导附件。
+- **Linux 选装源**：`lib/team.py` 按[组件锁](components.lock.json)和档位装入 RootFS，用户按需选装；Core 不带这些选装源，Agent 仅带 Codex，Full 带完整选装源。它们不计入 5 件 Windows 向导附件。
 - **Windows 向导**：[BAT](Prepare-WSL.bat) 只启动同目录的 [PowerShell 脚本](Prepare-WSL.ps1)。菜单和用户配置留在原窗口；查询组件、安装、启动 `vmcompute` 等需要权限的动作按需单独请求 UAC。选 `1` 只检查，选 `2` 会在打开 Dashboard 前确认主机计算服务运行。
-- **附件**：交付的 `files/packages.json` 存放版本和摘要，PowerShell 脚本绑定其 SHA-256。Debian 使用源码 [packages.json](files/packages.json)；Ubuntu 在此基础上合入独立已审的 [Zed 增量](files/zed.ubuntu-24.04.json)生成统一清单。MSI、Dashboard、Zed 和 Windows Terminal 附件不在 Linux 母版中。选 `4` 与正常部署、启动流程复用脚本旁的便携目录。在线 [update_packages.py](update_packages.py) 换包仅限 Debian，不能只改 JSON。
+- **附件**：两产品共用 `files/packages.json` 的 Winc 绑定，向导绑定清单 SHA-256。MSI、Dashboard、Winc 和 Windows Terminal 不在 Linux 母版中。选 `4` 与正常部署、启动流程复用便携目录。更新 Winc 时使用独立审核的摘要，见[换包流程](docs/maintainers/WINDOWS-WIZARD.md#维护者更换安装包)。
 - **命令升级附件**：Full 的[生成器](lib/upgrade_payload.py)包含 13 个专属系统组件、18 对配置和公开模板 Bundle；Core、Agent 则只更新精简系统命令。附件按发行版与档位绑定，选项 `5` 向所选实例传输已校验字节；详见[升级约束](docs/maintainers/UPGRADE.md#精简档升级)。
 - **Shell 拆分**：旧提交不补写 Zsh；旧出厂摘要与独立模板匹配后，先装片段再切换 `.zshrc`。原内联片段由新入口按阶段启用，旧入口的通配遍历不会执行其功能。[加载与恢复](docs/INSTANCE.md#zsh-分段与按文件恢复)区分固定的交互逻辑、用户配置目录和依赖 Zinit 的主题。`99.local.sh` 仅由用户维护。
 - **配置和历史**：`stable` 是本地工作分支，`latest` 是独立的官方模板分支。升级不在用户仓库运行 Git。[策略](lib/upgrade_policy.py)以系统保管的上次官方快照为基线，分别合并来源和活动文件，不从用户仓库提取可信输入。先发布业务文件，再发布对象、引用，复验后更新系统 Bundle。中断时按私有事务记录验证连续进度，详见[恢复边界](docs/maintainers/UPGRADE.md#旧实例离线升级命令)。

@@ -6,7 +6,7 @@
 
 ## 档位与实例命令
 
-除本节及明确说明外，本文配置中心、服务、凭据、历史、恢复和内存命令均针对 **Full**，不适用于 `core` 或 `agent` 精简档。档位由构建时选择，10 件或 17 件只表示 Windows 附件规格。各档都保留首次设置 `root`、`agent` 密码、Windows 命令绑定、Shell 和通用语言工具；系统 Docker 不自启，`agent` 不加入 docker 组。
+除本节及明确说明外，本文配置中心、服务、凭据、历史、恢复和内存命令均针对 **Full**，不适用于 `core` 或 `agent` 精简档。档位由构建时选择，10 件或 15 件只表示 Windows 附件规格。各档都保留首次设置 `root`、`agent` 密码、Windows 命令绑定、Shell 和通用语言工具；系统 Docker 不自启，`agent` 不加入 docker 组。
 
 精简档使用独立的 `just -g` 入口；以普通 `agent` 运行 `just -g list` 查看本版命令，`just -g init` 继续首次设置，`just -g setup` 配置可选项。`agent` 档另带独立 OpenCode、RTK 和离线 Codex 选装；`core` 不带这些组件。精简档不带 Paseo、Magpie、Mihomo、共享服务、官方模板历史或统一服务凭据；具体流程以随包精简说明为准。更多选材及构建边界见[架构](../ARCHITECTURE.md#系统基线与应用配置的边界)，选项 `5` 的差异见[精简档升级](maintainers/UPGRADE.md#精简档升级)。
 
@@ -112,7 +112,7 @@ Paseo 0.22.4 支持发现同用户的 OpenCode 2.6.7，无需另装 SDK。账号
 
 ## 可选组件与实例配置
 
-**新版交付目录没有 `files/optional/` 是正常的。** 10 件和 17 件两种包都把 Linux 选装源放在 RootFS 内：Debian 为 `/usr/local/share/debian13-agent/optional/`，Ubuntu 为 `/usr/local/share/ubuntu2404-agent/optional/`。导入后用 `just -g setup` 选装，不必访问 Windows 交付盘。安装源已内置不代表已启用，也不代表账号登录、模型或订阅可离线使用。
+**新版交付目录没有 `files/optional/` 是正常的。** 10 件和 15 件两种包都把 Linux 选装源放在 RootFS 内：Debian 为 `/usr/local/share/debian13-agent/optional/`，Ubuntu 为 `/usr/local/share/ubuntu2404-agent/optional/`。导入后用 `just -g setup` 选装，不必访问 Windows 交付盘。安装源已内置不代表已启用，也不代表账号登录、模型或订阅可离线使用。
 
 旧目录中的 `codex`、`agy_cli_linux_x64.tar.gz`、`mihomo`、`zashboard.zip` 和六份许可、声明及源码材料均已内置。另有 13 件 [Clash for Linux 离线附件](../COMPONENTS.md#clash-for-linux-离线附件)，共 23 件。校验依据是[组件锁](../components.lock.json)，不是 Windows 的 `packages.json` 或旧目录的 `SHA256SUMS.txt`。内置文件损坏时按同版可信归档恢复，不要把旧目录补进新交付包。升级这些安装源需要更新锁和 RootFS，不能靠选项 `5` 或换 Windows 附件完成。
 
@@ -173,7 +173,7 @@ just -g memory reset       # 清除两项个人覆盖，恢复自动分档；aut
 
 **保存不主动重载、重启或迁移进程。** 用户管理器下次启动或重载时重新计算，其他操作引发的用户单元重载也可能使设置提前生效。新开终端不等于冷启动。请先保存工作、协调正在使用服务的会话；如需重启，仅针对本实例，之后用 `status` 核对内核实际值。调整 Windows 配额后需等共享 VM 真正采用新容量。已有实例不会因仓库更新自动获得这些入口。
 
-范围包括本镜像用户单元启动的 Paseo、按需启动的共享 OpenCode、Magpie 和仍在各自组中的后代，包括直接派生的本地工具和内置终端。不提供任务级隔离，也不保证 Paseo 主进程优先。外部启动后借用的 OpenCode 不迁组，不能假定 Zed、普通终端、容器或远端 MCP 受控。`top` 中服务缺失可能是未启动或在组外。首次设置保留限时只读检查，正常时不输出；读不到控制文件、偏好异常、限额不匹配或超时时提示复查，不阻塞初始化。
+范围包括本镜像用户单元启动的 Paseo、按需启动的共享 OpenCode、Magpie 和仍在各自组中的后代，包括直接派生的本地工具和内置终端。不提供任务级隔离，也不保证 Paseo 主进程优先。外部启动后借用的 OpenCode 不迁组，不能假定 Winc、普通终端、容器或远端 MCP 受控。`top` 中服务缺失可能是未启动或在组外。首次设置保留限时只读检查，正常时不输出；读不到控制文件、偏好异常、限额不匹配或超时时提示复查，不阻塞初始化。
 
 ### 实例常用命令
 

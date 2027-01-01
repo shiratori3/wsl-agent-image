@@ -27,21 +27,21 @@ just preview wsl -Scenario Multiple
 
 例如 8 GiB 会提示不建议启用 WSL，继续时默认内存 / Swap 为 4 / 1 GiB；16 GiB 默认 6 / 1 GiB，填写 `3` 可体验大额 Swap 提醒；24、32、64 GiB 分别默认 12 / 2、16 / 2、32 / 4 GiB。用 `-MemoryGiB 3` 选 `1` 看低配建议，选 `2` 会在模拟平台检查后、选择安装来源前停止。加 `-Scenario Ready` 可验证已有 WSL 不补写配置。PowerShell 回放时 `ask` 还会消耗首条答案。
 
-也可以先选 `4 → 1` 或 `4 → 2` 模拟单独部署 Dashboard 或 Zed。此时按回车只返回主菜单，不模拟导入。再走 `2` 或 `3 → 3` 可查看同一目录的复用效果。
+也可以先选 `4 → 1` 或 `4 → 2` 模拟单独部署 Dashboard 或 Winc。此时按回车只返回主菜单，不模拟导入。再走 `2` 或 `3 → 3` 可查看同一目录的复用效果。
 
 **模拟 Dashboard 成功打开后，按回车表示已在 Dashboard 中手动导入 `debian13-agent`，并返回主菜单。** 接着选 `3` 就能选择启动方式，无需重开预览。输入 `Q` 直接退出，不模拟导入。重新运行会重置本轮状态。真实部署仍需在 Dashboard 中手动导入，单按回车不会创建实例。
 
 - `-Scenario Ready`：WSL 已安装、`vmcompute` 已停止、还没导入实例。选 `1` 只查看，选 `2` 模拟启动服务并复查，再按回车模拟导入。返回菜单选 `1` 可看到服务已运行，选 `3` 体验启动。
-- `-Scenario Imported`：已导入 `debian13-agent`。选 `3` 后可分别体验当前窗口、Windows Terminal 和 Zed 的启动流程。首次启动模拟绑定 Windows 命令，后续启动模拟复核；重新运行预览会重置状态。
+- `-Scenario Imported`：已导入 `debian13-agent`。选 `3` 后可分别体验当前窗口、Windows Terminal 和 Winc 的启动流程。首次启动模拟绑定 Windows 命令，后续启动模拟复核；重新运行预览会重置状态。
 - `-Scenario Multiple`：选 `5`，指定第二个实例，核对计划后按 `Y`，再选同一实例验证无需升级。`Resume`、`CleanupOnly`、`Current` 分别演练中断续升、只剩事务清理和已是新版。`-Fail Zshrc` 和 `-Fail ZshrcSource` 分别演练活动入口和来源冲突。还可加 `-Fail Baseline`、`Dependency`、`Branch`、`Merge`、`Pending`、`Unsupported`、`Conflict`、`Changed`、`Rollback` 或 `Cleanup` 演练拒绝与恢复。`-Scenario LongName` 和 `-Scenario Imported -Fail LongConflict` 用于核对长名称和长路径换行。均不访问真实发行版。
 - `-Scenario Init`、`InitResume`、`InitCleanupOnly` 分别演练建立本地历史、中断续升和只清理遗留事务；`-Fail Source`、`Repository`、`Missing` 分别演练来源不安全、仓库不适合自动建库和旧配置缺失。均为模拟，不检查真实实例。
 - `-Scenario Imported -Fail Aliases`：演练新增官方 `50.aliases.sh` 与本地同名普通文件内容不同（`MERGE`），不是文件状态检查失败（`CONFLICT`）。`-Scenario PrefixCollision`、`-Scenario SlowProbe` 分别模拟版本短前缀相同、检查时间较长。预览复用正式提示和协议解析，实例、用时、文件数和合并统计均为模拟值，不能据此推断实际改动数。
 - `-Scenario Imported -Fail Cleanup`：模拟新版已生效但待决记录未清掉。同一轮预览里再次检查该实例，可看到待写 0 个文件的清理计划。此时版本和合并统计来自原计划，并非又合并了一遍。真实清理失败时先保留现场，请维护者核对，不要照演练重试。
-- `-Fail Uac`：模拟取消授权。`-Fail Restart` 模拟安装后需重启。另可用 `-Scenario Ready -Fail Dashboard` 或 `-Scenario Imported -Fail Zed` 查看对应失败提示。
+- `-Fail Uac`：模拟取消授权。`-Fail Restart` 模拟安装后需重启。另可用 `-Scenario Ready -Fail Dashboard` 或 `-Scenario Imported -Fail Winc` 查看对应失败提示。
 - `-Scenario Ready -Fail Vmcompute`：模拟虚拟机平台已启用、WSL 服务正在运行，但找不到主机计算服务。选 `1` 查看诊断，再选 `2` 确认向导停在导入前。省略 `-Scenario Ready` 可演练首次安装后的同一故障。
 - `-Scenario Ready -Fail VmcomputeDenied`：模拟尝试启动时被拒绝访问。换用 `-Fail VmcomputeDisabled` 或 `-Fail VmcomputeUnknown`，分别模拟服务被禁用和无法查询，两者都不尝试启动。
 
-在 PowerShell 中也可以传入答案自动回放，空字符串表示回车。例如，用默认安装来源和资源配置完成部署、模拟导入，再选 Zed：
+在 PowerShell 中也可以传入答案自动回放，空字符串表示回车。例如，用默认安装来源和资源配置完成部署、模拟导入，再选 Winc：
 
 ```powershell
 & ./scripts/preview.ps1 -Answers '2','','','','','y','','3','3','q'

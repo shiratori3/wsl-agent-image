@@ -52,7 +52,7 @@
 
 建议用普通权限运行向导和 Dashboard。如果当前会话中的 Dashboard 已以管理员身份运行且不在前台，普通权限向导会为唤回该窗口单独申请一次 UAC。授权后按管理员窗口提示回车。此操作不提升整个向导，不安装组件，也不以管理员身份启动另一份 Dashboard。取消授权时，可直接从系统托盘打开原窗口。
 
-向导按提示长度留出阅读时间：Dashboard 为 2–4 秒，组件检查和安装的 UAC 为 4–20 秒。启动 Terminal 或 Zed 只等 1–3 秒，当前窗口进入 Debian 不倒计时。长时间没有操作（约 30 秒）后需要你接手时，向导会在终端显示下一步，优先尝试一条 Windows 原生通知，发送失败时尝试一次系统提示音。此时自动切换窗口前另留 5 秒返回时间。勿扰模式可能隐藏通知，请以终端提示为准。预览和自动化不发送提醒，也不增加阅读等待。
+向导按提示长度留出阅读时间：Dashboard 为 2–4 秒，组件检查和安装的 UAC 为 4–20 秒。启动 Terminal 或 Winc 只等 1–3 秒，当前窗口进入 Debian 不倒计时。长时间没有操作（约 30 秒）后需要你接手时，向导会在终端显示下一步，优先尝试一条 Windows 原生通知，发送失败时尝试一次系统提示音。此时自动切换窗口前另留 5 秒返回时间。勿扰模式可能隐藏通知，请以终端提示为准。预览和自动化不发送提醒，也不增加阅读等待。
 
 ### 启动与便携工具
 
@@ -66,16 +66,16 @@
 
 1. **PowerShell**：当前控制台直接进入 `wsl.exe -d debian13-agent --cd /home/agent`，输入 `exit` 返回向导。
 2. **Windows Terminal**：用 `wt.exe` 在新窗口运行同一命令。缺少入口时，按提示核对安装包并手动安装，或先用 PowerShell。
-3. **Zed**：校验便携 ZIP，解压或复用脚本旁的 `Zed-<版本>-Portable-x64`，保留 `data`。向导以 `agent` 身份在 `/home/agent/.zed_server` 补齐对应版本的 Linux 服务端，再用 `bin\zed.exe --user-data-dir "<解压目录>\data" --wsl debian13-agent /home/agent` 打开工作区。打开内置终端才开始首次设置。
+3. **Winc**：校验并解压或复用 `Winc-0.4.408-windows-x64-portable`。首次创建 `data/config.json` 空对象，复用时不覆盖；以 `--launcher --wsl <发行版> /home/agent/` 打开。默认由 Winc 将内置 `winc-server-Linux-x86_64` 自动部署至 `~/.winc-server`，无需预装。此流程尚未实机验证。
 
-建议首次用 `3 → 1` 完成初始化。首次用 Zed 时选 **`3 → 3`**，之后相同构建的 Zed 也可以直接通过 **Remote Projects → Add WSL Distro** 连接。服务端不在 RootFS 中。跳过向导、缺少服务端附件或使用其他构建时，Zed 可能仍需联网下载。已存在且校验通过的服务端会复用，同名冲突不覆盖。
+建议首次用 `3 → 1` 完成初始化；`3 → 3` 启动 Winc 后也可在内置终端完成设置。
 
-选项 **4 部署 WSL 工具** 只准备选定的便携程序，不检查或安装 WSL，不申请 UAC，不打开窗口，也不安装 Zed 的 Linux 服务端。无需提供 RootFS；保留脚本及 `files` 下的绑定清单和所选 ZIP。选择前确保脚本放在个人可写的可信目录中。输入 `0` 或直接回车返回主菜单，输入 `Q` 退出向导。
+选项 **4 部署 WSL 工具** 只准备选定的便携程序，不检查或安装 WSL，不申请 UAC，不打开窗口，也不安装 Winc 的 Linux 服务端。无需提供 RootFS；保留脚本及 `files` 下的绑定清单和所选 ZIP。选择前确保脚本放在个人可写的可信目录中。输入 `0` 或直接回车返回主菜单，输入 `Q` 退出向导。
 
 - `4 → 1`：在脚本旁的 `Dashboard-<版本>` 中双击 `WSLDashboard.<版本>.Portable.x64.exe`。
-- `4 → 2`：在脚本旁的 `Zed-<版本>-Portable-x64` 中双击 `Start-Zed.cmd`，连接已导入的实例。直接双击 `Zed.exe` 不会传入便携数据目录与 WSL 目标。
+- `4 → 2`：只准备 Winc 便携目录，不启动程序。
 
-选项 `2` 和 `3 → 3` 仍会按需解压并打开程序，无需提前选 `4`。再次使用向导时仍会校验原 ZIP 和程序。旧版 `%LOCALAPPDATA%\Debian13-Agent` 下的文件不会迁移或删除。便携 Zed 的 `data` 可能包含个人数据，不要将已使用的目录当成交付包分发。
+选项 `2` 和 `3 → 3` 仍会按需解压并打开程序，无需提前选 `4`。再次使用向导时仍会校验原 ZIP 和程序。旧版 `%LOCALAPPDATA%\Debian13-Agent` 下的文件不会迁移或删除。便携 Winc 的 `data` 可能包含个人数据，不要将已使用的目录当成交付包分发。
 
 选项 `5` 的覆盖范围、冲突处理和中断恢复见[旧实例离线升级](UPGRADE.md)。资源建议和 `.wslconfig` 的作用范围见[Windows 资源与网络](../INSTANCE.md#windows-资源与网络)。
 
@@ -100,9 +100,9 @@ python3 -B -m unittest discover -s tests -p 'test_prepare_wsl_build.py'
 - **区分已安装和已就绪。** 普通权限可以查询服务、程序和内核版本。先确认现代 WSL 服务和随附内核存在，再调用 `--version`，避免未安装的机器弹出安装引导。未查虚拟机平台不等于平台已禁用；取消 UAC 时保留已有结论，不继续安装、写配置或打开 Dashboard。
 - **跨版本验收提权窗口。** 即使从 PowerShell 7 启动，提升侧也用系统 Windows PowerShell 5.1。普通交互窗口先说明原因，从最后一行提示显示后开始计算阅读时间，再申请 UAC。关闭模块自动加载后，先导入系统 `Microsoft.PowerShell.Utility`，再导入 `Dism`，否则 `Set-Alias` 可能不可用。保留脚本的 UTF-8 BOM；测试 `wsl.exe` 重定向输出时包含以“用法”开头、无 BOM 的 UTF-16LE 字节，不能只看第二个字节是否为零。
 - **区分提醒和确认。** 长任务结束后，由等待用户操作的那个窗口提醒一次。管理员窗口仍要等回车，返回向导时不能把这段等待算作另一项长任务。通知正文不放本机路径或用户输入。测试时模拟发送成功、失败和超时，不向桌面发送真实通知。
-- **选项 3 先检查，再问启动方式。** 分别模拟未安装 WSL、查询失败、没有目标实例和仅有近似名称。验证这些路径直接显示结果，不读取启动方式，也不解压 Zed。再模拟菜单显示后目标消失，确认不会改启其他发行版。验证取消时不绑定、绑定失败不继续启动，三个启动方式都在进入实例前完成绑定或复核。区分旧镜像没有绑定程序与 `wsl.exe` 本身执行失败。
+- **选项 3 先检查，再问启动方式。** 分别模拟未安装 WSL、查询失败、没有目标实例和仅有近似名称。验证这些路径直接显示结果，不读取启动方式，也不解压 Winc。再模拟菜单显示后目标消失，确认不会改启其他发行版。验证取消时不绑定、绑定失败不继续启动，三个启动方式都在进入实例前完成绑定或复核。区分旧镜像没有绑定程序与 `wsl.exe` 本身执行失败。
 - **区分挂载变化和入口损坏。** 绑定程序会核对五个 Linux 入口及 Windows 目标。共用链接 `/etc/debian13-agent-windows-root` 和同目录下的 `.debian13-agent-windows-root.<inode>` 是同一个符号链接的两个硬链接，用于核对归属。不要单独复制、改写或删除其中一项。若从已绑定副本导出再导入，inode 可能变化，不能假设 `--rebind` 仍可用。两项都不进母版。
-- **选项 4 只准备所选工具。** 在缺少 RootFS 和另一款工具的情况下分别验证首次解压与再次复用。确认没有检查 WSL、请求提权、启动程序或写入 Linux 服务端。再走选项 `2` 和 `3 → 3`，核对程序路径一致、Zed 的 `data` 保留、校验不符不覆盖。
+- **选项 4 只准备所选工具。** 在缺少 RootFS 和另一款工具的情况下分别验证首次解压与再次复用。确认没有检查 WSL、请求提权、启动程序或写入 Linux 服务端。再走选项 `2` 和 `3 → 3`，核对程序路径一致、Winc 的 `data` 保留、校验不符不覆盖。
 - **按窗口而非进程验证唤回。** Dashboard 0.14.0 缩到托盘后，同一进程的输入法和托盘辅助窗口可能排在隐藏的 `WSL Dashboard Main` 前面。回归测试要核对还原和聚焦的实际窗口句柄。`IsWindowVisible` 为真时窗口仍可能在 `(-32000, -32000)`，UIA 报告 `HasKeyboardFocus` 也不代表窗口在前台。应复查主窗口是否位于显示器内、未最小化且与 `GetForegroundWindow()` 一致。单实例启动器退出不代表唤回失败。
 - **用普通权限复测管理员实例。** 普通 PowerShell 可能读不到管理员进程的 `Path` 或 `MainModule`。用 `PROCESS_QUERY_LIMITED_INFORMATION` 核对进程路径，独立查询提升状态，区分身份不明、权限不同和确实未运行。管理员终端成功唤回不能代替跨权限验收。
 - **提权后重新核对安装包。** 原窗口按已选版本打开 MSI，以只读方式向管理员窗口提供文件内容，不把交付路径拼进提升命令，也不要求管理员能访问原映射盘。管理员窗口把收到的内容视为未验证数据，复制到受保护目录，锁定副本并按绑定清单复核 SHA-256。校验通过、复查 WSL 服务仍不存在后才允许启用组件和安装。测试时分别选择默认版和非默认版，确认中途换包、交接失败或取消时不会安装其他版本。
@@ -110,28 +110,27 @@ python3 -B -m unittest discover -s tests -p 'test_prepare_wsl_build.py'
 
 ## 维护者：更换安装包
 
-换包前后都运行 `python3 -IBS scripts/build_prepare_wsl.py --check`。`update_packages.py --apply` 会同时更新源码与候选交付目录的 `files/packages.json` 和 `Prepare-WSL.ps1`。组装器从源码清单原始字节计算 SHA-256，填入 `03-packages.ps1` 的 `@PACKAGES_SHA256@`，不需要手改模块。换包后若检查失败，先核对两份清单及脚本差异，不要用 `--write` 掩盖不一致。升级附件使用另一份[独立绑定](UPGRADE.md#维护升级附件)。
+仅在 **Debian 13 Full** 的独立未发布副本上运行换包工具，不直接更新 Ubuntu、Core 或 Agent。核对两产品共用的 `files/packages.json` 及五件官方附件。顶级对象 `winc` 记录 `fileName`、`sha256`、`files`；版本、来源、摘要及许可见[附件说明](../../BUILD.md#从构建结果到-windows-交付包)。其他产品和档位从更新后的源码重新封包，不修改旧交付目录。
 
-以下在线换包流程仅适用于 Debian，先准备独立的未发布副本。改动共享清单也会影响下次生成的 Ubuntu 清单，须复核两产品的完整附件要求及 [Ubuntu Zed 绑定](../../BUILD.md#自行制作同版-zed-便携包)。Ubuntu 只需重新装配时用[可信归档复用流程](../../BUILD.md#ubuntu-完整试装包与复用)。
+先确认候选清单与源码清单登记的 Winc 起始版本一致。若源码已经换版，使用新源码重新封包，不要在旧候选上重复换版。
 
-**不要用附件不全的副本更新共享清单。** `--apply` 按目录实物重建清单，不会保留缺席的可选项。要继续构建两个产品，即使只更换 MSI，也要保留 Debian 的 Zed 安装包、便携 ZIP、Linux 服务端及其共享绑定。否则 Ubuntu 生成基础包时就可能因 `zed` 缺项或共享摘要失配而停止。最小换包预检通过不代表两个产品均可构建；需维持完整包时备齐七件，更新后执行[双目标预检](../../README.md#本地检查与预览)。
-
-将一个或多个 [WSL x64 MSI](https://github.com/microsoft/WSL/releases)（`wsl.X.Y.Z.0.x64.msi`）和一个 [Dashboard 便携 ZIP](https://github.com/owu/wsl-dashboard/releases)（`WSLDashboard.X.Y.Z.Portable.x64.zip`）放在交付目录的 `files/` 中。移走不再提供的旧版本，保留原脚本、清单和归档。参数是交付根目录，不要追加 `files`。先按[工作目录约定](../../BUILD.md#临时输出与正式交付)设置 `WORK`，在其下准备名为 `candidate-delivery` 的完整待更新副本。从源码根目录用 Python 3.11+ 先预检：
+将至少一个 WSL x64 MSI、恰好一个 Dashboard ZIP 及所需附件放入候选交付目录的 `files/`。更新 Winc 时仅保留一个目标版本的官方 Windows x64 便携 ZIP，独立核对来源、许可、成员和 SHA-256。若 ZIP 文件名变化，候选的四份说明必须齐全且逐字节匹配换版前的源码渲染；工具会一并更新受影响的说明，不覆盖个人改动。先执行预检：
 
 ```bash
-python3 -IB update_packages.py "${WORK:?请先创建独立工作目录}/candidate-delivery"
+python3 -IB update_packages.py "${WORK:?}/candidate-delivery" --winc-sha256 '<独立审核的64位小写SHA-256>'
 ```
 
-启动附件也放在 `files/`。换包工具按版本核对 [Windows Terminal](https://github.com/microsoft/terminal/releases/tag/v1.25.3131.0) 的官方 `.msixbundle` 和 [Zed Windows x64 安装包](https://github.com/zed-industries/zed/releases/tag/v1.29.3) 的官方 `Zed-x86_64.exe` 摘要。后者保留 Scoop 缓存名 `zed#1.29.3#4d93508.exe`，末段不是校验值。Terminal 1.25.3131.0 的 x64 包需要 `Microsoft.UI.Xaml.2.8`，只有安装包不能保证离线安装成功。安装包及附带组件遵循各自许可，内部使用不代表可以对外再分发。
+核对预检结果后，才在同一命令追加 `--apply`。不提供 `--winc-sha256` 时，已有 Winc ZIP 必须与源码绑定一致；提供该参数时必须有 Winc ZIP。工具联网核对上游，不下载附件。升级附件使用另一份[独立绑定](UPGRADE.md#维护升级附件)。Windows 的虚拟机平台组件仍依赖本地组件源；MSI 及随附组件须遵守各自许可。
 
-`Zed-1.29.3-Portable-x64.zip` 是本项目制品，不从交付副本自动采信新摘要。确认有权后可按[自行制作同版便携包](../../BUILD.md#自行制作同版-zed-便携包)用 `scripts/make_zed_portable.py` 核验静态提取文件、保留许可并输出候选 ZIP。`update_packages.py --portable-sha256` 只接受独立复核的同版新整包摘要，仍检查原成员白名单、初始设置及其余附件不变。该参数只适用于 Debian；保留其余六件附件与原默认项，不可同时换版或更换成员。Ubuntu 必须另按[增量锁绑定流程](../../BUILD.md#审核与绑定)处理。换版本需另行审查程序来源、成员、许可与完整构建号。安装版与便携版的配置不主动合并，`--user-data-dir` 不保证系统目录零写入。
+不加 `--apply` 只预检。默认保留仍在目录中的原默认 WSL 版本，否则选版本号最低的正式版；若仅有预览版且没有保留原默认项，用 `--default` 指定。换包前后运行 `python3 -IBS scripts/build_prepare_wsl.py --check`，检查清单与向导绑定；更新后复核两产品附件和[目标预检](../../README.md#本地检查与预览)。
 
-Linux x64 服务端使用 [Zed v1.29.3 官方压缩包](https://github.com/zed-industries/zed/releases/download/v1.29.3/zed-remote-server-linux-x86_64.gz)，[源码与许可](https://github.com/zed-industries/zed/tree/v1.29.3/crates/remote_server)为 GPL-3.0-or-later。换版时核对 Windows 客户端完整构建号（含渠道、构建序号和提交），将它与压缩包、解压后二进制的 SHA-256 一起绑定到 `zed.server`。不要只用发布号命名。按 [Zed 的 WSL 探测方式](https://github.com/zed-industries/zed/blob/v1.29.3/crates/remote/src/transport/wsl.rs)验收：在实例默认用户的主目录执行 `.zed_server/zed-remote-server-stable-<完整构建号> version`，确认退出码为 `0`。
+`--apply` 更新源码与候选交付目录的清单和 PowerShell 脚本，并更新候选中的 BAT、升级附件和校验清单；不重建 RootFS。更新前核对当前源码改动，暂停分发；完成后通过可信渠道提供新校验信息，同目录的摘要不能单独证明来源。共享目录不可信时以 `--rootfs-sha256` 提供独立保存的归档摘要。若自动恢复失败，核对保留的 `.packages-*` 目录及其中备份后再恢复分发。
 
-省略 `--apply` 只预检。默认沿用仍在目录中的原默认版，否则选版本号最低的正式版；可加 `--default 3.0.5` 指定。仅有预览版且没有保留原默认项时必须显式指定。维护机需能访问 GitHub API；工具不下载安装包，不执行 EXE，不重建 RootFS。它核对原交付哈希及官方资产摘要，计算 ZIP 内唯一同名 EXE 的摘要。若上游改变命名或包结构，停止更新并核对脚本。
+Terminal 安装包及其依赖须另行核对；仅提供安装包不能保证离线安装成功。微软的 [WSL 离线安装说明](https://learn.microsoft.com/zh-cn/windows/wsl/install#offline-install)和各附件上游许可适用于对应组件，源码许可不等于整个预编译包的再分发授权。
 
-`--apply` 更新源码和交付目录的 `packages.json`、`Prepare-WSL.ps1`（自动绑定清单摘要），以及交付目录的 `Prepare-WSL.bat`、`files/upgrade-commands.py` 和 `files/SHA256SUMS.txt`。旧包没有 BAT 或升级附件时由换包工具补齐；不要预先放入未纳入校验的同名文件。交付脚本来自当前源码，更新前先核对本地改动。不要手改清单或只替换交付脚本。更新期间暂停分发，完成后通过可信渠道提供新校验信息；同目录的校验文件本身不能证明来源。安装端无需联网查询 GitHub。
+完整候选更新后分别核对归档和 15 件交付布局：
 
-工具只沿用已有归档摘要，不为 RootFS 重新背书。共享目录不可信时加 `--rootfs-sha256` 并传入独立保存的构建摘要。如果自动恢复失败，请按提示核对保留的 `.packages-*` 目录及其中的 `old` 备份，再恢复分发。
-
-参见[微软离线安装说明](https://learn.microsoft.com/zh-cn/windows/wsl/install#offline-install)。Windows 的虚拟机平台组件仍依赖本地组件源。上游 [WSL 源码许可](https://github.com/microsoft/WSL/blob/3.0.5/LICENSE) 为 MIT；预编译 MSI 及随附组件须遵守各自的微软许可与第三方声明，不能把源码许可当作整个安装包的再分发授权。
+```bash
+python3 -IB image.py verify --distro debian-13 --profile full "${WORK:?}/candidate-delivery/files/debian13-agent.tar.gz"
+python3 -IB lib/windows_assets.py verify --distro debian-13 --profile full "$WORK/candidate-delivery"
+```
