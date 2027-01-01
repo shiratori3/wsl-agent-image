@@ -832,6 +832,10 @@ def runtime_command(args):
     backend = layer["BACKEND"]
     backend["require_user"]()
     if args.action == "build-runtime":
+        if args.allow_no_landlock:
+            print("警告：已显式跳过 Landlock，构建进程可读写当前账号有权访问的其他文件，"
+                  "失去跨域信号隔离；仅限 Colab 等无敏感数据的临时隔离环境。仍强制启用 seccomp。",
+                  file=sys.stderr, flush=True)
         layer["generate"](args, globals())
     else:
         tmp = HERE / ".tmp"
@@ -864,6 +868,8 @@ def main():
     generate = sub.add_parser("build-runtime", allow_abbrev=False, help="隔离生成离线 Full 共享运行层")
     generate.add_argument("--cache", type=Path, required=True)
     generate.add_argument("--output", type=Path, required=True)
+    generate.add_argument("--allow-no-landlock", action="store_true",
+                          help="跳过 Landlock 文件系统和跨域隔离，仅限 Colab 等无敏感数据的临时隔离环境；仍要求 seccomp")
     validate = sub.add_parser("verify-runtime", allow_abbrev=False, help="按外部可信摘要独立验收运行层")
     for command in (offline, validate):
         command.add_argument("--runtime", type=Path, required=command is validate)

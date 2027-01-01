@@ -186,7 +186,8 @@ def generate(args, image):
         build = runpy.run_path(str(LIB / "archive_npm.py"))["build"]
         private = work / "build"
         private.mkdir(mode=0o700)
-        run = runpy.run_path(str(LIB / "archive_sandbox.py"))["runner"](private)
+        runner = runpy.run_path(str(LIB / "archive_sandbox.py"))["runner"]
+        run = runner(private, allow_no_landlock=args.allow_no_landlock)
         npm, plugin = build(cache, private, run)
         product = work / "runtime"
         product.mkdir(mode=0o700)

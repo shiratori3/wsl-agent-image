@@ -1,5 +1,6 @@
 """合成层的独立信任、受限命令及物理写入范围，不访问原始缓存或候选。"""
 
+import errno
 import hashlib
 import json
 import os
@@ -103,6 +104,90 @@ class RuntimeTests(unittest.TestCase):
                 run(self.layer, {}, node, "--version")
             self.assertEqual(proc.call_count, 1)
             self.assertIn("archive_sandbox.py", str(proc.call_args.args[0][2]))
+
+    def test_landlock_cli_is_explicit_and_build_only(self):
+        def cli(*args):
+            return subprocess.run([sys.executable, "-IB", ROOT / "image.py", *args],
+                                  capture_output=True, text=True, timeout=15)
+
+        flag = "--allow-no-landlock"
+        build = ("build-runtime", "--cache", self.layer, "--output", self.work / "new")
+        help_text = cli("build-runtime", "--help").stdout
+        self.assertIn(flag, help_text)
+        self.assertIn("Colab", help_text)
+        for args in ((*build, flag[:-1]), (*build, flag + "=true"),
+                     ("verify-runtime", "--runtime", self.layer, "--runtime-sha256", self.sha, flag),
+                     ("archive", "--distro", "debian-13", "--profile", "core", "--seed", "seed",
+                      "--seed-sha256", self.sha, "--cache", self.layer, "--output", "new", flag)):
+            with self.subTest(args=args):
+                result = cli(*args)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn(args[-1].split("=")[0], result.stderr)
+        if os.getuid() != 0:
+            for options in ((), (flag,)):
+                result = cli(*build, *options)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("apps", result.stderr)
+                self.assertEqual(result.stderr.count("警告："), len(options))
+                self.assertFalse((self.work / "new").exists())
+
+    def test_generate_forwards_only_explicit_opt_out(self):
+        generate = LAYER["generate"]
+        runner = Mock()
+        build = Mock(side_effect=ValueError("合成缓存未命中"))
+        args = SimpleNamespace(cache=self.layer, output=self.work / "new")
+        for enabled in (False, True):
+            args.allow_no_landlock = enabled
+            with patch("runpy.run_path", side_effect=[{"build": build}, {"runner": runner}]), \
+                    self.assertRaisesRegex(ValueError, "合成缓存未命中"):
+                generate(args, {})
+            self.assertIs(runner.call_args.kwargs["allow_no_landlock"], enabled)
+            self.assertIs(build.call_args.args[2], runner.return_value)
+            self.assertFalse(args.output.exists())
+
+    def test_landlock_enosys_never_triggers_fallback(self):
+        libc, sc = Mock(), Mock()
+        libc.prctl.return_value = 0
+        libc.syscall.return_value = -1
+        sc.seccomp_init.return_value = 0
+        with patch("platform.machine", return_value="x86_64"), patch.object(sys, "platform", "linux"), \
+                patch("os.geteuid", return_value=1000), patch("ctypes.get_errno", return_value=errno.ENOSYS), \
+                patch("ctypes.CDLL", side_effect=[libc, sc] * 3):
+            restrict = SANDBOX["restrict"]
+            with self.assertRaises(OSError) as raised:
+                restrict(self.layer, self.manifest)
+            self.assertEqual(raised.exception.errno, errno.ENOSYS)
+            sc.seccomp_init.assert_not_called()
+            with self.assertRaisesRegex(ValueError, "seccomp"):
+                restrict(self.layer, self.manifest, allow_no_landlock=True)
+            binary = self.layer / "node_modules/@esbuild/linux-x64/bin/esbuild"
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b"untrusted")
+            with self.assertRaisesRegex(ValueError, "esbuild"):
+                restrict(self.layer, self.manifest, allow_no_landlock=True)
+            libc.syscall.assert_called_once_with(444, 0, 0, 1)
+
+    @unittest.skipUnless(sys.platform == "linux" and platform.machine() == "x86_64" and os.geteuid() != 0,
+                         "需要普通账号 Linux x86-64")
+    def test_explicit_skip_keeps_seccomp_and_no_new_privs(self):
+        (self.work / "outside").write_bytes(b"outside")
+        node = self.layer / "node"
+        node.write_text('#!/bin/sh\nexec "$@"\n')
+        node.chmod(0o700)
+        run = SANDBOX["runner"](self.layer, allow_no_landlock=True)
+        run(self.layer, {}, node, sys.executable, "-IB", "-c", """
+import ctypes, errno, os, socket, sys
+from pathlib import Path
+assert ctypes.CDLL(None).prctl(39, 0, 0, 0, 0) == 1
+assert os.environ["npm_config_offline"] == os.environ["npm_config_ignore_scripts"] == "true"
+assert Path(sys.argv[1]).read_bytes() == b"outside"
+try:
+    socket.socket()
+except OSError as exc:
+    assert exc.errno == errno.EPERM
+else:
+    raise RuntimeError("seccomp 未禁用 socket")
+""", self.work / "outside")
 
     def test_required_native_files_are_bound(self):
         npm = runpy.run_path(str(ROOT / "lib/archive_npm.py"))
