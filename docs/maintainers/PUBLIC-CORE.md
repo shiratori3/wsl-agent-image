@@ -1,5 +1,11 @@
 # 用公开瘦种子装配 Debian 13 WSL 镜像
 
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/shiratori3/wsl-agent-image/blob/main/notebooks/build-debian-wsl.ipynb) · [查看 Notebook 源码](../../notebooks/build-debian-wsl.ipynb)
+
+使用新的独占标准 CPU 运行时，不预挂载 Drive、不提供 Secrets。确认信任本仓库 `main` 后检查表单并选择「全部运行」。Notebook 以 UID 1001 在独立目录匿名克隆并打印实际源码提交，默认生成 Agent 10 件基础包。勾选 `INCLUDE_WINDOWS_ASSETS` 后按清单下载并校验五件附件，生成 15 件完整包。建议保持 `VERIFY_OUTPUT` 开启。Full 预检失败时先看[隔离限制](#full-从空缓存生成)，不会自动跳过 Landlock。
+
+默认通过浏览器下载 ZIP 和 `SHA256SUMS`。超过 1 GiB 推荐选择 `drive`：构建完成后才请求挂载并写入「我的云端硬盘」下的新目录。单独保存单元格显示的摘要，下载后在 Windows 用 `Get-FileHash` 核对。传输失败可改选输出方式，只重跑表单和保存单元；不要在已挂载 Drive 的运行时重新构建。取回文件后断开并删除运行时。
+
 无需 Docker 或 GitHub 个人访问令牌（PAT），即可从公开瘦种子装配 Debian 13。本文匿名拉取仅适用于 Debian 13；Ubuntu 24.04 不提供公开种子，仅本人可使用[本地种子](../../BUILD.md#ubuntu-本地瘦种子)或[私有 GHCR](SEEDS.md#colab-仅拉取-core)。
 
 当前登记摘要：`RELEASE_SHA=8a0934719b9bd641923fa6e2d3c7db2dd52cfc0eb07109d3d3bd8edf9a154fbf`

@@ -11,6 +11,8 @@
 
 ## 开始之前
 
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/shiratori3/wsl-agent-image/blob/main/notebooks/build-debian-wsl.ipynb) 选择标准 CPU，检查选项后点「全部运行」。默认装配 Debian 13 Agent 基础包；需要 Windows 安装附件时勾选 `INCLUDE_WINDOWS_ASSETS`。
+
 使用镜像需要支持 WSL 2 的 x64 Windows 和足够的可写磁盘空间。自己装配还要联网下载原件。
 
 **最快用上 OpenCode**：选择 Agent。导入实例并完成首次改密后，在 Linux 项目目录运行 `opencode`，按提示配置模型服务。镜像不提供模型账号。
