@@ -10,6 +10,7 @@ import signal
 
 LIB = Path(__file__).resolve().parent
 OCI = runpy.run_path(str(LIB / "seed_oci.py"))
+RELEASE = runpy.run_path(str(LIB / "public_release.py"))
 BUILD = runpy.run_path(str(LIB / "mkosi_build.py"))
 WIRE = runpy.run_path(str(LIB / "public_seed_registry.py"))
 PLAN = BUILD["PLAN"]
@@ -17,9 +18,10 @@ DISTRO = "debian-13"
 PACKAGE = "shiratori3/wsl-agent-image-core-public"
 SOURCE = "shiratori3/wsl-agent-image"
 PROJECTION = runpy.run_path(str(LIB / "public_projection.py"))
-NAME = PROJECTION["NAME"]
+NAME = "debian13-public-seed.tar.gz"
 TYPE = "application/vnd.wsl-agent.public-seed.v2"
 HISTORICAL_RELEASE = "8a0934719b9bd641923fa6e2d3c7db2dd52cfc0eb07109d3d3bd8edf9a154fbf"
+REVIEWS = {HISTORICAL_RELEASE: LIB.parent / "docs/maintainers/audit/debian-core-b86471a.json"}
 
 # 单人维护者复算正式结果、投影配方、分发材料及发布回读后登记。
 # 外部摘要只选择已登记记录；不能通过参数、环境变量或从待下载清单自行批准。
@@ -45,8 +47,8 @@ APPROVED_RELEASES = ({
 
 
 def manifest(revision, result, size, seed_sha256):
-    """用可信记录重建唯一允许的清单，绝不采用远端的路径、角色或 URL。"""
-    if not isinstance(result, dict):
+    """生成时必须按当前源码复算正式结果和投影配方。"""
+    if not isinstance(result, dict) or PROJECTION["NAME"] != NAME:
         raise ValueError("无效的 Core 结果")
     if result.get("format") == "wsl-agent-mkosi-result-v1":
         backend = "mkosi-v26"
@@ -84,6 +86,26 @@ def _encode_manifest(revision, formal, size, seed_sha256, backend, projection):
     return json.dumps(doc, sort_keys=True, separators=(",", ":")).encode("ascii")
 
 
+def _backend(result):
+    """消费时只核对签核结果的结构，不把当前检出当作当年的构建输入。"""
+    if not isinstance(result, dict) or result.get("stage") != "core" or result.get("distro") != DISTRO:
+        raise ValueError("签核结果不是 Debian Core")
+    fields = {"format", "stage", "distro", "recipe", "archive_sha256"}
+    if result.get("format") == "wsl-agent-docker-core-v1" and result.get("backend") == "docker-locked":
+        backend = "docker-locked"
+        fields.update(("backend", "system_lock_sha256"))
+    elif result.get("format") == "wsl-agent-mkosi-result-v1":
+        backend = "mkosi-v26"
+        fields.update(("job_sha256", "runtime_sha256"))
+    else:
+        raise ValueError("签核结果后端不符")
+    if set(result) != fields:
+        raise ValueError("签核结果字段不符")
+    for key in fields - {"format", "stage", "distro", "backend"}:
+        OCI["require_hash"](result[key])
+    return backend
+
+
 def approved(release_sha):
     OCI["require_hash"](release_sha)
     matches = [r for r in APPROVED_RELEASES if PLAN["digest"](r) == release_sha]
@@ -95,17 +117,11 @@ def approved(release_sha):
             or record["format"] != "wsl-agent-public-seed-release-v2"
             or record["source"] != SOURCE or record["package"] != PACKAGE or WIRE["PACKAGE"] != PACKAGE):
         raise ValueError("公开签核记录身份不符")
-    OCI["require_hash"](record["review_sha256"])
-    if release_sha == HISTORICAL_RELEASE:
-        history = runpy.run_path(str(LIB / "public_seed_b86471a.py"))
-        projection = history["verify"](record, PROJECTION)
-        raw = _encode_manifest(record["revision"], record["result"], record["size"],
-                               record["seed_sha256"], record["result"]["backend"], projection)
-    else:
-        raw = manifest(record["revision"], record["result"], record["size"], record["seed_sha256"])
-    if OCI["sha"](raw) != OCI["require_digest"](record["digest"]):
-        raise ValueError("签核记录与单层清单摘要不符")
-    return record, raw
+    backend = _backend(record["result"])
+    review = RELEASE["review"](REVIEWS.get(release_sha), record, OCI)
+    raw = _encode_manifest(record["revision"], record["result"], record["size"],
+                           record["seed_sha256"], backend, OCI["require_hash"](review.get("projection_sha256")))
+    return RELEASE["verify_manifest"](raw, record, review, OCI)
 
 
 @contextmanager

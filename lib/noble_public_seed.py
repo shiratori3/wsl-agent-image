@@ -9,6 +9,7 @@ import runpy
 
 LIB = Path(__file__).resolve().parent
 OCI = runpy.run_path(str(LIB / "seed_oci.py"))
+RELEASE = runpy.run_path(str(LIB / "public_release.py"))
 PLAN = runpy.run_path(str(LIB / "native_plan.py"))
 PROJECTION = runpy.run_path(str(LIB / "noble_public_projection.py"))
 DISTRO = "ubuntu-24.04"
@@ -20,18 +21,28 @@ PULL_SCOPE = f"repository:{PACKAGE}:pull"
 PUSH_SCOPE = f"repository:{PACKAGE}:pull,push"
 TYPE = "application/vnd.wsl-agent.public-seed.v2"
 APPROVED_RELEASES = ()
+REVIEWS = {}
 
 
 def manifest(revision, result, size, seed_sha256):
     """从本地 Docker 配方复算身份；不接受其他产品、后端或原始 Core。"""
+    if (not isinstance(result, dict) or PROJECTION["NAME"] != NAME
+            or result != PROJECTION["docker_result"](OCI["require_hash"](result.get("archive_sha256")))
+            or result.get("backend") != "docker-locked"):
+        raise ValueError("只接受匹配本地配方的 Ubuntu Docker Core 投影")
+    return _encode_manifest(revision, result, size, seed_sha256, PROJECTION["recipe"](result["backend"]))
+
+
+def _encode_manifest(revision, result, size, seed_sha256, projection):
     if type(size) is not int or not 0 < size <= OCI["LIMITS"][2]:
         raise ValueError("Ubuntu 公开种子大小异常")
-    if (not isinstance(result, dict) or result.get("distro") != DISTRO
-            or result.get("backend") != "docker-locked" or result.get("stage") != "core"
-            or result.get("format") != "wsl-agent-docker-core-v1"
-            or result != PROJECTION["docker_result"](OCI["require_hash"](result.get("archive_sha256")))
-            or result["archive_sha256"] == seed_sha256 or PROJECTION["NAME"] != NAME):
-        raise ValueError("只接受匹配本地配方的 Ubuntu Docker Core 投影")
+    if (not isinstance(result, dict) or set(result) != {
+            "format", "backend", "stage", "distro", "recipe", "archive_sha256", "system_lock_sha256"}
+            or result["distro"] != DISTRO or result["backend"] != "docker-locked" or result["stage"] != "core"
+            or result["format"] != "wsl-agent-docker-core-v1" or result["archive_sha256"] == seed_sha256):
+        raise ValueError("只接受 Ubuntu Docker Core 投影")
+    for key in ("recipe", "archive_sha256", "system_lock_sha256"):
+        OCI["require_hash"](result[key])
     doc = {
         "schemaVersion": 2, "mediaType": OCI["MANIFEST"], "artifactType": TYPE,
         "config": OCI["descriptor"]("application/vnd.oci.empty.v1+json", OCI["sha"](b"{}"), 2),
@@ -40,7 +51,7 @@ def manifest(revision, result, size, seed_sha256):
             "io.wsl-agent.source": SOURCE, "io.wsl-agent.package": PACKAGE,
             "io.wsl-agent.target": DISTRO + "/amd64/public-seed", "io.wsl-agent.slug": SLUG,
             "io.wsl-agent.backend": result["backend"], "io.wsl-agent.recipe": result["recipe"],
-            "io.wsl-agent.projection": PROJECTION["recipe"](result["backend"]),
+            "io.wsl-agent.projection": OCI["require_hash"](projection),
             "io.wsl-agent.result": PLAN["digest"](result),
             "org.opencontainers.image.revision": OCI["require_hash"](revision, 40),
         },
@@ -59,11 +70,10 @@ def approved(release_sha):
             or record["format"] != "wsl-agent-public-seed-release-v2"
             or record["source"] != SOURCE or record["package"] != PACKAGE):
         raise ValueError("Ubuntu 公开签核记录身份不符")
-    OCI["require_hash"](record["review_sha256"])
-    raw = manifest(record["revision"], record["result"], record["size"], record["seed_sha256"])
-    if OCI["sha"](raw) != OCI["require_digest"](record["digest"]):
-        raise ValueError("Ubuntu 签核记录与单层清单摘要不符")
-    return record, raw
+    review = RELEASE["review"](REVIEWS.get(release_sha), record, OCI)
+    raw = _encode_manifest(record["revision"], record["result"], record["size"], record["seed_sha256"],
+                           review.get("projection_sha256"))
+    return RELEASE["verify_manifest"](raw, record, review, OCI)
 
 
 def fetch(release_sha, out):

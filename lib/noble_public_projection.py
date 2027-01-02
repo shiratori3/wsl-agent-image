@@ -51,8 +51,8 @@ def docker_recipe():
     inputs = runpy.run_path(str(LIB / "native_inputs.py"))
     templates = runpy.run_path(str(LIB / "mkosi_core.py"))["SOURCES"]
     files = templates + PLAN["CORE"] + (
-        "lib/reproduce.sh", "lib/reproduce.py", BUILD["NOBLE_LOCK"], "lib/delivery_docs.py",
-        "lib/upgrade_payload.py", "lib/system-cache.sh", "lib/native_inputs.py", "lib/noble_cache.py",
+        "lib/reproduce.sh", "lib/reproduce.py", BUILD["NOBLE_LOCK"], "lib/kvm_noble_audit.py",
+        "lib/system-cache.sh", "lib/native_inputs.py", "lib/noble_cache.py",
         "lib/kvm_noble.py", "lib/kvm_materials.py", "lib/mkosi_core.py", "lib/archive_apps.py",
     )
     # 只使用 Noble 的原件清单，不引用试构建的工作包、配置或结果。

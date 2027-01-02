@@ -87,6 +87,9 @@ def main():
     parser.add_argument("--digest", required=True, help="独立 OCI 清单摘要 sha256:…")
     parser.add_argument("--baseline-sha256", required=True, help="独立 baseline.json 摘要")
     parser.add_argument("--seed-sha256", required=True, help="独立 Core 归档摘要")
+    parser.add_argument("--publisher", required=True, choices=("local", "workflow"), help="独立核准的发布来源")
+    parser.add_argument("--recipe-sha256", required=True, help="发布回执的 recipe，不是当前源码配方")
+    parser.add_argument("--system-sha256", help="仅 local 必填，发布回执的 system_sha")
     parser.add_argument("--package-id", type=int, required=True, help="独立核准的私有包数字 ID")
     parser.add_argument("--output", type=Path, required=True, help="私有父目录下不存在的子目录")
     mode = parser.add_mutually_exclusive_group()
@@ -101,18 +104,17 @@ def main():
     OCI["require_digest"](args.digest)
     OCI["require_hash"](args.revision, 40)
     OCI["require_hash"](args.baseline_sha256)
-    OCI["require_hash"](args.seed_sha256)
+    receipt = OCI["CoreReceipt"](args.publisher, args.recipe_sha256, args.seed_sha256, args.system_sha256)
     if args.package_id <= 0:
         raise ValueError("需要有效的私有包 ID")
     registry = runpy.run_path(str(LIB / "seed_registry.py"))["Registry"]
     owner = OCI["PACKAGE"].split("/")[0]
     client = (delegated_reader(registry, args.package_id, args.digest) if args.grant_stdin else
               registry(OCI["PACKAGE"], owner, read_token(args.token_stdin), readonly_pat=True))
-    client.private()
-    if client.package_id != args.package_id:
+    if client.private() is not True or type(client.package_id) is not int or client.package_id != args.package_id:
         raise ValueError("包 ID 与独立审批记录不符")
     OCI["fetch"](client, args.distro, args.revision, args.digest, args.baseline_sha256,
-                 args.output, core_sha=args.seed_sha256)
+                 args.output, receipt=receipt)
     print(f"OK 已静态核验 {args.distro} Core：{args.output / OCI['core_name'](args.distro)}")
     if os.getuid() == 0:
         print("当前是 root，仅完成拉取；archive 必须另用普通用户和该用户可读的私有副本。")

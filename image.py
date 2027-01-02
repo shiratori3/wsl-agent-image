@@ -4,6 +4,7 @@
 import argparse
 import configparser
 import fnmatch
+from functools import cache
 import gzip
 import hashlib
 import io
@@ -32,7 +33,6 @@ SLUG = SPEC["slug"]
 OTHER = TARGETS["target"]("debian-13" if DISTRO == "ubuntu-24.04" else "ubuntu-24.04")
 BASE_AUDIT = runpy.run_path(str(HERE / "lib/base_audit.py"))
 TEAM = runpy.run_path(str(HERE / "lib/team.py"), init_globals={"DISTRO": DISTRO, "PROFILE": PROFILE})
-UPGRADE = runpy.run_path(str(HERE / "lib/upgrade_payload.py"))
 TEAM_FILES = TEAM["payload"]()
 OPTIONAL_FILES = TEAM["optional_hashes"]()
 SKILL_LINKS = TEAM["skill_links"]()
@@ -359,6 +359,11 @@ def verify_image(path, *, locked=False, public_seed=False):
         deferred = policy["roots"](globals())
         expected_marker = policy["MARKER"]
         notices = policy["notices"]()
+    elif locked and DISTRO == "ubuntu-24.04" and PROFILE == "core":
+        # 私有 Core 不经过公开投影，仍须验收三项文件能力及其程序原文。
+        runpy.run_path(str(HERE / "lib/kvm_noble_audit.py"))["check_metadata"](path, "core")
+    elif locked and DISTRO == "debian-13" and PROFILE == "core":
+        runpy.run_path(str(HERE / "lib/native_inputs.py"))["inventory"]("baseline")
     configs = {MARKER, "usr/lib/os-release", "etc/machine-id", "etc/passwd", "etc/group", "etc/shadow", "etc/wsl.conf",
                "etc/resolv.conf", MISE_CONFIG, *PACKAGE_SOURCES, *SHELL_STARTUP}
     if locked:
@@ -378,6 +383,9 @@ def verify_image(path, *, locked=False, public_seed=False):
         skill_members = []
         for item in archive:
             name = archive_name(item.name)
+            if locked and DISTRO == "debian-13" and PROFILE == "core":
+                check(not any("xattr" in key.lower() or "selinux" in key.lower() or "acl" in key.lower()
+                              for key in item.pax_headers), f"Debian Core 不接受扩展权限属性：{name}")
             check(name not in members, f"归档成员重复：{name}")
             check(name not in ("usr/bin/chromium", "usr/bin/chromium-browser", "snap/bin/chromium")
                   and not name.startswith(("usr/lib/chromium/", "var/lib/snapd/snaps/chromium_")),
@@ -657,11 +665,15 @@ def check_marker(root):
         os.close(root_fd)
 
 
-DOCS = runpy.run_path(str(HERE / "lib/delivery_docs.py"))
-DOCUMENTS = DOCS["DOCUMENTS"]
+@cache
+def delivery_modules():
+    """只在生成或核对交付目录时加载 Windows 附件和说明。"""
+    docs = runpy.run_path(str(HERE / "lib/delivery_docs.py"))
+    return docs, docs["PACKAGES"]["UPGRADE"]
 
 
 def delivery_files():
+    DOCS, UPGRADE = delivery_modules()
     script = (HERE / WINDOWS_SETUP).read_bytes()
     raw = (HERE / "files" / PACKAGES).read_bytes()
     pin = f"$expectedPackagesHash = '{hashlib.sha256(raw).hexdigest()}'".encode()
@@ -684,6 +696,7 @@ def delivery_files():
 
 def write_delivery(product):
     """新建交付副本的配套文件，不读取旧包向导或就地更新归档。"""
+    _, UPGRADE = delivery_modules()
     setup = product / WINDOWS_SETUP
     for name, data in delivery_files().items():
         (product / name).write_bytes(data)
@@ -762,6 +775,7 @@ def pack(args):
 
 
 def verify(args, *, locked=False):
+    DOCS, UPGRADE = delivery_modules()
     # 不先解引用归档，否则会把链接目标旁的另一份交付清单误当作当前目录。
     path = args.archive.absolute()
     print(f"模式：离线验收；归档：{path}", flush=True)

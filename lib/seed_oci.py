@@ -1,6 +1,7 @@
 """私有种子 OCI 契约：只搬运原始文件，不解释镜像层或展开 RootFS。"""
 
 from contextlib import contextmanager
+from dataclasses import dataclass
 import hashlib
 import json
 import os
@@ -21,12 +22,6 @@ MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 PREFIX = "application/vnd.wsl-agent."
 EMPTY = b"{}"
 LIMITS = (65536, 2 << 30, 2 << 30)
-LOCAL_REVISION = "af74d0bf0eecdf30222e6a6e0a60042f62bfcbae"
-# 从该提交的 baseline.manifest(distro, "0" * 64) 计算，不取自私有制品。
-LOCAL_RECIPES = {
-    "debian-13": "8d5617c3d4c21ebd5ec7ec5b34026b1100bd57acd5965094adcd6ac43740cd16",
-    "ubuntu-24.04": "5222427fa29b504e6b358cda2c68691691e8bd955a88835465f4f9a48b78ddfa",
-}
 
 
 def sha(data):
@@ -49,6 +44,24 @@ def core_name(distro):
     return Path(BASE["TARGETS"]["target"](distro)["archive"]).name
 
 
+@dataclass(frozen=True)
+class CoreReceipt:
+    """从独立签核记录输入；工作流六字段回执没有单列系统归档摘要。"""
+
+    publisher: str
+    recipe: str
+    core_sha: str
+    system_sha: str | None = None
+
+    def __post_init__(self):
+        require_hash(self.recipe)
+        require_hash(self.core_sha)
+        if self.publisher == "local":
+            require_hash(self.system_sha)
+        elif self.publisher != "workflow" or self.system_sha is not None:
+            raise ValueError("私有 Core 来源或回执字段不符")
+
+
 def recipe(distro):
     # 与现有基线核验共用唯一的配方定义。只抹去每次生成才知道的归档摘要。
     return sha(BASE["manifest"](distro, "0" * 64))
@@ -64,12 +77,12 @@ def descriptor(kind, digest, size, name=None):
 def encode(distro, revision, hashes, sizes, *, local=False):
     _, system_sha, _ = hashes
     expected = BASE["manifest"](distro, require_hash(system_sha))
-    return _canonical(distro, revision, hashes, sizes, local, expected, recipe(distro))
-
-
-def _canonical(distro, revision, hashes, sizes, local, expected, recipe_sha):
     if sha(expected) != hashes[0] or len(expected) != sizes[0]:
         raise ValueError("基线清单与锁、配方或系统归档摘要不匹配")
+    return _canonical(distro, revision, hashes, sizes, local, recipe(distro))
+
+
+def _canonical(distro, revision, hashes, sizes, local, recipe_sha):
     names = ("baseline.json", "system.tar.gz", core_name(distro))
     kinds = ("baseline.v1+json", "system.v1.tar+gzip", "core.v1.tar+gzip")
     layers = []
@@ -95,7 +108,7 @@ def _canonical(distro, revision, hashes, sizes, local, expected, recipe_sha):
     return json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
 
 
-def decode(raw, distro, revision, digest, baseline_sha, core_sha=None):
+def decode(raw, distro, revision, digest, baseline_sha, *, receipt=None):
     if len(raw) > 65536 or sha(raw) != require_digest(digest):
         raise ValueError("OCI 清单过大或摘要不符")
     try:
@@ -105,26 +118,19 @@ def decode(raw, distro, revision, digest, baseline_sha, core_sha=None):
             raise ValueError("只接受三件套种子")
         hashes = [require_digest(item["digest"]) for item in layers]
         sizes = [item["size"] for item in layers]
-        # 只有持独立 Core 摘要的拉取允许本机来源；CI 复用基线仍只认原工作流。
-        local = core_sha is not None and "io.wsl-agent.publisher" in doc["annotations"]
-        old = LOCAL_RECIPES.get(distro)
-        if (local and revision == LOCAL_REVISION and old is not None
-                and doc["annotations"]["io.wsl-agent.publisher"] == "local"
-                and doc["annotations"]["io.wsl-agent.recipe"] == old):
-            previous = runpy.run_path(str(LIB / "seed_history.py"))["previous_manifest"]
-            if sha(previous(distro, "0" * 64, BASE)) != old:
-                raise ValueError("本机历史种子的系统配方不符")
-            expected = previous(distro, hashes[1], BASE)
-            canonical = _canonical(distro, revision, hashes, sizes, True, expected, old)
+        if receipt is None:
+            # CI 复用基线仍须来自指定工作流且匹配当前配方。
+            canonical = encode(distro, revision, hashes, sizes)
         else:
-            canonical = encode(distro, revision, hashes, sizes, local=local)
+            # 独立清单摘要已绑定各层长度与摘要，不用当前源码重建旧基线。
+            if hashes[2] != receipt.core_sha or (receipt.system_sha and hashes[1] != receipt.system_sha):
+                raise ValueError("Core 或系统归档独立摘要不符")
+            canonical = _canonical(distro, revision, hashes, sizes, receipt.publisher == "local", receipt.recipe)
     except (TypeError, KeyError, RecursionError) as exc:
         raise ValueError("无效的 OCI 种子结构") from exc
     # 字节级比对同时拒绝重复键、路径/角色替换、外置 URL、未知字段和跨来源重放。
     if raw != canonical or hashes[0] != require_hash(baseline_sha):
         raise ValueError("OCI 来源、目标、配方或基线摘要不符")
-    if core_sha is not None and hashes[2] != require_hash(core_sha):
-        raise ValueError("Core 独立摘要不符")
     return layers
 
 
@@ -179,23 +185,24 @@ def staging(out):
         os.close(fd)
 
 
-def fetch(registry, distro, revision, digest, baseline_sha, out, *, core_sha=None):
+def fetch(registry, distro, revision, digest, baseline_sha, out, *, receipt=None):
     require_digest(digest)
     require_hash(revision, 40)
     require_hash(baseline_sha)
     core = core_name(distro)
-    if core_sha is not None:
-        require_hash(core_sha)
     with staging(out) as directory:
         registry.private()
-        layers = decode(registry.manifest(digest), distro, revision, digest, baseline_sha, core_sha)
-        if core_sha is None:
+        layers = decode(registry.manifest(digest), distro, revision, digest, baseline_sha, receipt=receipt)
+        if receipt is None:
             for layer, name in zip(layers[:2], ("baseline.json", "system.tar.gz"), strict=True):
                 registry.download(layer["digest"], layer["size"], directory / name)
             BASE["verify"](distro, directory.resolve(strict=True), baseline_sha)
         else:
             registry.download(layers[2]["digest"], layers[2]["size"], directory / core)
-            verify_core(distro, directory.resolve(strict=True) / core, core_sha)
+            path = directory.resolve(strict=True) / core
+            if path.lstat().st_size != layers[2]["size"]:
+                raise ValueError("Core 文件大小与清单不符")
+            verify_core(distro, path, receipt.core_sha)
         for path in directory.iterdir():
             path.chmod(0o600)
 

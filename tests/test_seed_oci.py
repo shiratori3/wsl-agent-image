@@ -41,12 +41,14 @@ class SeedTests(unittest.TestCase):
         self.raw = S["encode"](distro, REV, self.hashes, self.sizes)
         self.registry.manifest.return_value = self.raw
         self.args = (distro, REV, "sha256:" + SHA(self.raw), SHA(self.meta))
+        self.receipt = S["CoreReceipt"]("workflow", S["recipe"](distro), SHA(self.core))
+        self.local = S["CoreReceipt"]("local", self.receipt.recipe, SHA(self.core), self.hashes[1])
 
     def test_recipe_targets_and_valid_manifest(self):
         self.assertNotEqual(S["recipe"](DISTRO), S["recipe"]("ubuntu-24.04"))
         for distro in (DISTRO, "ubuntu-24.04"):
             self.setup_seed(distro)
-            layers = S["decode"](self.raw, *self.args, SHA(self.core))
+            layers = S["decode"](self.raw, *self.args, receipt=self.receipt)
             self.assertEqual([d["digest"][7:] for d in layers], self.hashes)
             self.assertEqual(layers[-1]["annotations"]["org.opencontainers.image.title"], S["core_name"](distro))
         with self.assertRaises(ValueError):
@@ -57,7 +59,8 @@ class SeedTests(unittest.TestCase):
             values = [*self.args, SHA(self.core)]
             values[index] = wrong
             with self.assertRaises(ValueError):
-                S["decode"](self.raw, *values)
+                receipt = S["CoreReceipt"]("workflow", self.receipt.recipe, values[-1])
+                S["decode"](self.raw, *values[:-1], receipt=receipt)
         for bad in ("latest", "sha256:" + "A" * 64, "sha256:" + "a" * 63, "a" * 64, "", None):
             with self.assertRaises(ValueError):
                 S["fetch_baseline"](self.registry, DISTRO, REV, bad, SHA(self.meta), self.out)
@@ -88,7 +91,7 @@ class SeedTests(unittest.TestCase):
         self.registry.download.side_effect = lambda digest, size, path: path.write_bytes(self.core)
         image = Mock()
         with patch.object(runpy, "run_path", return_value={"verify_image": image}):
-            S["fetch"](self.registry, *self.args, self.out, core_sha=SHA(self.core))
+            S["fetch"](self.registry, *self.args, self.out, receipt=self.receipt)
         self.registry.download.assert_called_once()
         self.assertEqual(self.registry.download.call_args.args[0], "sha256:" + SHA(self.core))
         image.assert_called_once()
@@ -110,66 +113,96 @@ class SeedTests(unittest.TestCase):
             for marker in (b'"remote"', b'"local","io.wsl-agent.workflow":"fake"'):
                 bad = raw.replace(b'"local"', marker)
                 with self.assertRaises(ValueError):
-                    S["decode"](bad, distro, REV, "sha256:" + SHA(bad), SHA(self.meta), SHA(self.core))
+                    S["decode"](bad, distro, REV, "sha256:" + SHA(bad), SHA(self.meta), receipt=self.local)
             self.registry.download.side_effect = lambda digest, size, path: path.write_bytes(self.core)
             with patch.object(runpy, "run_path", return_value={"verify_image": Mock()}):
-                S["fetch"](self.registry, *args, self.work / distro, core_sha=SHA(self.core))
+                S["fetch"](self.registry, *args, self.work / distro, receipt=self.local)
             self.registry.download.assert_called_once()
             self.assertEqual((self.work / distro / S["core_name"](distro)).read_bytes(), self.core)
             self.registry.reset_mock()
 
-    def test_pre_winc_only_reviewed_local_core(self):
-        revision = "af74d0bf0eecdf30222e6a6e0a60042f62bfcbae"
+    def test_core_receipts_survive_recipe_changes_but_not_for_ci_or_publish(self):
         current = S["BASE"]["manifest"]
-        script = SHA((ROOT / "build.sh").read_bytes()).encode()
-        targets = SHA((ROOT / "lib/targets.py").read_bytes()).encode()
-
-        def before(distro, system):
-            data = current(distro, system).replace(
-                script, b"97504ecce7cacc6e856cf402ff8432b7bf9e0a6d9621eec21e30188ec70e0034")
-            return data.replace(targets, b"504f29490eac8874631228807d3e6ca95d5a6df6c855b5a16fa1d41eb44e7f4b")
-
         for distro in (DISTRO, "ubuntu-24.04"):
-            with patch.dict(S["BASE"], manifest=before):
-                self.setup_seed(distro)
-                raw = S["encode"](distro, revision, self.hashes, self.sizes, local=True)
-                workflow = S["encode"](distro, revision, self.hashes, self.sizes)
-                other = S["encode"](distro, REV, self.hashes, self.sizes, local=True)
-
-            def decode(data, rev=revision, baseline=self.hashes[0], core=self.hashes[2]):
-                return S["decode"](data, distro, rev, "sha256:" + SHA(data), baseline, core)
-
-            self.assertEqual(decode(raw), json.loads(raw)["layers"])
-            with self.assertRaises(ValueError):
-                S["encode"](distro, revision, self.hashes, self.sizes, local=True)
-            old_recipe = S["LOCAL_RECIPES"][distro].encode()
-            other_distro = "ubuntu-24.04" if distro == DISTRO else DISTRO
-            for data, kwargs in (
-                (workflow, {}), (other, {"rev": REV}), (raw, {"core": None}),
-                (raw, {"core": "1" * 64}), (raw, {"baseline": "2" * 64}),
-                (raw.replace(b'"local"', b'"remote"'), {}),
-                (raw.replace(b'"local"', b'"local","io.wsl-agent.workflow":"fake"'), {}),
-                (raw.replace(self.hashes[1].encode(), b"3" * 64), {}),
-                (raw.replace(b"/amd64/core", b"/arm64/core"), {}),
-                (raw.replace(old_recipe, S["LOCAL_RECIPES"][other_distro].encode()), {}),
-                (raw.replace(old_recipe, S["recipe"](distro).encode()), {}),
-            ):
-                with self.subTest(distro=distro, kwargs=kwargs), self.assertRaises(ValueError):
-                    self.assertNotEqual((data, kwargs), (raw, {}))
-                    decode(data, **kwargs)
             with patch.dict(S["BASE"], manifest=lambda d, h: current(d, h) + b"\n"):
-                with self.assertRaisesRegex(ValueError, "系统配方"):
-                    decode(raw)
-            with patch.dict(S["BASE"], manifest=lambda d, h: current(d, h).replace(targets, b"4" * 64)):
-                with self.assertRaisesRegex(ValueError, "lib/targets.py"):
-                    decode(raw)
+                self.setup_seed(distro)
+                raw = S["encode"](distro, REV, self.hashes, self.sizes, local=True)
+            for data, receipt in ((raw, self.local), (self.raw, self.receipt)):
+                args = (data, distro, REV, "sha256:" + SHA(data), self.hashes[0])
+                with patch.dict(S["BASE"], manifest=Mock(side_effect=AssertionError)):
+                    self.assertEqual(S["decode"](*args, receipt=receipt), json.loads(data)["layers"])
+                with self.assertRaises(ValueError):
+                    S["decode"](*args)
+                with self.assertRaises(ValueError):
+                    S["encode"](distro, REV, self.hashes, self.sizes, local=receipt == self.local)
+
+    def test_fixed_local_v1_receipt(self):
+        # 固定 v1 线格式，不调用生产编码器，也不记录真实私有制品信息。
+        raw = (
+            '{"annotations":{"io.wsl-agent.package":"shiratori3/wsl-agent-image-seeds",'
+            '"io.wsl-agent.publisher":"local","io.wsl-agent.recipe":"' + '5' * 64 + '",'
+            '"io.wsl-agent.source":"shiratori3/wsl-agent-image","io.wsl-agent.target":"debian-13/amd64/core",'
+            '"org.opencontainers.image.revision":"' + '1' * 40 + '"},'
+            '"artifactType":"application/vnd.wsl-agent.seed.v1","config":{'
+            '"digest":"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",'
+            '"mediaType":"application/vnd.oci.empty.v1+json","size":2},"layers":['
+            '{"annotations":{"org.opencontainers.image.title":"baseline.json"},"digest":"sha256:' + '2' * 64 + '",'
+            '"mediaType":"application/vnd.wsl-agent.baseline.v1+json","size":1024},'
+            '{"annotations":{"org.opencontainers.image.title":"system.tar.gz"},"digest":"sha256:' + '3' * 64 + '",'
+            '"mediaType":"application/vnd.wsl-agent.system.v1.tar+gzip","size":10000},'
+            '{"annotations":{"org.opencontainers.image.title":"debian13-agent.tar.gz"},'
+            '"digest":"sha256:' + '4' * 64 + '","mediaType":"application/vnd.wsl-agent.core.v1.tar+gzip","size":20000}],'
+            '"mediaType":"application/vnd.oci.image.manifest.v1+json","schemaVersion":2}'
+        ).encode()
+        pin = "sha256:81ae3a246b38c033e564ef90d10405895d61d3bd70d64f3c2f193de2dd4dc55d"
+        receipt = S["CoreReceipt"]("local", "5" * 64, "4" * 64, "3" * 64)
+        layers = S["decode"](raw, DISTRO, "1" * 40, pin, "2" * 64, receipt=receipt)
+        self.assertEqual([layer["size"] for layer in layers], [1024, 10000, 20000])
+
+    def test_receipt_and_private_manifest_tampering(self):
+        for publisher, system in (("local", None), ("local", "bad"), ("workflow", self.hashes[1]), ("other", None)):
+            with self.assertRaises(ValueError):
+                S["CoreReceipt"](publisher, self.local.recipe, self.local.core_sha, system)
+        raw = S["encode"](DISTRO, REV, self.hashes, self.sizes, local=True)
+
+        def core_size(value):
+            doc = json.loads(raw)
+            doc["layers"][2]["size"] = value
+            return json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
+
+        for data in (
+            self.raw, raw.replace(b'"local"', b'"remote"'),
+            raw.replace(b'"local"', b'"local","io.wsl-agent.workflow":"fake"'),
+            raw.replace(b"/amd64/core", b"/arm64/core"),
+            raw.replace(self.local.recipe.encode(), b"4" * 64),
+            raw.replace(REV.encode(), b"b" * 40),
+            *(raw.replace(item.encode(), b"3" * 64) for item in self.hashes),
+            core_size(True), core_size(0), core_size(S["LIMITS"][2] + 1),
+            raw.replace(b'"schemaVersion":2', b'"schemaVersion":1,"schemaVersion":2'),
+        ):
+            self.assertNotEqual(data, raw)
+            with self.assertRaises(ValueError):
+                S["decode"](data, DISTRO, REV, "sha256:" + SHA(data), self.hashes[0], receipt=self.local)
+        with self.assertRaises(ValueError):
+            S["decode"](raw, DISTRO, REV, "sha256:" + SHA(raw), self.hashes[0], receipt=self.receipt)
+        changed = core_size(len(self.core) + 1)
+        with self.assertRaises(ValueError):
+            S["decode"](changed, DISTRO, REV, "sha256:" + SHA(raw), self.hashes[0], receipt=self.local)
+        self.registry.manifest.return_value = changed
+        self.registry.download.side_effect = lambda digest, size, path: path.write_bytes(self.core)
+        with self.assertRaisesRegex(ValueError, "大小"):
+            S["fetch"](self.registry, DISTRO, REV, "sha256:" + SHA(changed), self.hashes[0], self.out,
+                       receipt=self.local)
+        self.assertFalse(self.out.exists())
 
     def test_no_output_on_corruption_or_failed_lock(self):
-        for content in (b"corrupted", self.core):
+        for content in (b"corrupted", b"x" * len(self.core), self.core):
             self.registry.download.side_effect = lambda digest, size, path: path.write_bytes(content)
-            with patch.object(runpy, "run_path", return_value={"verify_image": Mock(side_effect=ValueError)}):
+            verify = Mock(side_effect=ValueError)
+            with patch.object(runpy, "run_path", return_value={"verify_image": verify}):
                 with self.assertRaises(ValueError):
-                    S["fetch"](self.registry, *self.args, self.out, core_sha=SHA(self.core))
+                    S["fetch"](self.registry, *self.args, self.out, receipt=self.receipt)
+            self.assertEqual(verify.called, content == self.core)
             self.assertEqual(list(self.work.iterdir()), [])
         self.registry.download.side_effect = lambda digest, size, path: path.write_bytes(b"not the baseline")
         with self.assertRaises(ValueError):
@@ -283,6 +316,7 @@ class SeedTests(unittest.TestCase):
                 CLI["read_token"](True)
         cmd = [sys.executable, "-IB", "scripts/pull_seed.py", "--distro", DISTRO, "--revision", REV,
                "--digest", "latest", "--baseline-sha256", SHA(self.meta), "--seed-sha256", SHA(self.core),
+               "--publisher", "workflow", "--recipe-sha256", self.receipt.recipe,
                "--package-id", "123", "--output", str(self.out), "--token-stdin"]
         result = subprocess.run(cmd, cwd=ROOT, input=b"fake-test-only", capture_output=True, timeout=10)
         self.assertNotEqual(result.returncode, 0)
@@ -329,9 +363,11 @@ class SeedTests(unittest.TestCase):
         pull, assemble = re.findall(r"```python\n(.*?)\n```", doc, re.S)
         (self.work / "scripts").mkdir()
         (self.work / "scripts/pull_seed.py").touch()
-        for distro in (DISTRO, "ubuntu-24.04"):
+        for distro, publisher in ((DISTRO, "local"), ("ubuntu-24.04", "local"), (DISTRO, "workflow")):
             self.setup_seed(distro)
-            answers = [distro, "123", *self.args[1:], SHA(self.core)]
+            answers = [distro, "123", *self.args[1:], SHA(self.core), publisher, self.local.recipe]
+            if publisher == "local":
+                answers.append(self.hashes[1])
             namespace = {}
             with patch("builtins.input", side_effect=answers), patch("getpass.getpass", return_value="ghp_fixture"), \
                     patch.object(tempfile, "mkdtemp", return_value=str(self.work)), \
@@ -358,12 +394,16 @@ class SeedTests(unittest.TestCase):
                     patch.dict(code, read_token=Mock(return_value="ghp_fixture")), \
                     patch.object(runpy, "run_path", return_value={"Registry": registry}), \
                     patch.dict(code["OCI"], fetch=Mock()), patch("builtins.print"):
-                registry.return_value.package_id = 124
-                with self.assertRaises(ValueError):
-                    CLI["main"]()
+                for private, number in ((False, 123), (True, 123.0), (True, 124)):
+                    registry.return_value.private.return_value = private
+                    registry.return_value.package_id = number
+                    with self.assertRaises(ValueError):
+                        CLI["main"]()
                 code["OCI"]["fetch"].assert_not_called()
                 registry.return_value.package_id = 123
                 CLI["main"]()
                 registry.assert_called_with(S["PACKAGE"], "shiratori3", "ghp_fixture", readonly_pat=True)
+                receipt = code["OCI"]["CoreReceipt"](publisher, self.local.recipe, SHA(self.core),
+                                                     self.hashes[1] if publisher == "local" else None)
                 code["OCI"]["fetch"].assert_called_once_with(registry.return_value, *self.args, self.work / "seed",
-                                                            core_sha=SHA(self.core))
+                                                            receipt=receipt)

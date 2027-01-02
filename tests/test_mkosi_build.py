@@ -84,6 +84,7 @@ class RecipeTests(unittest.TestCase):
         self.assertNotIn("lib/mkosi_core.py", baseline["sources"])
         self.assertNotIn("lib/mkosi_git.py", baseline["sources"])
         self.assertIn("lib/mkosi_git.py", core["sources"])
+        self.assertTrue({"lib/delivery_docs.py", "lib/upgrade_payload.py"}.isdisjoint(core["sources"]))
         self.assertNotIn("handoff.md", core["sources"])
         self.assertEqual(len(core["cache"]), 21)
 

@@ -100,11 +100,24 @@ python3 -IB lib/rootfs_manifest.py compare "$WORK/LOCAL.json" "$WORK/COLAB.json"
 
 登记记录按实际后端绑定来源、目标、构建提交、后端配方和锁、Core 归档、投影配方与种子字节数和 SHA-256、OCI 清单摘要及维护者审核记录摘要。`docker-locked` 与 `mkosi-v26` 的身份和配方独立，不能互相借用结果或签核。维护者必须核对实际构建出处；摘要与结构校验不能证明该出处。审核记录应覆盖来源、结果、投影配方、许可与源码、发布依据及匿名回读；不能把最终登记摘要写回自身证据形成循环。审核记录不是第二个人的签名。
 
-已登记的 `b86471a` 种子由 [`public_seed_b86471a.py`](../../lib/public_seed_b86471a.py) 独立复算历史共享文件摘要、Core 结果与投影，并核对审核记录；历史配方不用于新投影或新登记。历史复算先检查当前 `components.lock.json`：仅排除 `clash_assets` 和 `packages` 中的 `agy`、`codex`、`mihomo`、`zashboard`，其余完整条目按 `native_plan.digest` 与原提交比对，包含 chezmoi 的许可、入口和全部摘要。重复键、未知组件或 Core 变化均拒绝。通过后才使用原提交的整份文件摘要还原旧配方；新构建仍绑定当前完整锁。选装制品仍按当前锁预取和验收，不能用历史摘要代替。
+### 种子生命周期
 
-Full 运行层另按当前配方与独立可信摘要验收。仅改上述选装锁不改变运行层；修改插件或运行层配方后须重新生成并独立保存新摘要。
+按发行版和种子类型分别维护。`main` 只支持 Current 与 Previous，升级或撤销时人工更新登记和独立信任记录。
 
-外层登记格式仍为 `wsl-agent-public-seed-release-v2`。`result.format` 为 `wsl-agent-docker-core-v1` 时，后端是 `docker-locked`，用 `public_projection.docker_result(core_sha)` 复算；`wsl-agent-mkosi-result-v1` 对应 `mkosi-v26`。OCI 注解分别绑定 `backend`、后端配方、投影配方和结果摘要；`review_sha256` 位于外层登记而非结果内，避免循环绑定。无论哪个后端，维护者都须另行核实实际构建出处。
+| 状态 | 维护范围 |
+| --- | --- |
+| Current | 完整支持，验证拉取、装配和新版本发布流程。 |
+| Previous | 保留消费兼容与必要修复，不重签旧制品。 |
+| Archived | 移出主分支登记，通过对应 Git Tag 和不可变发布清单独立复现。 |
+| Retired | 停止主分支兼容，不再承诺复现或提供制品。 |
+
+消费 `b86471a` 时，[登记校验](../../lib/public_seed.py)核对固定的审核记录摘要，以记录中的投影身份重建唯一允许的 OCI 清单，再核对归档长度、摘要及 `debian13-public-seed-v2` 内部契约。匿名拉取仅访问指定公开包，不使用私有包的数字 ID 或凭据。离线验收不证明此刻的远端可见性。系统锁、发行版、未初始化状态、文件权限和必要文件任一不符，都不能靠登记摘要放行。
+
+历史构建配方只在对应 Git Tag 上复算。归档前先核实该标签指向审核提交并保存不可变发布清单；缺标签时不得宣称已归档。`main` 不回填旧文件摘要，也不从当前构建脚本或组件锁逆推历史配方。新投影仍使用当前源码；纯 Windows 交付说明和升级附件不参与 Core 配方，实际控制 Linux 构建的混合脚本仍受约束。
+
+选装制品按当前锁预取和验收。Full 运行层另按当前配方与独立可信摘要验收；修改插件或运行层配方后须重新生成并独立保存新摘要。
+
+外层登记格式仍为 `wsl-agent-public-seed-release-v2`。新建登记时，`result.format` 为 `wsl-agent-docker-core-v1` 的结果用 `public_projection.docker_result(core_sha)` 复算；`wsl-agent-mkosi-result-v1` 对应 `mkosi-v26`。OCI 注解分别绑定 `backend`、后端配方、投影配方和结果摘要；`review_sha256` 位于外层登记而非结果内，避免循环绑定。无论哪个后端，维护者都须另行核实实际构建出处。
 
 ### Docker 锁定 Core 投影
 
@@ -156,4 +169,15 @@ mkosi 路线以 `--result "$RESULT" --result-sha256 "$RESULT_SHA"` 替换 `--cor
 
 1. 从已审核的构建提交、结果、大小与种子摘要复算 `public_seed.manifest(...)`。其 SHA-256 必须与上传前独立留存的清单摘要及上传回执一致。按该摘要调用 `manifest`，逐字节比对响应。
 2. 在空的 `0700` 私有目录，用 `download` 分别按已核准的摘要与大小取回配置和种子。核对配置恰为 `{}`，按种子独立摘要执行 `public_projection.verify`；不执行下载内容。
-3. 保存脱敏回读结果及对应源码公开下载证据，复核后计算 `review_sha256`，最后登记并独立发布登记摘要。这项检查不授予消费资格；任何一步失败都不登记。
+3. 参照[审核记录](audit/debian-core-b86471a.json)保存脱敏证据和对应源码下载信息。`record` 只缺最终的 `review_sha256`；另存 `projection_sha256` 和七份原文的 `docker_notices_sha256`。`anonymous_readback` 必须准确记录 `manifest_bytes`、`empty_config`（`sha256:` 加 `{}` 的摘要），并在实测通过后将 `canonical_match`、`seed_size_and_sha256_match`、`projection_verified` 记为布尔值 `true`。
+4. 以 `(json.dumps(review, ensure_ascii=False, indent=2) + "\n").encode("utf-8")` 保存独立普通文件，核对原始字节的 SHA-256 后填入登记的 `review_sha256`。用 `native_plan.digest(record)` 计算完整登记摘要 `release_sha`。在 [public_seed.py](../../lib/public_seed.py) 同步加入 `APPROVED_RELEASES` 和 `REVIEWS[release_sha]`，后者指向审核文件；不覆盖历史证据。
+5. 在源码根目录离线自检，将 `RELEASE_SHA` 换为独立记录的新登记摘要。核对打印的 OCI 摘要与上传回执后，才独立发布登记摘要。任何一步失败都不要发布登记。
+
+```bash
+python3 -IBS - "$RELEASE_SHA" <<'PY'
+import runpy, sys
+public = runpy.run_path("lib/public_seed.py")
+record, raw = public["approved"](sys.argv[1])
+print(record["digest"], len(raw))
+PY
+```

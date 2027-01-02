@@ -12,6 +12,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from test_public_seed_history import synthetic_review
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = runpy.run_path(str(ROOT / "lib/public_targets.py"))
@@ -111,7 +113,10 @@ class NoblePublicSeedTests(unittest.TestCase):
 
     def test_rebuild_manifest_before_approval(self):
         approved = PUBLIC["approved"]
-        with patch.dict(approved.__globals__, APPROVED_RELEASES=(self.record,)):
+        self.record = dict(self.record)
+        review = synthetic_review(self.work, self.record, self.raw, SHA)
+        with patch.dict(approved.__globals__, APPROVED_RELEASES=(self.record,), REVIEWS={PIN(self.record): review}), \
+                patch.dict(PUBLIC["PROJECTION"], recipe=None, docker_result=None):
             self.assertEqual(approved(PIN(self.record)), (self.record, self.raw))
             with self.assertRaisesRegex(ValueError, "尚未开放"):
                 PUBLIC["fetch"](PIN(self.record), self.work / "out")
@@ -122,7 +127,8 @@ class NoblePublicSeedTests(unittest.TestCase):
                     dict(self.record, digest="sha256:" + SHA(extra)),
                     dict(self.record, digest="sha256:" + SHA(self.raw.replace(b"ubuntu2404-agent", b"debian13-agent"))),
                     dict(self.record, result=dict(self.result, system_lock_sha256=SEED))):
-            with patch.dict(approved.__globals__, APPROVED_RELEASES=(bad,)), self.assertRaises(ValueError):
+            with patch.dict(approved.__globals__, APPROVED_RELEASES=(bad,), REVIEWS={PIN(bad): review}), \
+                    self.assertRaises(ValueError):
                 approved(PIN(bad))
 
     def test_reject_non_noble_or_unprojected_core(self):

@@ -73,7 +73,7 @@ python3 -IB image.py verify --distro debian-13 --profile core \
 
 使用 Debian 13 公开瘦种子时，先按[分档预取与离线装配](docs/maintainers/PUBLIC-CORE.md#补齐缓存并离线装配)用 `scripts/prefetch_public.py` 准备原件。`--check-only` 只读核对该档缓存，不生成运行层。下文示例使用的则是未初始化的完整 Core 归档，两种种子不能混用信任参数。
 
-已登记的旧瘦种子按历史配方独立复算，不改写旧登记。当前源码的 Full 插件已更新，须按当前锁生成运行层并独立保存新摘要，不能拿旧运行层摘要验证新运行层；历史装配结果不代表新版已实测。
+已登记的瘦种子按[不可变登记及归档契约](docs/maintainers/PUBLIC-CORE-MAINTAINER.md#种子生命周期)验收，不改写旧登记。当前源码的 Full 插件已更新，须按当前锁生成运行层并独立保存新摘要，不能拿旧运行层摘要验证新运行层；历史装配结果不代表新版已实测。
 
 Full 另需从本地锁定输入生成并校验共享运行层；`core`、`agent` 不接受运行层参数。生成需普通账号、Linux x86_64、`libseccomp.so.2`、Debian 系动态加载器及库路径，默认强制 Landlock ABI ≥ 6，失败即停止，不自动回退。仅在 Colab 等无敏感数据的临时隔离环境，可明确选择[跳过 Landlock 的例外](docs/maintainers/PUBLIC-CORE.md#full-从空缓存生成)：失去文件系统及跨域信号隔离，仍强制 seccomp。运行层固定为 Linux x86-64 glibc，绑定 Node 22.23.1（模块 ABI 127）和 24.22.2（模块 ABI 137），两者均支持 N-API 10。运行层仅存放 Paseo、DSH 的 npm 运行树及 Better Paseo 两份归档和 `runtime.json`。双 Node、Magpie、模型、技能等仍从本地锁定缓存重建，不从旧 Full 提取。
 

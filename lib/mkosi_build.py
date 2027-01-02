@@ -33,7 +33,7 @@ SYSTEM = ("assets/base/debian.sources", "assets/base/policy-rc.d")
 BACKEND = ("lib/mkosi_build.py", "lib/mkosi-finalize.chroot", "lib/native_plan.py",
            "lib/native_inputs.py", "lib/base_audit.py", "lib/baseline.py", "lib/targets.py")
 APP = ("lib/mkosi_core.py", "lib/mkosi_git.py", "lib/archive_apps.py", "lib/app_inputs.py", "prepare_components.py",
-       "image.py", "lib/delivery_docs.py", "lib/upgrade_payload.py")
+       "image.py")
 PLAN_PATH = ROOT / "lib/native_plan.py"
 if PLAN_PATH.resolve(strict=True) != PLAN_PATH or not PLAN_PATH.is_file() or PLAN_PATH.stat().st_nlink != 1:
     raise ValueError("输入审计模块必须是独立源码文件")

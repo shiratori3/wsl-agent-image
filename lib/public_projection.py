@@ -32,8 +32,7 @@ def docker_recipe():
     # 复用锁定系统层身份和两种后端共用的 Core 模板，不把 mkosi 工作包伪作 Docker 输入。
     templates = runpy.run_path(str(LIB / "mkosi_core.py"))["SOURCES"]
     files = templates + PLAN["CORE"] + (
-        "lib/reproduce.sh", "lib/reproduce.py", "lib/system.lock", "lib/delivery_docs.py",
-        "lib/upgrade_payload.py", "lib/system-cache.sh", "lib/native_inputs.py",
+        "lib/reproduce.sh", "lib/reproduce.py", "lib/system.lock", "lib/system-cache.sh", "lib/native_inputs.py",
     )
     identity = {
         "backend": "docker-locked", "stage": "core", "distro": "debian-13", "architecture": "amd64",

@@ -8,6 +8,17 @@
 
 **个人维护者可直接从本机上传，不需要 GitHub Actions 或第二人审批。** 只有选用下方可选 CI 时才需要受保护分支和独立审批。私有包存放的是完整 Core，不是 [Debian 公开瘦种子](PUBLIC-CORE.md)或 [Ubuntu 本地瘦种子](../../BUILD.md#ubuntu-本地瘦种子)。Ubuntu 仅限本人使用，不开放匿名拉取；私有存储也不自动获得第三方托管和再分发许可。
 
+## 种子生命周期
+
+按产品分别记录审批状态。`main` 只通过独立保存的不可变发布清单和版本化格式契约消费已发布 Core，不用当前构建源码逆推旧配方。历史构建源码复算由对应 Git Tag 承担，不在主分支叠加摘要逆转补丁。公开种子采用[同一分级](PUBLIC-CORE-MAINTAINER.md#种子生命周期)，不共用凭据或签核。
+
+- **Current**：完整支持拉取、装配及新构建。
+- **Previous**：保留消费兼容和必要修复，不改写旧回执。
+- **Archived**：确认对应 Git Tag 与签核提交相符，保存不可变发布清单后，改在该标签上独立复现。
+- **Retired**：停止主分支兼容，不再承诺历史复现。
+
+私有审批记录由维护者保管，只有前两档可交给当前拉取工具；离线工具无法获知外部撤销。核对固定仓库、私有包名、数字 ID 和可见性，按批准的 OCI 摘要核对三层结构、大小、摘要、发布来源与目标。Core 还必须符合发行版标记、系统锁、未初始化状态、必要文件及能力属性要求。不要用同次下载返回的注解替代独立回执。CI 复用系统基线和新发布仍须严格匹配当前构建配方。
+
 ## 个人本机上传
 
 先确认 `ghcr.io/shiratori3/wsl-agent-image-seeds` 属于本人且为 `private`。首次可用不含系统数据的占位版本创建包，确认私有属性和数字 ID 后再上传真实材料。不要继承公开仓权限，传输期间不要变更归属或可见性。两个发行版分别构建和记录摘要，不能混用。
@@ -25,7 +36,7 @@ gh auth token --hostname github.com --user shiratori3 |
 
 仅将令牌送入管道，不要单独执行管道左侧、开启命令跟踪或记录输入。也可省略管道和 `--token-stdin`，按提示隐藏输入。上传需 `write:packages`，读取需 `read:packages` 或 `write:packages`，其他已有权限不影响使用。服务端未声明 scope 时仍检查包身份、私有属性和实际操作权限，不保证所有令牌类型都能访问 GHCR。
 
-保存成功回读后的 JSON 回执：`package_id`、`revision`、`digest`、`baseline_sha`、`core_sha` 等供下方拉取。`publisher=local` 不表示经过 Actions，不能用作 CI 基线记录。上传中断先核对远端版本，不能假定没有写入。
+保存成功回读后的完整 JSON 回执。拉取时除 `package_id`、`revision`、`digest`、`baseline_sha`、`core_sha` 外，须传 `--publisher local`、`--recipe-sha256`（回执的 `recipe`）和 `--system-sha256`（`system_sha`）。已有本机回执包含这些字段，无需重传。`local` 不表示经过 Actions，不能用作 CI 基线记录。工作流签核记录使用 `--publisher workflow` 和 `--recipe-sha256`，不传 `--system-sha256`。上传中断先核对远端版本，不能假定没有写入。
 
 两产品三档按锁装配 Lightpanda 1.0.11（AGPL-3.0），但它不进入公开种子；该无头 CDP/Playwright 浏览器存在兼容性限制，不是图形浏览器，尚未实测。Windows Chrome 和 F12 仍用于图形调试。
 
@@ -137,9 +148,14 @@ revision = input("已审来源提交：").strip()
 digest = input("OCI sha256:…：").strip()
 base_sha = input("baseline.json SHA-256：").strip()
 core_sha = input("Core SHA-256：").strip()
+publisher = input("已审来源（local 或 workflow）：").strip()
+recipe = input("回执 recipe SHA-256：").strip()
 cmd = [sys.executable, "-IB", "scripts/pull_seed.py", "--token-stdin", "--package-id", pkg,
+       "--publisher", publisher, "--recipe-sha256", recipe,
        "--distro", distro, "--revision", revision, "--digest", digest,
        "--baseline-sha256", base_sha, "--seed-sha256", core_sha, "--output", str(work / "seed")]
+if publisher == "local":
+    cmd += ["--system-sha256", input("回执 system_sha：").strip()]
 with warnings.catch_warnings():
     warnings.simplefilter("error", getpass.GetPassWarning)
     subprocess.run(cmd, input=getpass.getpass("仅 read:packages 的专用令牌：").encode("ascii"),

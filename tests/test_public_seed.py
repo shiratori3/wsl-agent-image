@@ -18,6 +18,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import test_image
+from test_public_seed_history import synthetic_review
 from test_public_seed_registry import Response, token
 
 
@@ -63,6 +64,7 @@ class PublicSeedTests(unittest.TestCase):
         tmp = ROOT / ".tmp"
         tmp.mkdir(exist_ok=True)
         self.work = Path(self.enterContext(tempfile.TemporaryDirectory(dir=tmp, prefix="public-seed.")))
+        self.reviews = Path(self.enterContext(tempfile.TemporaryDirectory(dir=tmp, prefix="public-review.")))
         self.out = self.work / "out"
         self.registry = Mock()
         self.client = Mock(return_value=self.registry)
@@ -74,7 +76,8 @@ class PublicSeedTests(unittest.TestCase):
         self.raw = PUBLIC["manifest"]("a" * 40, result, len(data), SHA(data))
         self.record = dict(format="wsl-agent-public-seed-release-v2", source=PUBLIC["SOURCE"], seed_sha256=SHA(data),
                            package=PUBLIC["PACKAGE"], revision="a" * 40, result=result, size=len(data),
-                           digest="sha256:" + SHA(self.raw), review_sha256="3" * 64)
+                           digest="sha256:" + SHA(self.raw))
+        self.review = synthetic_review(self.reviews, self.record, self.raw, SHA)
         self.registry.manifest.return_value = self.raw
 
         def download(digest, size, dest):
@@ -85,7 +88,7 @@ class PublicSeedTests(unittest.TestCase):
 
     def fetch(self, record=None, out=None, *, pin=None):
         record = record or self.record
-        with patch.dict(PUBLIC["fetch"].__globals__, APPROVED_RELEASES=(record,)):
+        with patch.dict(PUBLIC["fetch"].__globals__, APPROVED_RELEASES=(record,), REVIEWS={PIN(record): self.review}):
             return PUBLIC["fetch"](pin or PIN(record), out or self.out)
 
     def test_synthetic_locked_archive_and_only_one_layer(self):
@@ -117,6 +120,7 @@ class PublicSeedTests(unittest.TestCase):
                 files.update(dict.fromkeys(files, SHA(b"fixture\n")))
             elif Path(path) == ROOT / "lib/public_seed.py":
                 module["approved"].__globals__["APPROVED_RELEASES"] = (self.record,)
+                module["approved"].__globals__["REVIEWS"] = {PIN(self.record): self.review}
             elif Path(path) == ROOT / "lib/archive_apps.py":
                 module["prepare"] = prepare
             return module
@@ -394,10 +398,12 @@ class PublicSeedTests(unittest.TestCase):
             self.assertIn(pin, text)
             self.assertIn(review["sources"]["release"], text)
 
-    def test_historical_winc_sources_require_exact_hashes(self):
+    def test_artifact_inputs_bind_generation_not_consumption(self):
         plan = PUBLIC["PROJECTION"]["PLAN"]
         original = plan["source_hashes"]
-        for name in ("lib/reproduce.sh", "lib/delivery_docs.py"):
+        expected = PUBLIC["approved"](PUBLIC["HISTORICAL_RELEASE"])
+        result = PUBLIC["PROJECTION"]["docker_result"]("4" * 64)
+        for name in ("lib/reproduce.sh", "lib/system-cache.sh"):
             def changed(files):
                 hashes = original(files)
                 if name in hashes:
@@ -405,8 +411,19 @@ class PublicSeedTests(unittest.TestCase):
                 return hashes
 
             with self.subTest(name=name), patch.dict(plan, source_hashes=changed):
-                with self.assertRaisesRegex(ValueError, "Winc"):
-                    PUBLIC["approved"](PUBLIC["HISTORICAL_RELEASE"])
+                self.assertEqual(PUBLIC["approved"](PUBLIC["HISTORICAL_RELEASE"]), expected)
+                with self.assertRaisesRegex(ValueError, "本地配方"):
+                    PUBLIC["manifest"]("a" * 40, result, 123, "5" * 64)
+
+        def delivery_changed(files):
+            hashes = original(files)
+            for name in ("lib/delivery_docs.py", "lib/upgrade_payload.py"):
+                if name in hashes:
+                    hashes[name] = SHA(b"changed")
+            return hashes
+
+        with patch.dict(plan, source_hashes=delivery_changed):
+            self.assertEqual(PUBLIC["PROJECTION"]["docker_result"]("4" * 64), result)
 
     def test_unapproved_and_external_pin(self):
         with self.assertRaises(ValueError):

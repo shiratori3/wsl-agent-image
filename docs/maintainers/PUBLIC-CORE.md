@@ -6,7 +6,7 @@
 
 [对应源码 Release](https://github.com/shiratori3/wsl-agent-image/releases/tag/debian13-sources-4ec0643d6432)（装配无需下载） · [审核记录](audit/debian-core-b86471a.json) · [登记表](../../lib/public_seed.py)
 
-该登记为历史种子，校验按历史配方独立复算，不改写原记录。当前源码使用更新的 Full 插件；生成新运行层时须独立保存本次摘要，不得使用旧运行层摘要。
+该种子按不可变登记、审核记录及归档内部契约验收，不依赖当前源码复算旧配方。当前源码使用更新的 Full 插件；生成新运行层时须独立保存本次摘要，不得使用旧运行层摘要。
 
 ## 匿名拉取
 

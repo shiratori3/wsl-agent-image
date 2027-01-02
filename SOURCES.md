@@ -17,7 +17,7 @@
 
 [Debian 13 公开分发审核](docs/maintainers/audit/debian-core.md)记录系统包、应用原件与待核事项；配套[源码 Release](https://github.com/shiratori3/wsl-agent-image/releases/tag/debian13-sources-4ec0643d6432)已公开并有历史匿名回读记录。已公开登记的 Debian 瘦种子不含应用运行树或 Lightpanda，并非私有 Full 或完整 Core；普通用户可按[补齐缓存并离线装配](docs/maintainers/PUBLIC-CORE.md#补齐缓存并离线装配)准备所选材料并生成原有三档。公开范围不扩展至装配后的整包。
 
-上述登记与审核是历史证据，不因插件升级改写。[历史复算](lib/public_seed_b86471a.py)绑定原提交的共享文件摘要、登记和审核记录；当前 Full 应用与运行层使用新锁，须重新生成并独立保存运行层摘要，不能沿用旧摘要。
+上述登记与审核是历史证据，不因插件升级改写。[消费校验](lib/public_seed.py)绑定不可变登记、审核记录和制品，不复算历史源码；当前 Full 应用与运行层使用新锁，须重新生成并独立保存运行层摘要，不能沿用旧摘要。
 
 ### Ubuntu 本地使用与源码审计
 

@@ -16,7 +16,7 @@ import tempfile
 import tomllib
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import unquote, urlsplit
 
 
@@ -25,7 +25,41 @@ TMP = IMAGE.parent / ".tmp"
 SPEC = importlib.util.spec_from_file_location("debian13_agent_image", IMAGE)
 image = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(image)
+DOCS, UPGRADE = image.delivery_modules()
 HOOKS = "\n".join(image.INIT_BRANCH) + "\n"
+
+
+class SeedContractTests(unittest.TestCase):
+    def test_core_and_projection_do_not_load_delivery_modules(self):
+        load = runpy.run_path
+        excluded = {"delivery_docs.py", "upgrade_payload.py", "update_packages.py"}
+
+        def linux_only(path, **kwargs):
+            self.assertNotIn(Path(path).name, excluded)
+            return load(path, **kwargs)
+
+        with patch.object(runpy, "run_path", linux_only):
+            for module in ("public_projection.py", "noble_public_projection.py"):
+                projection = load(str(IMAGE.parent / "lib" / module))
+                self.assertEqual(projection["image_module"]()["PROFILE"], "core")
+                plan = projection["PLAN"]
+                with patch.dict(plan, source_hashes=Mock(wraps=plan["source_hashes"])):
+                    projection["docker_recipe"]()
+                    for call in plan["source_hashes"].call_args_list:
+                        self.assertTrue(excluded.isdisjoint(Path(p).name for p in call.args[0]))
+
+    def test_locked_core_checks_distribution_capabilities(self):
+        TMP.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=TMP) as directory:
+            path = Path(directory) / "fixture.tar.gz"
+            with tarfile.open(path, "w:gz", format=tarfile.PAX_FORMAT) as archive:
+                item = tarfile.TarInfo("usr/bin/unexpected")
+                item.pax_headers = {"SCHILY.xattr.security.capability": "unexpected"}
+                archive.addfile(item)
+            for distro, error in (("debian-13", "扩展权限属性"), ("ubuntu-24.04", "Noble 元数据")):
+                core = runpy.run_path(str(IMAGE), init_globals={"DISTRO": distro, "PROFILE": "core"})
+                with self.assertRaisesRegex(ValueError, error):
+                    core["verify_image"](path, locked=True)
 
 
 class ImageTests(unittest.TestCase):
@@ -195,7 +229,7 @@ sys.exit(image.main())
         self.assertEqual({p.name for p in (root / "files").iterdir()},
                          {archive, "packages.json", "upgrade-commands.py", "SHA256SUMS.txt",
                           "快速开始.md", "常见问题与排障.md", "发行版说明.md"})
-        docs = {root / name: (root / name).read_text(encoding="utf-8") for name in image.DOCUMENTS}
+        docs = {root / name: (root / name).read_text(encoding="utf-8") for name in DOCS["DOCUMENTS"]}
         detail = docs[root / "files/发行版说明.md"]
         notice = next(line for line in detail.splitlines() if line.startswith(">"))
         spec = image.TARGETS["target"](self.distro)
@@ -234,7 +268,7 @@ sys.exit(image.main())
                     headings = re.findall(r"^#{1,6} +(.+)$", docs[target], re.MULTILINE)
                     anchors = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
                     self.assertIn(unquote(url.fragment), anchors, (path, link))
-        for name in image.DOCUMENTS[1:]:
+        for name in DOCS["DOCUMENTS"][1:]:
             self.assertIn(f"]({name}", docs[root / "请先阅读.md"])
 
     def test_debian_rejects_chromium(self):
@@ -256,11 +290,11 @@ sys.exit(image.main())
         docs = self.base / "docs"
         (docs / "common").mkdir(parents=True)
         (docs / "distributions").mkdir()
-        for name in image.DOCS["COMMON"]:
+        for name in DOCS["COMMON"]:
             (docs / "common" / Path(name).name).write_text("{{notice}}\n{{title}} {{archive}} {{prefix}} {{winc_dir}}")
         detail = docs / "distributions/debian-13.md"
         detail.write_text("> {{slug}}\n> 第二行")
-        render = image.DOCS["render"]
+        render = DOCS["render"]
         result = render(self.base, "debian-13", {})
         self.assertEqual(result["请先阅读.md"].decode(),
                          "> debian13-agent\nDebian 13 Agent files/debian13-agent.tar.gz debian13 Winc-<版本>-windows-x64-portable")
@@ -333,13 +367,13 @@ sys.exit(image.main())
         self.assertIn(b".ubuntu2404-upgrade-pending.json", script)
         self.assertIn(b"-d ubuntu2404-agent", script)
         with self.assertRaises(ValueError):
-            image.UPGRADE["bound"](script)
+            UPGRADE["bound"](script)
         self.distro = "debian-13"
         self.assertIn("目标发行版", self.invoke("verify", self.archive).stderr)
         self.distro = ubuntu.DISTRO
-        payload = self.out / ubuntu.UPGRADE["NAME"]
+        payload = self.out / UPGRADE["NAME"]
         old = image.digest(payload)
-        payload.write_bytes(image.UPGRADE["build"]())
+        payload.write_bytes(UPGRADE["build"]())
         sums.write_text(sums.read_text().replace(old, image.digest(payload)))
         self.assertIn("升级附件与源码不匹配", self.invoke("verify", self.archive).stderr)
 
