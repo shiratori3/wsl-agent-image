@@ -26,6 +26,61 @@ Colab 已完成 Debian 三档公开装配与静态验收，历史 Core 跨端清
 
 原 Core、种子和三档归档中的 `ping`、`snap-confine`、`gst-ptp-helper` 程序摘要与 `security.capability` 原始字节均一致。946 件应用原件全部来自本地缓存。该次未全量下载 [1,096 件对应源码](../../SOURCES.md#ubuntu-本地使用与源码审计)，未做 Colab 或 WSL 实机验收；后续 `e95c170` 的 Colab Full 静态结果见上文。
 
+## Debian 三档性能与实机采集
+
+选档先看压缩体积和自启项。**历史 RootFS 不是当前 Notebook 的 ZIP**，也不能据此估算导入后的磁盘占用。
+
+| 指标 | Core | Agent | Full |
+| --- | ---: | ---: | ---: |
+| 历史同批 RootFS（字节） | 893,205,718 | 1,153,970,962 | 2,148,728,338 |
+| 默认启用的应用用户服务（个） | 0 | 0 | 2 |
+| 公开路线空缓存：种子（字节） | 337,164,131 | 337,164,131 | 337,164,131 |
+| 另需预取的缓存对象（件） | 23 | 30 | 946 |
+| 空缓存总下载流量 | 未记录 | 未记录 | 未记录 |
+| 构建峰值磁盘 | 未采样 | 未采样 | 未采样 |
+| Notebook 可用空间门槛（GiB，基础包 / 完整包） | 6 / 9 | 6 / 9 | 16 / 19 |
+| 导入并初始化后磁盘（字节） | 待 Windows 实机采集 | 待 Windows 实机采集 | 待 Windows 实机采集 |
+| 冷启动（毫秒） | 待 Windows 实机采集 | 待 Windows 实机采集 | 待 Windows 实机采集 |
+| 空闲内存（字节） | 待 Windows 实机采集 | 待 Windows 实机采集 | 待 Windows 实机采集 |
+
+- 体积来自以 `995adb6` 为起点的本地《锁定系统基线与 Profile 验收》记录，Docker `--reproduce` 同一 Debian 基线恢复，三份 `debian-13-v2-{core,agent,full}-1` 均通过 `image.py verify`，归档摘要前缀依次为 `41d6d282`、`9e849cd7`、`06b67268`。原件已清理，数值只用于同批比较，不能作为下载校验值。
+- [自启链接](../../image.py)仅统计出厂 `default.target.wants` 中的应用。Full 为 Paseo 和 Magpie Web；按需启动的 OpenCode 不计。三档都有系统 DNS 服务，Docker 默认不自启。启用数不等于运行中的进程数。
+- [公开种子登记](audit/debian-core-b86471a.json)与[预取范围](PUBLIC-CORE-MAINTAINER.md#消费与实测背景)属于另一条装配路线。对象数含两个 Git bundle，Full 另含 882 个 npm 对象；不含源码和可选 Windows 附件。对象数量、缓存留存量和[预检门槛](../../notebooks/build-debian-wsl.ipynb)都不是流量或磁盘峰值。补测时应在独占环境分档清点网络接收字节，并采样工作盘相对开工前的最大已用增量，注明采样间隔及是否附带 Windows 附件。
+
+<details>
+<summary>历史三档比对记录（不是当前发行摘要）</summary>
+
+`D=debian-13`，`P` 依次为 `core`、`agent`、`full`。`B` 是锁定基线目录，`H` 是其 `baseline.json` 摘要，`OUT` 为各档独立新目录，`ARCHIVE` 是其中的 `files/debian13-agent.tar.gz`。基线复核、恢复构建和三次归档校验均正常退出。以下为留存日志摘录，原工作树并非纯净的 `995adb6` 检出。
+
+```bash
+bash build.sh --distro "$D" --verify-baseline "$B" --baseline-sha256 "$H"
+bash build.sh --distro "$D" --profile "$P" --baseline "$B" --baseline-sha256 "$H" --reproduce "$OUT"
+python3 -IB image.py verify --distro "$D" --profile "$P" "$ARCHIVE"
+```
+
+```text
+baseline.json  49a8d1429a150d90d4782ed2235eb25e794aba179b4aad2d70dae064d7d737c5
+Core           41d6d28271f6efd1c9f6564f6d4a38f4d063412933dd718a8ecd1436a68233ec
+Agent          9e849cd7012cc3bd675b79b5037582a14e08811a9827e04d427e23c9d894ce63
+Full           06b6726806f3ea486bc417ef6fe9c0600754c24cf261ddd7873d255403f174c4
+```
+
+</details>
+
+### 在 Windows 采集一次
+
+先验收 Debian Agent，再验收 Debian Full。分别用不同实例名完成首次改密与配置，保存工作、退出所有 WSL 终端，确认其他应用也不再使用 WSL，等待共享虚拟机完全退出。用 **64 位 Windows PowerShell** 在可信源码根目录运行下列命令，替换成实际注册名（区分大小写）：
+
+```powershell
+.\scripts\measure-wsl.ps1 -Distro debian13-agent -StartTrustedInitialized -IdleSeconds 30 -Json
+```
+
+[采集脚本](../../scripts/measure-wsl.ps1)只查询状态并启动指定的已初始化可信实例，不修改设置、不提权、不停止实例。启动会触发自身服务和日志写入。采样期间不要打开其他实例或运行负载。无法确认冷启动时不记录，排除干扰后重试。
+
+冷启动判定不是原子操作。脚本复核内核运行时间、启动标识和 PID 1 启动时间，但可能漏掉瞬时并发或首次读取标识前的重启。固定等待不保证真正空闲。若有干扰请丢弃该次结果；命令超时后先核对实例状态。
+
+记录 Windows、WSL、硬件、内存限制、插件及服务设置和归档摘要。相同条件下每档独立冷启动三次，保留 JSON，报告中位数。`VhdxFileLengthBytesBeforeStart` 是启动前 VHDX 文件长度，不是宿主实际分配量；`LinuxRootDfUsedBytes` 是根分区已用量。`ColdStartToTrueMs` 计到 `/bin/true` 返回，不代表服务就绪。`IdleUsedBytes` 为等待后共享虚拟机的 `MemTotal - MemAvailable`，不是单个应用占用；`VmmemWSLWorkingSetBytes` 为可选宿主工作集，缺失不记为零。
+
 ## 开发验证
 
 对[独立预取入口](PUBLIC-CORE.md#补齐缓存并离线装配)的测试应使用本地替身，不请求真实上游。核对三档普通原件数分别为 21、28、62，各含额外两个固定提交的 Git bundle；仅 Full 选择 882 个 npm 内容对象。真实缓存只读验收可在仓库根执行：

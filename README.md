@@ -9,6 +9,8 @@
 | 完整 Agent 服务、Magpie/Paseo 与 Codex/AGY 等离线选装 | Full | 优先本地装配（Colab 亦可按说明构建） |
 | 自定义整个系统 | 源码构建 | Linux + Docker |
 
+Core、Agent 默认不启用应用用户服务，Full 默认启用 Paseo 和 Magpie Web。查看[三档体积对比与 Windows 实机采集](docs/maintainers/TESTING.md#debian-三档性能与实机采集)。
+
 ## 开始之前
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/shiratori3/wsl-agent-image/blob/main/notebooks/build-debian-wsl.ipynb) 选择标准 CPU，检查选项后点「全部运行」。默认装配 Debian 13 Agent 基础包；需要 Windows 安装附件时勾选 `INCLUDE_WINDOWS_ASSETS`。
