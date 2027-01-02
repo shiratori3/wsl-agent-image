@@ -45,7 +45,7 @@ def assemble(args, image):
     with BACKEND["workspace"](out.parent) as work, BACKEND["isolated"](work):
         seed = work / PROJECTION["NAME"]
         BACKEND["snapshot"](args.seed, digest, seed, size=size, local_public=True)
-        PROJECTION["verify"](seed, digest)
+        PROJECTION["verify"](seed, digest, seed_input=True)
         print(f"OK Ubuntu 瘦种子、系统锁及未初始化状态 SHA-256={digest}", flush=True)
 
         inputs = work / "inputs"

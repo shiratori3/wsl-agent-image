@@ -588,7 +588,7 @@ sys.exit(image.main())
         data = (IMAGE.parent / "assets/base/instance.just").read_bytes()
         system = "usr/local/share/debian13-agent/instance.just"
         self.assertEqual(image.TEAM_FILES[system], (data, 0o644, 0))
-        router = (IMAGE.parent / "assets/setup/instance_commands.py").read_bytes()
+        router = image.TEAM["diagnostics"]().encode() + (IMAGE.parent / "assets/setup/instance_commands.py").read_bytes()
         self.assertEqual(image.TEAM_FILES["usr/local/lib/debian13-agent/instance_commands.py"], (router, 0o644, 0))
         (self.root / system).chmod(0o664)
         self.assertIn(system, self.pack().stderr)

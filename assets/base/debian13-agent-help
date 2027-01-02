@@ -158,7 +158,7 @@ cat <<EOF
 日常使用（以 agent 运行，不要用 sudo just）
   opencode 开始开发；just -g 查看分组；just -g list 查看完整清单。
   just -g init 继续首次设置；just -g setup 选代理、编程工具、输入法和插件。
-  just -g services 查看服务；just -g memory 查看应用组内存和交换额度。
+  just -g status 看概况；just -g services 查服务；just -g memory 查内存。
   Paseo 网页会话：http://localhost:6768/  密码：just -g passwd paseo
   Magpie 技能与工具：http://localhost:3431/  或 just -g service magpie open
   凭据和带密钥的链接请勿转发。密码、密钥、订阅链接不要写在命令里。
@@ -166,13 +166,13 @@ cat <<EOF
 
 配置与备份
   just -g proxy setup 切换代理；just -g proxy sub 管理订阅。
-  升级命令和模板用 Windows 向导选项 5。本地 chezmoi 不自动备份后续修改。
-  just -g config history 查 Git 记录；just -g config diff 对照本地来源。
+  just -g upgrade-check 本地检查；Windows 向导选项 5 升级命令和模板。
+  just -g config history 查记录；just -g config diff 对照本地 chezmoi。
   just -g config restore 20.mise.sh 只恢复此文件；无参数为全量，先备份。
   个人扩展放 ~/.config/zsh/99.local.sh。XDG 路径和代理绕过见 just -g config。
   不备份密码、密钥、订阅或登录态。勿直接 apply，详见《常见问题与排障》。
 
-排障
+排障：just -g doctor [--json] 只读诊断
   网页打不开：just -g service manager status 检查用户服务是否可用。
   just -g service opencode status 只查共享服务，不代表 Paseo 已接入。
   just -g service opencode ready 按需启动；just -g service mcp list 查工具。

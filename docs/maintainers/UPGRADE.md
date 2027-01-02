@@ -14,6 +14,8 @@ Core 和 Agent 仅接受同发行版、同档位、身份与状态检查通过�
 
 精简附件摘要按发行版与档位在 `lib/upgrade_payload.py` 独立登记，并与向导绑定；模板或事务代码变化后应独立审核并更新相应绑定，不从待封包程序或缓存自动确立信任。
 
+诊断随系统帮助程序交付，不增加升级目标。旧实例的个人 justfile 不会自动增加新配方；验收时按[三档通用检查](../INSTANCE.md#三档通用检查)直接使用系统配方，并确认个人文件未改。
+
 ## 官方模板与个人历史
 
 [官方历史](../../lib/official_history.py)保留已有提交：`36700e2` 包含全局 justfile、Paseo、Magpie 用户单元，`07ea950` 和 `be87dae` 另有 OpenCode 用户单元及 `agentapps.slice`。模块版再加入[13 个受管 Zsh 文件](../INSTANCE.md#zsh-分段与按文件恢复)。向导显示模板版本；模块版取父版本与模板差异的 SHA-256 前 40 位，不是源码、镜像或合成 Git 提交的 ID。无系统 Bundle 时用 `defaults.json` 对照原五项出厂摘要及有无，必须唯一识别。后续用 `/usr/local/share/debian13-agent/official.bundle` 的 `latest`，跨版更新时另在包内保留上次版本 `previous`。逐字节重建校验已知历史前缀、引用和对象，既不采信用户提交，也不从现场学习未知基线。
@@ -43,7 +45,8 @@ python3 -IB - <<'PY'
 import runpy
 u = runpy.run_path('lib/upgrade_payload.py')
 for distro in ('debian-13', 'ubuntu-24.04'):
-    print(distro, u['sha'](u['build'](distro)))
+    for profile in ('core', 'agent', 'full'):
+        print(distro, profile, u['sha'](u['build'](distro, profile)))
 PY
 ```
 

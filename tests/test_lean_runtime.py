@@ -80,7 +80,7 @@ class LeanRuntime(unittest.TestCase):
         apps = root / "assets/apps"
         apps.mkdir()
         for name in ("mise.toml", "uv.toml", "pip.conf", "npmrc", "bunfig.toml", "provision.py",
-                     "dsh", "paseo-password", "paseo.service", "magpie-windows-web.service"):
+                     "dsh", "paseo-password", "paseo.service", "magpie-windows-web.service", "magpie-plugins.lock.json"):
             shutil.copyfile(PROJECT / "assets/apps" / name, apps / name)
         (root / "base.sh").touch()
         runpy.run_path(str(root / "lib/targets.py"))["stage"](root)

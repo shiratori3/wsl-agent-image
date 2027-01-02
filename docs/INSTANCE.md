@@ -10,6 +10,22 @@
 
 精简档使用独立的 `just -g` 入口；以普通 `agent` 运行 `just -g list` 查看本版命令，`just -g init` 继续首次设置，`just -g setup` 配置可选项。`agent` 档另带独立 OpenCode、RTK 和离线 Codex 选装；`core` 不带这些组件。精简档不带 Paseo、Magpie、Mihomo、共享服务、官方模板历史或统一服务凭据；具体流程以随包精简说明为准。更多选材及构建边界见[架构](../ARCHITECTURE.md#系统基线与应用配置的边界)，选项 `5` 的差异见[精简档升级](maintainers/UPGRADE.md#精简档升级)。
 
+### 三档通用检查
+
+完成首次设置后，以普通 `agent` 运行。先看 `just -g status`，排障时再看 `just -g doctor`。需要交给程序读取时用 `just -g doctor --json`，不必解析彩色终端文本。
+
+| 命令 | 用途 |
+| --- | --- |
+| `just -g version` | 核对发行版、镜像标记和本批工具、插件的参考版本；离线升级命令不会替换应用 |
+| `just -g network` | 查看 DNS、代理和软件源配置及调整入口；配置存在不代表能连通外网 |
+| `just -g plugins` | 查看预装插件的开关及配置入口，不代表插件已登录 |
+| `just -g services` | Full 检查用户服务；精简档说明适用范围 |
+| `just -g upgrade-check` | 检查本地命令和模板，提示如何用同产品同档位附件升级；不在线判断是否最新版 |
+
+`doctor --json` 输出一个对象，`schema_version` 为 `1`。先读 `distro`、`profile`，再根据 `health`（`ok` 或 `warning`）和 `suggestions` 处理；有告警时命令仍可正常退出。`applications` 和 `plugins` 只列该档预装项，精简档缺少 Full 服务属于正常情况。监听端口不能证明进程身份或登录成功。诊断不显示密码、令牌或代理地址。
+
+旧精简实例用 Windows 向导 `5` 更新系统命令后，个人 justfile 仍保持原样。若找不到新命令，可运行 `/usr/bin/just --no-dotenv --justfile /usr/local/share/debian13-agent/instance.just doctor --json`；Ubuntu 将路径中的 `debian13-agent` 换成 `ubuntu2404-agent`。
+
 ## Better Paseo
 
 两产品 Full 母版预装 `roundreddot/better-paseo` 1.12.0 和 Magpie 的 Qoder、Trae（含 Trae CN）、WorkBuddy、商汤小浣熊，出厂全关。首次向导第四步默认全选四款 Magpie 插件，可逐项切换、全关或取消；Better Paseo 单独询问，出厂时 `[y/N]` 回车保持关闭。启用不需下载，也不自动登录。Better Paseo 是非沙箱代码，可访问会话和工作区，启用后默认联网查更新、获取站点图标，翻译可能向外部发送文本。详见[来源、构建、权限与许可](../assets/apps/README.md#better-paseo)。不会改动构建机的应用，也不会携带供应商登录态。

@@ -1,5 +1,6 @@
 """实例命令导航。正式入口和离线演练共用路径、帮助与参数检查。"""
 
+from contextlib import redirect_stderr, redirect_stdout
 import os
 from pathlib import Path
 import runpy
@@ -9,6 +10,12 @@ import unicodedata
 
 QUICK = {
     "init": "继续首次设置",
+    "doctor": "只读诊断（可追加 --json）",
+    "status": "健康摘要",
+    "version": "工具和插件的发行参考版本",
+    "network": "网络和代理设置入口",
+    "plugins": "预装插件和切换入口",
+    "upgrade-check": "本地核对升级前提",
     "services": "服务状态和网址",
     "setup": "配置中心",
     "config diff": "检查受管配置差异",
@@ -215,7 +222,100 @@ def resolve(words):
     return menu(path)
 
 
+def template_checks():
+    bundle = local_file(f"usr/local/share/{DIAG['slug']}/official.bundle")
+    return {
+        "configured": empty_marker(ACCOUNT / ".local/state" / DIAG["slug"] / "configured"),
+        "official_templates": bool(bundle),
+        "local_template": present(ACCOUNT / ".local/share/chezmoi/dot_config/just/justfile"),
+    }, bundle
+
+
+def proxy_mode():
+    config = config_object(ACCOUNT / ".config" / DIAG["slug"] / "proxy.json")
+    port = config.get("port", 7890)
+    if (config.get("mode") in ("none", "windows", "mihomo") and not config.keys() - {"mode", "port"}
+            and type(port) is int and 1 <= port <= 65535):
+        return config["mode"]
+    return "unknown"
+
+
+def paseo_installed():
+    # 逐段核对装配器和 npm 创建的相对链接，不解析或跟随其他目标。
+    base = ACCOUNT / ".local/share/pnpm"
+    modules = f"{DIAG['slug']}-apps/paseo/node_modules"
+    target = "@getpaseo/cli/bin/paseo"
+    return bool(local_file(base / "bin/paseo", link_target=f"../{modules}/.bin/paseo")
+                and local_file(base / modules / ".bin/paseo", link_target="../" + target)
+                and executable_file(base / modules / target))
+
+
+def application_state():
+    # 共享服务按需启动；不执行发现客户端，也不把动态端口或注册内容当作诊断数据。
+    return {name: {"service": unit_state(unit, user=True), "ports": ports, "required": required,
+                   "installed": installed}
+            for name, unit, ports, required, installed in (
+                ("OpenCode", DIAG["slug"] + "-opencode.service", [49374], False,
+                 executable_file(ACCOUNT / ".local/bin/opencode")),
+                ("Paseo", "paseo.service", [6768], True, paseo_installed()),
+                ("Magpie", "magpie-windows-web.service", [3431, 3426], True,
+                 executable_file(ACCOUNT / ".local/bin/magpie")))}
+
+
+def plugin_switches():
+    # 只加载系统固定文件。旧版或受损的校验器不能向诊断流写入内容，也不能泄露异常参数。
+    path = Path("usr/local/lib") / DIAG["slug"] / "managed.py"
+    if not present(path):
+        return {}
+    try:
+        with redirect_stdout(None), redirect_stderr(None):
+            managed = runpy.run_path(str(ROOT / path))
+            validate = managed["_plugin_config"]
+            if (not callable(validate) or managed["PASEO"] != ".paseo/config.json"
+                    or managed["MAGPIE_PLUGINS"] != ".config/magpie/plugins.json"):
+                return {}
+    except (Exception, SystemExit):
+        return {}
+    enabled = {}
+    for key in ("PASEO", "MAGPIE_PLUGINS"):
+        relative = managed[key]
+        try:
+            with redirect_stdout(None), redirect_stderr(None):
+                config, entries = validate(relative, local_file(ACCOUNT / relative) or b"")
+                if key == "PASEO":
+                    if type(config["pluginsEnabled"]) is bool and type(entries["enabled"]) is bool:
+                        enabled["better-paseo"] = config["pluginsEnabled"] and entries["enabled"]
+                else:
+                    switches = {slug: entries[slug].get("off", False) for slug in DIAG["plugins"]
+                                if slug != "better-paseo"}
+                    if all(type(off) is bool for off in switches.values()):
+                        enabled.update({slug: not off for slug, off in switches.items()})
+        except (Exception, SystemExit):
+            continue
+    return enabled
+
+
+def plugin_state():
+    enabled = plugin_switches()
+    plugins = {}
+    for slug, version in DIAG["plugins"].items():
+        if slug == "better-paseo":
+            directory = ACCOUNT / ".local/share/paseo-plugins" / slug
+            files = ("paseo-plugin.json", "index.client.ts", "index.server.ts")
+        else:
+            directory = ACCOUNT / ".local/share/magpie/community-plugins" / slug
+            files = ("index.mjs", "opencode.mjs", "opencode2.mjs")
+        metadata = config_object(directory / "package.json")
+        plugins[slug] = {"enabled": enabled.get(slug), "reference_version": version,
+                         "version_matches": metadata.get("version") == version,
+                         "present": bool(metadata) and all(present(directory / name) for name in files)}
+    return plugins
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] and sys.argv[1] in ("doctor", "status", "version", "network", "plugins", "upgrade-check"):
+        diagnostic_command(sys.argv[1:])
+        sys.exit(0)
     try:
         result = resolve(sys.argv[1:])
     except ValueError as error:

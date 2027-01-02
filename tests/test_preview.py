@@ -1,5 +1,6 @@
 """离线回放菜单和服务摘要，检查模拟流程不会执行安装、写文件或联网。"""
 
+import json
 import os
 from pathlib import Path
 import pty
@@ -223,8 +224,9 @@ class PreviewTests(unittest.TestCase):
             'init\n\n\n\n\n\npasswd magpie\npasswd magpie change SECRET\npasswd unknown SECRET\n'
             'just -g passwd magpie show\nmagpie-show\nq\n'))
         _, default, passwd, magpie, listing, *rest = text.split('模拟 agent@demo (:help / q) › ')
-        self.assertLessEqual(len(default.splitlines()), 17)
-        for item in ('init', 'services', 'setup', 'config diff', 'help', 'passwd', 'service', 'config',
+        self.assertLessEqual(len(default.splitlines()), 23)
+        for item in ('init', 'doctor', 'status', 'version', 'network', 'plugins', 'upgrade-check',
+                     'services', 'setup', 'config diff', 'help', 'passwd', 'service', 'config',
                      'memory', 'proxy', 'recover', 'list'):
             self.assertIn('just -g ' + item, default)
         self.assertIn('just -g passwd magpie', passwd)
@@ -383,6 +385,56 @@ class PreviewTests(unittest.TestCase):
         self.assertNotIn('START 发现 OpenCode', text)
         self.assertEqual(text.count('已运行的共享 OpenCode 不随 Paseo 重启，可能仍用旧代理'), 3)
 
+    def test_read_only_practice_across_profiles(self):
+        for profile in ('core', 'agent', 'full'):
+            with self.subTest(profile=profile):
+                result = subprocess.run([*COMMAND[:-1], '-c', self.GUARD, str(PREVIEW),
+                                         '--practice', '--profile', profile], input=(
+                    'just -g doctor --json\ndoctor\nstatus\nversion\nnetwork\nplugins\nupgrade-check\n'
+                    'doctor SECRET\ndoctor --json SECRET\nnetwork SECRET\nservices\nq\n'),
+                    text=True, capture_output=True, cwd='/', timeout=8)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                text = result.stdout
+                parts = text.split('模拟 agent@demo (:help / q) › ')
+                data = json.loads(parts[1])
+                self.assertIs(data['simulation'], True)
+                self.assertEqual((data['schema_version'], data['distro'], data['profile']), (1, 'debian-13', profile))
+                self.assertFalse(data['upgrade']['checks']['initialized'])
+                self.assertEqual(data['health'], 'warning')
+                self.assertTrue(data['suggestions'])
+                self.assertEqual(data['proxy']['mode'], 'none')
+                self.assertFalse(data['proxy']['environment'])
+                self.assertTrue(data['system']['wsl'])
+                self.assertTrue(data['ports']['53'])
+                self.assertIn('node', data['reference_versions'])
+                self.assertEqual(len(data['plugins']), 5 if profile == 'full' else 0)
+                self.assertEqual('OpenCode' in data['applications'], profile != 'core')
+                for name in ('doctor', 'status', 'version', 'network', 'plugins', 'upgrade-check'):
+                    self.assertIn(f'【模拟】{name} · {profile}', text)
+                self.assertIn('用法：just -g doctor [--json]', parts[8])
+                self.assertIn('用法：just -g doctor [--json]', parts[9])
+                self.assertIn('用法：just -g', parts[10])
+                self.assertNotIn('SECRET', text)
+                self.assertNotIn('DEMO-', text)
+                self.assertNotIn('未知实例命令', text)
+                if profile != 'full':
+                    self.assertIn(f'【模拟】services · {profile}', text)
+                    self.assertIn('本档未预装应用用户服务', parts[11])
+                    self.assertNotIn('localhost:', text)
+
+    def test_full_diagnostics_follow_demo_state(self):
+        text = self.preview('--practice', '--mode', 'windows', answers=(
+            'init\n\n\n\n\n\ndoctor --json\nplugins\nnetwork\nservices\nq\n'))
+        _, _, report, plugins, network, services, _ = text.split('模拟 agent@demo (:help / q) › ')
+        data = json.loads(report)
+        self.assertTrue(data['upgrade']['checks']['initialized'])
+        self.assertEqual(data['health'], 'ok', data['suggestions'])
+        self.assertEqual(data['proxy']['mode'], 'windows')
+        self.assertEqual(plugins.count('已启用： 是'), 4)
+        self.assertIn('代理模式： windows', network)
+        self.assertIn('Paseo [运行中]', services)
+        self.assertNotIn('DEMO-', report + plugins + network + services)
+
     def test_every_public_recipe_has_a_practice_handler(self):
         from preview_recipes import RECIPES
         # 先准备选装项，再走完所有声明；新增必填参数或交互时须显式补齐样例。
@@ -404,8 +456,7 @@ class PreviewTests(unittest.TestCase):
                            '操作未完成', '/never-read/'):
             self.assertNotIn(unexpected, text)
 
-    def test_only_fixed_shell_can_run_and_no_host_side_effects(self):
-        guard = r'''
+    GUARD = r'''
 import os, runpy, sys
 def audit(event, args):
     if event == 'subprocess.Popen' and args[0] == '/bin/bash':
@@ -426,6 +477,9 @@ sys.argv = sys.argv[1:]
 sys.addaudithook(audit)
 runpy.run_path(sys.argv[0], run_name='__main__')
 '''
+
+    def test_only_fixed_shell_can_run_and_no_host_side_effects(self):
+        guard = self.GUARD
         answers = '1\n3\n/never-read/nodes.yaml\ny\n\n2\n3\ny\n\n6\n2\n\n7\na\n\ny\ny\n\n4\n\n5\n\n3\nq\n'
         result = subprocess.run([*COMMAND[:-1], '-c', guard, str(PREVIEW), '--menu'],
                                 input=answers, text=True, capture_output=True, cwd='/', timeout=8)
@@ -441,6 +495,7 @@ runpy.run_path(sys.argv[0], run_name='__main__')
                                 input=('just -g\njust -g passwd magpie\njust -g init\n\n\n\n\n\n:edit\nconfig restore\nyes\nconfig history\n'
                                        'passwd magpie show SECRET\npasswd magpie show\nproxy sub file https://example.invalid/SECRET\n'
                                        'config run sh -c "touch /never-read/SECRET"\n'
+                                       'doctor --json\nstatus\nversion\nnetwork\nplugins\nupgrade-check\n'
                                        'memory high 75\nmemory swap 1G\n:reload\nmemory status\n'
                                        'memory limits\nmemory pressure\nmemory top\nmemory auto\n'
                                        'fcitx-run sh -c "touch /never-read/SECRET"\n'

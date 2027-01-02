@@ -142,7 +142,7 @@ def check_file(path, limit):
     return info.st_size
 
 
-def verify_core(distro, core_file, core_sha):
+def verify_core(distro, core_file, core_sha, *, seed_input=False):
     if core_file.name != core_name(distro):
         raise ValueError("Core 原名与目标不符")
     check_file(core_file, LIMITS[2])
@@ -150,7 +150,7 @@ def verify_core(distro, core_file, core_sha):
         if BASE["file_sha"](stream) != require_hash(core_sha):
             raise ValueError("Core 文件摘要不符")
     image = runpy.run_path(str(LIB.parent / "image.py"), init_globals={"DISTRO": distro, "PROFILE": "core"})
-    image["verify_image"](core_file, locked=True)
+    image["verify_image"](core_file, locked=True, seed_input=seed_input)
 
 
 def private_parent(out):
@@ -202,7 +202,7 @@ def fetch(registry, distro, revision, digest, baseline_sha, out, *, receipt=None
             path = directory.resolve(strict=True) / core
             if path.lstat().st_size != layers[2]["size"]:
                 raise ValueError("Core 文件大小与清单不符")
-            verify_core(distro, path, receipt.core_sha)
+            verify_core(distro, path, receipt.core_sha, seed_input=True)
         for path in directory.iterdir():
             path.chmod(0o600)
 

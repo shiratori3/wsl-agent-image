@@ -157,5 +157,5 @@ def fetch(release_sha, out):
         if (OCI["check_file"](core, OCI["LIMITS"][2]) != size
                 or core.stat().st_uid != os.getuid() or core.stat().st_mode & 0o7777 != 0o600):
             raise ValueError("Core 暂存文件异常")
-        PROJECTION["verify"](core, seed_sha)
+        PROJECTION["verify"](core, seed_sha, seed_input=True)
     return seed_sha

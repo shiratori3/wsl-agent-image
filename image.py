@@ -344,7 +344,30 @@ def check_locked_accounts(texts, members):
               f"agent 不应拥有 {group} 组权限")
 
 
-def verify_image(path, *, locked=False, public_seed=False):
+# 89624f2 的完整 Core 模板契约。只供已核对独立归档摘要的种子输入使用；
+# 不逐文件放行旧摘要，避免系统与用户的 just 副本跨版本混搭。
+SEED_TEMPLATE_SHA256 = {
+    "debian-13": "17b11e388f42dbdd584904916169e713448986ce7390cbb37b65f3e22fe68ef5",
+    "ubuntu-24.04": "32c691dd5254d2f6142b1baf229859c7614b38118a363df164ee68ffe4a5e070",
+}
+
+
+def check_templates(team_hashes, members, *, seed_input):
+    if seed_input and team_hashes.keys() == TEAM_FILES.keys():
+        rows = [[name, team_hashes[name].hex(), members[name].mode, members[name].uid, members[name].gid]
+                for name in sorted(team_hashes)]
+        if hashlib.sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest() == SEED_TEMPLATE_SHA256[DISTRO]:
+            return
+    for name, (data, mode, owner) in TEAM_FILES.items():
+        entry = members.get(name)
+        check(team_hashes.get(name) == hashlib.sha256(data).digest()
+              and entry.mode == mode and entry.uid == entry.gid == owner,
+              f"受管配置或初始化入口与出厂模板不一致：{name}")
+
+
+def verify_image(path, *, locked=False, public_seed=False, seed_input=False):
+    if seed_input:
+        check(locked and PROFILE == "core", "种子输入只接受锁定 Core")
     deferred = set()
     expected_marker = MARKER_TEXT
     notices = {}
@@ -621,11 +644,7 @@ def verify_image(path, *, locked=False, public_seed=False):
         for name in OPTIONAL_FILES:
             check(name in members, f"缺少离线附件：{name}")
             check(members[name].uid == members[name].gid == 0, f"离线附件属主不符：{name}")
-        for name, (data, mode, owner) in TEAM_FILES.items():
-            entry = members.get(name)
-            check(team_hashes.get(name) == hashlib.sha256(data).digest()
-                  and entry.mode == mode and entry.uid == entry.gid == owner,
-                  f"受管配置或初始化入口与出厂模板不一致：{name}")
+        check_templates(team_hashes, members, seed_input=seed_input)
         check(SKILL_LINKS.keys() <= members.keys(), "缺少 OpenCode 技能链接")
         for name in skill_members:
             skill_owner = TEAM_FILES[AGENT + ".config/magpie/library.json"][2]
@@ -684,7 +703,7 @@ def delivery_files():
         script = TEAM["runtime"](script)
         # 两个产品都用独立审阅的摘要，绝不从待封入的附件反向生成信任值。
         old = UPGRADE["sha"](UPGRADE["bound"]((HERE / WINDOWS_SETUP).read_bytes()))
-        script = script.replace(old.encode(), b"bd927852251e0badd672c3c1bf3bef8d491d77b31d0c7b82b4513de43f38633a")
+        script = script.replace(old.encode(), b"2858cdceb46a8c25f753cce4f5cfa912108418ebad48ae102e9764eb753a1cee")
     if not FULL:
         old = UPGRADE["sha"](UPGRADE["bound"](script, DISTRO))
         script = DOCS["lean_wizard"](script, SLUG, PROFILE)

@@ -95,7 +95,7 @@ class SeedTests(unittest.TestCase):
         self.registry.download.assert_called_once()
         self.assertEqual(self.registry.download.call_args.args[0], "sha256:" + SHA(self.core))
         image.assert_called_once()
-        self.assertEqual(image.call_args.kwargs, {"locked": True})
+        self.assertEqual(image.call_args.kwargs, {"locked": True, "seed_input": True})
         seed = self.out / S["core_name"](DISTRO)
         self.assertEqual(list(self.out.iterdir()), [seed])
         self.assertEqual(seed.read_bytes(), self.core)

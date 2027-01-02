@@ -20,7 +20,7 @@ def section(text, start, end, replacement):
     return text[:text.index(start)] + replacement + text[text.index(end, text.index(start)):]
 
 
-def build(plan, slug, runtime, lock):
+def build(plan, slug, runtime, lock, diagnostics):
     profile = plan["profile"]
     items = {}
 
@@ -65,7 +65,8 @@ def build(plan, slug, runtime, lock):
         script(f"lib/{slug}/codex.py", (HERE / "codex.py").read_text().replace(
             "@SHA256@", json.loads(lock.read_bytes())["packages"]["codex"]["sha256"]))
         setup = replace(setup, "OPTIONS = {}", "OPTIONS = {'codex': '离线安装 Codex CLI'}")
-    script(f"bin/{slug}-help", f"#!/usr/bin/python3 -I\nprint({help_text!r}, end='')\n")
+    script(f"bin/{slug}-help", "#!/usr/bin/python3 -I\n" + diagnostics +
+           f"if sys.argv[1:]:\n    diagnostic_command(sys.argv[1:])\nelse:\n    print({help_text!r}, end='')\n")
     script(f"bin/{slug}-setup", setup)
     put(f"usr/local/lib/{slug}/proxy.py", (HERE / "proxy.py").read_bytes())
     zshrc = replace((BASE / "zshrc").read_text(), "|12.proxy-mihomo.sh|85.login.sh", "")

@@ -59,6 +59,37 @@ init:
 services:
     @/usr/local/bin/debian13-agent-help --services
 
+# 只读诊断；可追加 --json。
+[group('实例管理')]
+[positional-arguments]
+doctor *args:
+    @exec /usr/bin/python3 -I -B /usr/local/lib/debian13-agent/instance_commands.py doctor "$@"
+
+# 查看健康摘要。
+[group('实例管理')]
+status:
+    @exec /usr/bin/python3 -I -B /usr/local/lib/debian13-agent/instance_commands.py status
+
+# 查看工具和插件的发行参考版本。
+[group('实例管理')]
+version:
+    @exec /usr/bin/python3 -I -B /usr/local/lib/debian13-agent/instance_commands.py version
+
+# 查看网络状态和代理设置入口。
+[group('实例管理')]
+network:
+    @exec /usr/bin/python3 -I -B /usr/local/lib/debian13-agent/instance_commands.py network
+
+# 查看预装插件和切换入口。
+[group('实例管理')]
+plugins:
+    @exec /usr/bin/python3 -I -B /usr/local/lib/debian13-agent/instance_commands.py plugins
+
+# 本地核对升级前提，不联网、不升级。
+[group('实例管理')]
+upgrade-check:
+    @exec /usr/bin/python3 -I -B /usr/local/lib/debian13-agent/instance_commands.py upgrade-check
+
 # 查看指定用户单元的状态。
 [group('服务管理')]
 [positional-arguments]

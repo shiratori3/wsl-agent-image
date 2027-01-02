@@ -148,11 +148,11 @@ def check_metadata(path, *, original=False):
         raise ValueError("缺少 Ubuntu 系统文件：" + ", ".join(sorted(pending)))
 
 
-def verify(path, digest):
+def verify(path, digest, *, seed_input=False):
     if BUILD["file_sha"](path) != BUILD["pin"](digest):
         raise ValueError("Ubuntu 公开种子归档摘要不符")
     # 公开种子分支还会调用本模块的 check_metadata，避免在此重复扫描大归档。
-    image_module()["verify_image"](path, locked=True, public_seed=True)
+    image_module()["verify_image"](path, locked=True, public_seed=True, seed_input=seed_input)
 
 
 def project_docker(core, core_sha, output):

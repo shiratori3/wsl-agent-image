@@ -63,10 +63,10 @@ def release(team=TEAM):
 def lean_hash(distro, profile):
     """只返回独立审核后登记的值，不能以待封包的程序计算信任锚。"""
     hashes = {
-        ("debian-13", "core"): "00e4535097aaeab0ac7cea1256a5bfc4e43cc254bd232d5a1e97f630d6f4c00d",
-        ("debian-13", "agent"): "1e6a3cd225ea8695fcfab26f0e900e83853c2783745b0f34b2468db5f6ae18d1",
-        ("ubuntu-24.04", "core"): "8bbc64185de824a96e81c612e76152568dcd8d47d8afaa4404e965f0f91d9716",
-        ("ubuntu-24.04", "agent"): "94f69085b2a67cf4599f5c85915c9ef6792d451882f9bfcf8273bcb99bd764f8",
+        ("debian-13", "core"): "22643a64c8a7a765b286f43e83011752d4d58b45255a2f19a9f4b5bd5d90f3ff",
+        ("debian-13", "agent"): "a44246d97f394475981a1a8bbe62c3ecca8470ff7f35c500dc0b0615f7f136ff",
+        ("ubuntu-24.04", "core"): "00eb35abe0e130c307e91bf00646fd8097a1df8dd44c9e52385cf9bbd76ad3b9",
+        ("ubuntu-24.04", "agent"): "83a00eeb0ef36eb1afdf7f4a6befcd5f0da5d570b5d3bf57fe7a89affcce83af",
     }
     try:
         return hashes[distro, profile]

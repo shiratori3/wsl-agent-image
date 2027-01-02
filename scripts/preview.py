@@ -270,7 +270,7 @@ class Preview:
 
     def practice(self):
         from preview_instance import DemoMemory
-        from preview_recipes import commands, list_recipes, parse_recipe
+        from preview_recipes import DIAGNOSTICS, commands, demo_diagnostic, list_recipes, parse_recipe
         self.memory = DemoMemory(load(SETUP / 'memory_policy.py'))
         self.practising = True
         if self.account_ready:
@@ -320,6 +320,8 @@ class Preview:
                     print(text.replace('$instance', 'debian13-agent-demo').replace('\\`', '`'))
                 elif name == 'init':
                     self.terminal.main(manual=True)
+                elif name in DIAGNOSTICS:
+                    demo_diagnostic(name, args, 'full', self)
                 elif not self.marker.exists():
                     print('请先输入 just -g init 完成模拟首次设置。')
                 else:
@@ -386,16 +388,24 @@ def main():
     entry.add_argument('--summary', action='store_true', help='只看配置结束画面，默认仅面板')
     entry.add_argument('--accounts', action='store_true', help='从账号步骤开始，自动模拟密码输入')
     entry.add_argument('--practice', action='store_true', help='交互演练 just -g、配置恢复、共享服务与 MCP')
+    parser.add_argument('--profile', choices=['core', 'agent', 'full'], default='full',
+                        help='Core 和 Agent 仅支持 --practice 的只读查询演练')
     parser.add_argument('--mode', choices=['none', 'windows', 'panel', 'mihomo'], help='设置初始代理状态')
     parser.add_argument('--fail', choices=['password', 'panel', 'subscription', 'agy', 'codex', 'input', 'opencode'],
                         action='append', default=[], help='指定步骤首次执行时模拟失败；opencode 持续到 :recover。可重复指定')
     parser.add_argument('--once', action='store_true', help='向导结束后直接退出')
     args = parser.parse_args()
+    if args.profile != 'full' and (not args.practice or args.mode or args.fail):
+        parser.error('精简档仅支持 --practice，不支持 --mode 或 --fail')
     if 'opencode' in args.fail and not args.practice:
         parser.error('--fail opencode 请与 --practice 一起使用')
     if 'password' in args.fail and not (args.accounts or args.practice):
         parser.error('--fail password 请与 --accounts 或 --practice 一起使用')
     print('【本机模拟】不安装、不联网、不改系统。订阅填 demo，勿输真实凭据。', flush=True)
+    if args.profile != 'full':
+        from preview_recipes import practice_lean
+        practice_lean(args.profile)
+        return
     while True:
         preview = Preview(args.mode or ('panel' if args.summary else 'none'), args.fail, args.summary)
         with patch.dict(sys.modules):

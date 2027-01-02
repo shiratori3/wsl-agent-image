@@ -1,12 +1,16 @@
 """只读实例配方的声明；模拟操作只使用本轮内存中的演示数据。"""
 
+import ast
 from dataclasses import dataclass
+from functools import lru_cache
 import importlib.util
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
+import runpy
 import shlex
 import sys
 import termios
+from types import SimpleNamespace
 
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
@@ -71,7 +75,7 @@ def list_recipes():
                 print(line)
 
 
-def parse_recipe(line):
+def split_recipe(line):
     if not isinstance(line, str) or not line.replace("\t", " ").isprintable():
         raise ValueError("命令中不能包含控制字符或换行。")
     try:
@@ -80,6 +84,11 @@ def parse_recipe(line):
         raise ValueError("请检查引号和转义。") from None
     if words[:2] == ["just", "-g"]:
         words = words[2:]
+    return words
+
+
+def parse_recipe(line):
+    words = split_recipe(line)
     if not words:
         return "", []
     if words == ["--list"]:
@@ -91,6 +100,98 @@ def parse_recipe(line):
     if len(args) < recipe.minimum or (recipe.maximum is not None and len(args) > recipe.maximum):
         raise ValueError(f"参数数量不符，用法：just -g {recipe.signature}")
     return name, args
+
+
+DIAGNOSTICS = ("doctor", "status", "version", "network", "plugins", "upgrade-check")
+
+
+class DemoRoot(PurePosixPath):
+    def is_dir(self):
+        return str(self) == "/run/systemd/system"
+
+
+@lru_cache(maxsize=3)
+def diagnostic_settings(profile):
+    # 只取构建模板中的发行参考值，不执行生成的脚本。
+    team = runpy.run_path(str(ASSETS.parent / "lib/team.py"), init_globals={"PROFILE": profile})
+    assignment = team["diagnostics"]().splitlines()[0]
+    return ast.literal_eval(assignment.removeprefix("DIAG = "))
+
+
+def demo_diagnostic(name, args, profile, preview=None):
+    """复用正式报告与排版，所有系统查询均替换为本轮内存中的数据。"""
+    if args and not (name == "doctor" and args == ["--json"]):
+        raise ValueError("用法：just -g doctor [--json]；其他检查不接受参数。")
+    spec = importlib.util.spec_from_file_location("diagnostics", ASSETS / "base/diagnostics.py")
+    diag = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(diag)
+    diag.DIAG = diagnostic_settings(profile)
+    initialized = bool(preview and preview.account_ready)
+    running = bool(preview and preview.services.owner == preview.services.INSTANCE)
+    files = {
+        "usr/lib/os-release": b"ID=debian\nVERSION_ID=13\n",
+        "etc/debian13-agent-image": ("debian13-agent-v1" + ("" if preview else "-" + profile) + "\n").encode(),
+        "etc/debian13-agent-initialized": b"" if initialized else None,
+        "etc/resolv.conf": b"nameserver 127.0.0.13\n",
+        "proc/sys/kernel/osrelease": b"microsoft-standard-WSL2",
+        "usr/local/share/debian13-agent/instance.just": b"demo",
+        "home/agent/.config/just/justfile": b"demo",
+    }
+    diag.local_file = lambda path, *, metadata=False, missing=None: files.get(str(path), missing)
+    diag.present = lambda path: True
+    diag.executable_file = lambda path: True
+    diag.empty_marker = lambda path: files.get(str(path)) == b""
+    diag.source_defaults = lambda distro, files: {
+        "apt": "中科大", "npm": "npmmirror", "bun": "npmmirror", "pip": "清华", "uv": "清华", "docker": "Docker 官方"}
+    diag.unit_state = lambda unit, user=False: "inactive" if unit == "docker.service" else "active"
+    diag.listeners = lambda ports: {str(p): p == 53 or (running if p == 49374 else initialized) for p in ports}
+    diag.os = SimpleNamespace(environ={}, statvfs=lambda root: SimpleNamespace(f_bavail=8192, f_frsize=1024**2))
+    diag.subprocess = None
+    diag.ROOT = DemoRoot("/")
+    if preview:
+        diag.template_checks = lambda: ({"configured": preview.marker.exists(), "official_templates": True,
+                                         "local_template": True}, b"demo-bundle")
+        diag.proxy_mode = lambda: preview.mode
+
+        def plugins():
+            selected, better = preview.managed.plugin_state()
+            return {key: {"enabled": better if key == "better-paseo" else key in selected,
+                          "reference_version": version, "version_matches": True, "present": True}
+                    for key, version in diag.DIAG["plugins"].items()}
+
+        diag.plugin_state = plugins
+        shared = "failed" if preview.services.fault == "fail" else "active" if running else "inactive"
+        service = "active" if initialized else "inactive"
+        diag.application_state = lambda: {
+            app: {"installed": True, "ports": ports, "required": app != "OpenCode", "service": state}
+            for app, ports, state in (("OpenCode", [49374], shared), ("Paseo", [6768], service),
+                                      ("Magpie", [3431, 3426], service))}
+    report = diag.report
+    diag.report = lambda command: {**report(command), "simulation": True}
+    if not args:
+        print(f"【模拟】{name} · {profile}（未探测系统）")
+    diag.diagnostic_command([name, *args])
+
+
+def practice_lean(profile):
+    """精简档仅演练只读入口，不进入 Full 的账号、服务及配置流程。"""
+    help_text = (ASSETS / "lean/help.txt").read_text().replace("@PROFILE@", profile)
+    print(f"【实例演练】{profile} 仅模拟只读查询，just -g 查看帮助，q 退出。")
+    while True:
+        line = input("\n模拟 agent@demo (:help / q) › ").strip()
+        if line.lower() == "q":
+            print("已退出实例演练，模拟状态不保留。")
+            return
+        try:
+            name, *args = split_recipe(line) or ["help"]
+            if name in (*DIAGNOSTICS, "services"):
+                demo_diagnostic(name, args, profile)
+            elif name in (":help", "help", "list", "--list") and not args:
+                print(help_text, end="")
+            else:
+                print("【模拟】仅支持只读演练：doctor [--json]、status、version、network、plugins、upgrade-check、services。")
+        except ValueError as exc:
+            print("【模拟】", exc)
 
 
 def demo_subscription_input():

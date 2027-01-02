@@ -37,12 +37,15 @@ class UpgradeTargets(unittest.TestCase):
         with self.assertRaises(ValueError):
             PAYLOAD["bound"](script)
         u, files, checks, (versions, bundle, legacy) = unpack(ubuntu)
-        self.assertEqual((len(versions), len(versions[0][1]), legacy), (2, 18, ()))
+        self.assertEqual((len(versions), len(versions[0][1]), legacy), (3, 18, ()))
         self.assertEqual(versions[0][0], "447b6e0a8f3fb8fe11a147e63a37c9bc82cf2aed")
         self.assertEqual(u.official_verify(bundle, versions), (versions[-1][0], None))
         self.assertEqual(u.official_verify(u.official_build(versions[:1]), versions), (versions[0][0], None))
         for history in (versions, PAYLOAD["release"]()[0]):
-            old, current = history[-2][1], history[-1][1]
+            old, current, latest = (tree for _, tree in history[-3:])
+            recipe = "dot_config/just/justfile"
+            self.assertEqual({k for k in latest if current[k] != latest[k]}, {recipe})
+            self.assertIn(b"doctor", latest[recipe])
             login = "dot_config/zsh/85.login.sh"
             self.assertEqual({k for k in current if old[k] != current[k]}, {login})
             self.assertNotIn(b"--first", current[login])
@@ -122,15 +125,15 @@ class UpgradeTargets(unittest.TestCase):
     def check_login_upgrade(self, distro):
         fixture, u, files, checks, release = self.baseline(distro)
         versions = release[0]
-        fixture.put(u.OFFICIAL_BUNDLE, u.official_build(versions[:-1]))
+        fixture.put(u.OFFICIAL_BUNDLE, u.official_build(versions[:-2]))
         key = "dot_config/zsh/85.login.sh"
-        old, new = (tree[key] for _, tree in versions[-2:])
+        old, new = (tree[key] for _, tree in versions[-3::2])
         paths = [(u.SOURCE + "/" + key, b"# source\n"), (u.HOME + "/.config/zsh/85.login.sh", b"# active\n")]
         for path, local in paths:
             fixture.put(path, old + local)
         config = fixture.put(u.HOME + "/.paseo/config.json", b"private", 0o600)
         plan = u.run(files, checks, ["probe"], release)
-        self.assertIn(f":{versions[-2][0]}:{versions[-1][0]}:", plan)
+        self.assertIn(f":{versions[-3][0]}:{versions[-1][0]}:", plan)
         self.assertEqual(u.run(files, checks, ["apply", plan.split(":")[1]], release), "UPDATED")
         for path, local in paths:
             self.assertEqual((fixture.root / path).read_bytes(), new + local)
@@ -142,6 +145,23 @@ class UpgradeTargets(unittest.TestCase):
 
     def test_ubuntu_login_upgrade(self):
         self.check_login_upgrade(UBUNTU)
+
+    def test_previous_recipe_upgrade(self):
+        for distro in (DEBIAN, UBUNTU):
+            with self.subTest(distro=distro):
+                fixture, u, files, checks, release = self.baseline(distro)
+                versions = release[0]
+                fixture.put(u.OFFICIAL_BUNDLE, u.official_build(versions[:-1]))
+                previous, current = (tree["dot_config/just/justfile"] for _, tree in versions[-2:])
+                self.assertNotIn(b"doctor", previous)
+                for path in (transaction.SOURCE, transaction.USER):
+                    fixture.put(path, previous)
+                plan = u.run(files, checks, ["probe"], release)
+                self.assertIn(f":{versions[-2][0]}:{versions[-1][0]}:", plan)
+                self.assertEqual(u.run(files, checks, ["apply", plan.split(":")[1]], release), "UPDATED")
+                for path in (transaction.SOURCE, transaction.USER):
+                    self.assertEqual((fixture.root / path).read_bytes(), current)
+                self.assertTrue(u.run(files, checks, ["probe"], release).startswith("CURRENT:"))
 
     def test_debian_instance(self):
         self.check_instance(DEBIAN, "debian13-agent", b'ID=debian\nVERSION_ID="13"\n',

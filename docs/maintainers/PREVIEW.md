@@ -88,6 +88,8 @@ just preview debian --practice --fail opencode
 
 用 `just preview debian --practice` 从未初始化的模拟实例开始。**在 `模拟 agent@demo` 提示后输入** `just -g` 查看常用入口和分组，输入 `just -g list` 查看完整分层清单，再输入 `just -g init`。账号密码自动模拟。默认场景下回车保留当前代理并跳过（出厂无代理），再回车两次跳过编程工具和输入法；第四步回车确认默认全选的四款 Magpie 插件，再回车保持 Better Paseo 关闭。也可输入 `0` 全关或 `Q` 取消。选 `1` 明确设为无代理。再次输入 `init` 可检查是否会重复初始化。演练中可省略 `just -g` 前缀，输入 `:help` 查场景，`q` 结束并丢弃本轮状态。
 
+三档均可在模拟提示中输入 `status`、`doctor --json`、`version`、`network`、`plugins`、`services`、`upgrade-check`。用 `python3 -B scripts/preview.py --practice --profile agent` 单独演练精简档查询，或将 `agent` 换为 `core`。精简档不演练初始化。模拟结果不能用来判断宿主健康状态，外层提示也不是 JSON 接口。
+
 以下冒号命令只控制预览，**不是实例配方**：
 
 | 想检查什么 | 在模拟提示中依次输入 |

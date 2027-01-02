@@ -1,5 +1,14 @@
 Debian 13 Agent · @PROFILE@
   just -g list               查看常用命令
+  just -g doctor [--json]    只读检查，显示健康结论和建议
+  just -g status             查看健康摘要
+  just -g version            查看工具和插件的发行参考版本
+  just -g network            查看网络状态和代理设置入口
+  just -g plugins            查看预装插件情况
+  just -g services           查看系统服务状态
+  just -g upgrade-check      本地核对升级前提，不联网、不升级
+  旧个人配方不自动覆盖。缺少命令时使用：
+  /usr/bin/just --no-dotenv --justfile /usr/local/share/debian13-agent/instance.just doctor
   just -g init               继续首次登录设置
   just -g setup              选择可选配置（可跳过）
   just -g setup windows 7890 在新 Zsh 中使用 Windows NAT 代理，端口按需替换

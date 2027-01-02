@@ -23,7 +23,7 @@ SOURCES = (
     "assets/base/debian13-agent-init", "assets/base/debian13-agent-terminal",
     "assets/base/debian13-agent-bind-windows", "assets/base/debian13-agent-dnsmasq.service",
     "assets/base/dnsmasq.conf", "assets/base/wsl.conf", "assets/base/resolv.conf",
-    "assets/base/wslg-restart", "assets/base/zshenv", "assets/base/zshrc",
+    "assets/base/wslg-restart", "assets/base/zshenv", "assets/base/zshrc", "assets/base/diagnostics.py",
     "assets/base/p10k.zsh", "assets/base/tmux.conf",
     "assets/base/zsh/00.helper.sh", "assets/base/zsh/01.core.sh", "assets/base/zsh/10.path.sh",
     "assets/base/zsh/11.proxy-wsl.sh", "assets/base/zsh/20.mise.sh",

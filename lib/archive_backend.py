@@ -220,13 +220,13 @@ def assemble(args, image):
                 else:
                     projection = runpy.run_path(str(LIB / "public_projection.py"))
                 snapshot(args.seed, public_digest, seed, size=size, local_public=release is None)
-                projection["verify"](seed, public_digest)
+                projection["verify"](seed, public_digest, seed_input=True)
                 print(f"OK 公开瘦种子、系统锁及未初始化状态 SHA-256={public_digest}", flush=True)
             else:
                 snapshot(args.seed, args.seed_sha256, seed)
                 core = image if args.profile == "core" else runpy.run_path(
                     str(LIB.parent / "image.py"), init_globals={"DISTRO": args.distro, "PROFILE": "core"})
-                core["verify_image"](seed, locked=True)
+                core["verify_image"](seed, locked=True, seed_input=True)
                 print(f"OK 私有 Core 快照、系统锁和未初始化状态 SHA-256={args.seed_sha256}", flush=True)
             inputs = work / "inputs"
             inputs.mkdir(mode=0o700)

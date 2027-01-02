@@ -119,7 +119,7 @@ BUNDLE = f"usr/local/share/{SLUG}/official.bundle"
 def checked_history():
     # 此摘要在审阅导出的历史模板后更新。封包不依赖 Git 工作树、用户配置或网络。
     raw = (SETUP / "official-templates.json").read_bytes()
-    if hashlib.sha256(raw).hexdigest() != "544b0a5b11290aba5db1c67e6856795900f38856d40b9e38dc375247f964c8f0":
+    if hashlib.sha256(raw).hexdigest() != "4925dc9bfe718d4c5f28ef36a64ab3cd40d8a0c601945f600b1651654d2de72d":
         raise ValueError("官方模板历史摘要不符")
     return raw
 
@@ -148,10 +148,28 @@ def versions(section="versions"):
     return tuple(result)
 
 
+def diagnostics():
+    """只嵌入本档发行参考值；命令升级不代表实例内的应用也已升级。"""
+    app = runpy.run_path(str(ASSETS / "apps/provision.py"))
+    tools = {"chezmoi": json.loads(LOCK.read_bytes())["packages"]["chezmoi"]["version"]}
+    for name, role in app["FILES"].items():
+        if role in {"mise", "node", "pnpm", "bun", "uv", "lightpanda", "rtk", "opencode", "magpie"}:
+            if not LEAN or role in PLAN["roles"]:
+                tools[role] = re.match(r"[^-]+-v?(\d+\.\d+\.\d+)-", name)[1]
+    plugins = {}
+    if not LEAN:
+        tools.update(paseo=app["PASEO"], dsh=app["DSH"])
+        plugins = {key: spec["version"] for key, spec in app["MAGPIE_PLUGINS"]["packages"].items()}
+        plugins[app["BETTER_PASEO_ID"]] = app["BETTER_PASEO_VERSION"]
+    settings = {"distro": DISTRO, "profile": PROFILE, "slug": SLUG, "tools": tools, "plugins": plugins,
+                "standalone": {"OpenCode": "opencode"} if PROFILE == "agent" else {}}
+    return f"DIAG = {settings!r}\n" + (ASSETS / "base/diagnostics.py").read_text() + "\n"
+
+
 def payload():
     if LEAN:
         build = runpy.run_path(str(ASSETS / "lean/build.py"))["build"]
-        return build(PLAN, SLUG, runtime, LOCK)
+        return build(PLAN, SLUG, runtime, LOCK, diagnostics())
     items = {}
     defaults = {}
     # 与用户全局配方同源，登录时只信任这份不受用户恢复操作影响的系统副本。
@@ -186,7 +204,11 @@ def payload():
     items[LIB + "components.lock.json"] = (LOCK.read_bytes(), 0o644, 0)
     for module in ("managed.py", "optional.py", "proxy.py", "input_method.py", "instance_commands.py",
                    "memory_policy.py", "memory_report.py", "clash_runtime.py", "clash_install.py", "clash-bridge.sh"):
-        items[LIB + module] = (runtime((SETUP / module).read_bytes()), 0o644, 0)
+        data = (SETUP / module).read_bytes()
+        if module == "instance_commands.py":
+            data = diagnostics().encode() + data
+            compile(data, module, "exec")
+        items[LIB + module] = (runtime(data), 0o644, 0)
     fcitx = SETUP / "fcitx5"
     for name in ("profile", "config", "classicui.conf", "default.custom.yaml", "wanxiang-default.custom.yaml"):
         items[LIB + "fcitx5/templates/" + name] = ((fcitx / "templates" / name).read_bytes(), 0o644, 0)

@@ -69,7 +69,7 @@ WSLg 脚本仅供手动恢复，默认不发信号。应用前保存工作，所
 
 ### 源码与模板
 
-- [出厂模板记录](assets/setup/official-templates.json)用于旧实例升级。基线有五版模板差异和三版旧 Zsh 配置，已用原导出逻辑在内存中重算，逐字节一致，SHA-256 为 `544b0a5b11290aba5db1c67e6856795900f38856d40b9e38dc375247f964c8f0`。其中的标识和文本不是源码仓库历史。保留这些数据是为了识别旧版与本地修改；不得从已登录实例收集模板。
+- [出厂模板记录](assets/setup/official-templates.json)用于旧实例升级。保留原五版模板差异和三版旧 Zsh 配置，第六版只追加全局 justfile，SHA-256 为 `4925dc9bfe718d4c5f28ef36a64ab3cd40d8a0c601945f600b1651654d2de72d`。其中的标识和文本不是源码仓库历史。保留这些数据是为了识别旧版与本地修改；不得从已登录实例收集模板。
 - `assets/base/p10k.zsh`、`zshrc` 和 `zsh/90.theme.zshrc` 是主题配置与加载逻辑，不是 zinit、Powerlevel10k 完整源码。`assets/setup/clash-bridge.sh` 与 `clash_install.py` 适配并在安装时调整锁定的 `wnlen/clash-for-linux` 脚本。`lib/official_history.py`、`lib/upgrade_init.py` 处理 Git 格式。离线检查未发现明显的整套第三方源码拷贝，未与上游逐行比对；公开前仍需确认原创、改编和署名范围。
 - `files/` 只有附件清单。源码树不附带操作系统归档、安装器、插件运行树、技能包、模型、个人配置或第三方许可证归档。清单列出的版本、许可字段和摘要不等于已经核验许可正文。
 

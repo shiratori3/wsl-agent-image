@@ -71,12 +71,12 @@ def image_module():
     return runpy.run_path(str(LIB.parent / "image.py"), init_globals={"DISTRO": "debian-13", "PROFILE": "core"})
 
 
-def verify(path, digest):
+def verify(path, digest, *, seed_input=False):
     if BUILD["file_sha"](path) != BUILD["pin"](digest):
         raise ValueError("公开种子归档摘要不符")
     # 直接按归档摘要消费时没有发布登记，仍须核对仓库系统锁的固定摘要。
     runpy.run_path(str(LIB / "native_inputs.py"))["inventory"]("baseline")
-    image_module()["verify_image"](path, locked=True, public_seed=True)
+    image_module()["verify_image"](path, locked=True, public_seed=True, seed_input=seed_input)
     BUILD["check_metadata"](path, "core")
 
 

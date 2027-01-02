@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from preview_recipes import DemoTools, RECIPES, commands, list_recipes, parse_recipe
+from preview_recipes import DIAGNOSTICS, DemoTools, RECIPES, commands, list_recipes, parse_recipe
 from preview_instance import ASSETS, DemoMemory, DemoServices
 
 
@@ -39,8 +39,10 @@ class RecipeTests(unittest.TestCase):
         groups = {key for key in commands.GROUPS if " " not in key}
         targets = {name for name, _ in commands.ACTIONS.values()}
         quick = {commands.ACTIONS[path][0] if path in commands.ACTIONS else path for path in commands.QUICK}
-        self.assertEqual(set(RECIPES), targets | quick | groups | {"list"})
-        self.assertEqual(len(targets | quick), 54)
+        self.assertTrue(set(DIAGNOSTICS) <= quick)
+        entries = targets | quick
+        self.assertEqual(set(RECIPES), entries | groups | {"list"})
+        self.assertEqual(len(entries), 60)
         for path, (name, _) in commands.ACTIONS.items():
             self.assertIn(path.rpartition(" ")[0], commands.GROUPS)
             recipe = RECIPES[name]
@@ -48,6 +50,12 @@ class RecipeTests(unittest.TestCase):
             self.assertEqual((low, high), (recipe.minimum, recipe.maximum), path)
             args = ["a b"] * low
             self.assertEqual(commands.resolve([*path.split(), *args]), (name, args))
+
+    def test_diagnostic_signatures_match_lean_recipes(self):
+        source = (ASSETS / "lean/instance.just").read_text()
+        signatures = re.findall(r"^([a-z][^:\n]*):$", source, re.M)
+        for name in (*DIAGNOSTICS, "services"):
+            self.assertIn(RECIPES[name].signature, signatures)
 
     def test_navigation_width_and_hierarchical_examples(self):
         self.assertEqual(commands.columns("a中1"), 4)
